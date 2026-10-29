@@ -1,79 +1,34 @@
-# HRMSS
+# HRMSS Frontend
 
-Starter structure for the HRMSS project with a React + Vite frontend, an Express API, and a PostgreSQL schema entry point.
+React 19, TypeScript, Vite 6 and Tailwind CSS 4 frontend for Cơ Điện Lạnh Minh Đức.
 
-## Requirements
+## Run locally
 
-- Node.js 24 or newer
-- PostgreSQL 14 or newer
-
-## Setup
-
-1. Install frontend dependencies:
-
-   ```powershell
-   cd D:\KLTN_FA26\HRMSS\frontend
-   npm install
-   ```
-
-2. In a separate terminal, install backend dependencies, copy the environment example, and set the PostgreSQL connection values in `backend/.env`:
-
-   ```powershell
-   cd D:\KLTN_FA26\HRMSS\backend
-   npm install
-   Copy-Item .env.example .env
-   ```
-3. Create an empty PostgreSQL database and apply the schema (adjust the user if needed):
-
-   ```bash
-   createdb -U postgres hrmss
-   psql -U postgres -d hrmss -v ON_ERROR_STOP=1 -f D:/KLTN_FA26/HRMSS/database/schema.postgresql.sql
-   ```
-
-   The script creates 25 tables, constraints, initial roles, and automatic updated_at triggers in one transaction. The original MySQL schema in database/Database/ is retained as a reference; use database/schema.postgresql.sql for this backend.
-4. Start the frontend from its own directory:
-
-   ```powershell
-   cd D:\KLTN_FA26\HRMSS\frontend
-   npm run dev
-   ```
-
-5. Start the backend in a separate terminal from its own directory:
-
-   ```powershell
-   cd D:\KLTN_FA26\HRMSS\backend
-   npm run dev
-   ```
-
-The Vite development server runs at `http://localhost:5173`; the API runs at `http://localhost:5000`. Check `http://localhost:5000/api/health` to verify the API.
-
-Press `Ctrl + C` in the corresponding terminal to stop either application.
-
-## Frontend structure
-
-- `frontend/src/components/`: reusable UI, including API status.
-- `frontend/src/pages/`: page components.
-- `frontend/src/services/`: API requests.
-- `frontend/src/styles/`: shared styles.
-- `frontend/src/App.jsx`: application shell.
-- `frontend/vite.config.js`: React plugin and development API proxy.
-
-The starter screen displays planned hotel management modules as placeholders. The health endpoint checks the API process, not PostgreSQL connectivity.
-
-## Production build
-
-Build and preview from the frontend directory:
+Install Node.js 24 or newer, then run from the repository root:
 
 ```powershell
-cd D:\KLTN_FA26\HRMSS\frontend
-npm run build
-npm run preview
+npm install
+npm run dev
 ```
 
-The build output is in `frontend/dist`.
+Open http://localhost:5173. Run `npm run build` for TypeScript validation and a production build in `frontend/dist`; `npm run preview` serves that build locally.
 
-For a separately hosted API, copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_URL` before building. For same-origin hosting, configure the host to route `/api` to Express. Vite's API proxy applies only during development. Frontend environment variables are public; store database credentials only in the backend environment.
+## Pages
 
-## Backend database access
+- `/`: homepage
+- `/dich-vu`: searchable service catalog
+- `/blog`: article previews
+- `/ve-chung-toi`: company information
+- `/tai-ung-dung`: app download information
+- `/dang-nhap`: homepage with login dialog
+- `/profile`, `/tai-khoan`, `/thong-tin-ca-nhan`: account availability notice
 
-The backend exports a pg.Pool from backend/config/database.js. Use parameterized queries such as `const { rows } = await pool.query("SELECT * FROM role WHERE role_code = $1", [roleCode])`. PostgreSQL uses $1, $2, etc. for parameters; pg returns a result object containing rows. BIGINT and NUMERIC values are returned as strings by default to preserve precision.
+## Current integration limits
+
+This checkout contains only the frontend. Authentication and OTP delivery are unavailable until a backend is integrated; login forms display availability messages and never create authenticated users or staff roles. Previously cached local profiles are not treated as sessions. The profile editor remains as an unmounted preview component for future integration.
+
+Catalog, articles and download information use local data in `frontend/src/data`. Booking and consultation features do not submit backend requests. Official app distribution links remain pending.
+
+The development proxy forwards `/api` to http://localhost:5000 if a separate API is running. For separately hosted APIs, configure `VITE_API_URL` before building. Production hosts must serve `index.html` for application routes.
+
+Tailwind is loaded through `@tailwindcss/vite`; shared styles are in `frontend/src/styles`. External fonts, icons and some images require network access.

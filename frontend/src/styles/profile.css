@@ -1,0 +1,564 @@
+/* ==========================================================================
+   HRMSS Customer Profile Page Styles (Matching MWG / Stitch Screenshot)
+   ========================================================================== */
+
+.profile-page-wrapper {
+  background: #f1f5f9;
+  min-height: calc(100vh - 76px);
+  padding: 32px 0 64px;
+}
+
+.profile-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+/* ==========================================================================
+   Left Sidebar
+   ========================================================================== */
+.profile-sidebar {
+  width: 320px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Top Blue Card */
+.profile-blue-card {
+  background: #2563eb;
+  border-radius: 18px;
+  padding: 22px 18px 18px;
+  color: #ffffff;
+  box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.25);
+}
+
+.profile-user-company {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0 0 6px;
+  color: #ffffff;
+  word-break: break-word;
+}
+
+.profile-user-phone {
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.95;
+  margin: 0 0 16px;
+}
+
+/* White Inner Card in Blue Sidebar */
+.profile-points-box {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 16px 14px;
+  color: #1e293b;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.profile-points-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 8px;
+}
+
+.profile-vip-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.profile-vip-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.profile-vip-text {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #64748b;
+  margin: 0;
+}
+
+.profile-vip-learn-more {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2563eb;
+  margin-top: 4px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.profile-qr-wrapper {
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 3px;
+  background: #ffffff;
+  display: grid;
+  place-items: center;
+}
+.profile-qr-wrapper img, .profile-qr-wrapper svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* App Download Badges in Blue Card */
+.profile-app-badges {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.profile-store-btn {
+  flex: 1;
+  background: #000000;
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  font-size: 9px;
+  line-height: 1.2;
+  transition: opacity 0.2s;
+}
+.profile-store-btn:hover {
+  opacity: 0.88;
+}
+.profile-store-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.profile-store-btn-text strong {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+/* Sidebar Menu Card */
+.profile-menu-card {
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profile-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #334155;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.profile-menu-item:hover {
+  background: #f8fafc;
+}
+.profile-menu-item.active {
+  background: #eff6ff;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.menu-icon-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.menu-icon-box.green {
+  background: #dcfce7;
+  color: #16a34a;
+}
+.menu-icon-box.purple {
+  background: #f3e8ff;
+  color: #9333ea;
+}
+.menu-icon-box.blue {
+  background: #dbeafe;
+  color: #2563eb;
+}
+.menu-icon-box .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.profile-logout-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  margin-top: 10px;
+  background: transparent;
+  border: none;
+  color: #ef4444;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+.profile-logout-btn:hover {
+  background: #fef2f2;
+}
+
+/* ==========================================================================
+   Right Main Content Card
+   ========================================================================== */
+.profile-main-card {
+  flex: 1;
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 28px 36px 36px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+  position: relative;
+  min-height: 480px;
+}
+
+.profile-main-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 22px;
+  letter-spacing: -0.01em;
+}
+
+/* Top Tabs in Main Card */
+.profile-top-tabs {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.profile-tab-btn {
+  flex: 1;
+  padding: 12px 18px;
+  border-radius: 8px;
+  font-size: 14.5px;
+  font-weight: 500;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+.profile-tab-btn:hover {
+  background: #f8fafc;
+}
+.profile-tab-btn.active {
+  border-color: #3b82f6;
+  background: #ffffff;
+  color: #2563eb;
+  font-weight: 600;
+  box-shadow: 0 0 0 1px #3b82f6;
+}
+
+/* Gender / Salutation radio */
+.profile-gender-group {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-bottom: 24px;
+}
+.profile-radio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #1e293b;
+  cursor: pointer;
+  user-select: none;
+}
+.profile-radio-label input[type="radio"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+/* Form Fields Grid */
+.profile-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px 18px;
+  margin-bottom: 28px;
+}
+
+/* Floating / Notched Input Container */
+.notched-input-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.notched-input-box {
+  position: relative;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 11px 14px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.notched-input-box.disabled {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+.notched-input-box.error {
+  border-color: #ef4444;
+}
+.notched-input-box:focus-within:not(.error) {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.notched-label {
+  position: absolute;
+  top: -9px;
+  left: 10px;
+  background: #ffffff;
+  padding: 0 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+  z-index: 2;
+  border-radius: 4px;
+}
+.notched-input-box.disabled .notched-label {
+  background: linear-gradient(to bottom, #ffffff 50%, #f8fafc 50%);
+}
+
+.notched-input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: #0f172a;
+}
+.notched-input::placeholder {
+  color: #94a3b8;
+}
+.notched-input:disabled {
+  color: #334155;
+  cursor: not-allowed;
+}
+
+.notched-icon-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #94a3b8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.notched-icon-btn:hover {
+  color: #2563eb;
+}
+
+.field-error-text {
+  font-size: 12px;
+  color: #ef4444;
+  margin-top: 5px;
+  padding-left: 2px;
+}
+
+/* Update Button */
+.profile-update-btn {
+  background: #93c5fd;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 12px 42px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.profile-update-btn.active, .profile-update-btn:hover {
+  background: #2563eb;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+/* ==========================================================================
+   Custom Calendar Datepicker (Exact Match with Image)
+   ========================================================================== */
+.calendar-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 50;
+  width: 290px;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  padding: 16px;
+  animation: modal-fade-in 0.15s ease-out;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.calendar-nav-arrow {
+  background: transparent;
+  border: none;
+  font-size: 16px;
+  color: #334155;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.calendar-nav-arrow:hover {
+  background: #f1f5f9;
+}
+
+.calendar-title-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendar-pill {
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  background: #ffffff;
+  cursor: pointer;
+}
+.calendar-pill:hover {
+  border-color: #3b82f6;
+  color: #2563eb;
+}
+
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+  margin-bottom: 8px;
+}
+
+.calendar-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.calendar-day-cell {
+  height: 32px;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  color: #1e293b;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+.calendar-day-cell:hover:not(.other-month) {
+  background: #f1f5f9;
+}
+.calendar-day-cell.other-month {
+  color: #cbd5e1;
+  cursor: default;
+}
+.calendar-day-cell.selected {
+  background: #eff6ff;
+  color: #2563eb;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px #bfdbfe;
+}
+
+/* Address & Orders Tabs Content */
+.profile-empty-tab {
+  padding: 48px 16px;
+  text-align: center;
+  color: #64748b;
+}
+.profile-empty-tab .material-symbols-outlined {
+  font-size: 48px;
+  color: #94a3b8;
+  margin-bottom: 12px;
+}
+
+.address-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.address-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.address-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: #0f172a;
+  margin-bottom: 4px;
+}
+.address-desc {
+  font-size: 13px;
+  color: #64748b;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .profile-container {
+    flex-direction: column;
+  }
+  .profile-sidebar {
+    width: 100%;
+  }
+  .profile-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
