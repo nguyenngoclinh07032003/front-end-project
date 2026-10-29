@@ -4,7 +4,7 @@ Starter structure for the HRMSS project with a React + Vite frontend, an Express
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 24 or newer
 - PostgreSQL 14 or newer
 
 ## Setup
