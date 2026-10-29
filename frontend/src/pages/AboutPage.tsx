@@ -1,14 +1,14 @@
-import SiteHeader from "../components/SiteHeader.jsx";
-import SiteFooter from "../components/SiteFooter.jsx";
-import ContactLinks from "../components/ContactLinks.jsx";
-import Icon from "../components/Icon.jsx";
-import { contact } from "../data/contact.js";
+import SiteHeader from "../components/SiteHeader";
+import SiteFooter from "../components/SiteFooter";
+import ContactLinks from "../components/ContactLinks";
+import Icon from "../components/Icon";
+import { contact } from "../data/contact";
 import {
   aboutHighlights,
   capabilities,
   commitments,
   coreValues,
-} from "../data/about.js";
+} from "../data/about";
 import "../styles/about.css";
 
 export default function AboutPage() {

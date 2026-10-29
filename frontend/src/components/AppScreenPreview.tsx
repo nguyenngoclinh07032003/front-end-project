@@ -1,9 +1,10 @@
+import type { PreviewType } from '../types/content';
 import { useState } from 'react';
-import Icon from './Icon.jsx';
+import Icon from './Icon';
 
 const devices = [['ac_unit', 'Điều hòa'], ['local_laundry_service', 'Máy giặt'], ['kitchen', 'Tủ lạnh'], ['water_heater', 'Bình nóng lạnh']];
 
-export default function AppScreenPreview({ type }) {
+export default function AppScreenPreview({ type }: { type: PreviewType }) {
   const [selectedDevice, setSelectedDevice] = useState('Điều hòa');
   return <div className={`mobile-preview mobile-preview-${type}`}>
     <div className="mobile-preview-notch" />

@@ -1,4 +1,4 @@
-import Icon from './Icon.jsx';
+import Icon from './Icon';
 
 const steps = [
   ['Tiếp nhận yêu cầu', '08:15 · Đã xác nhận hệ thống'],

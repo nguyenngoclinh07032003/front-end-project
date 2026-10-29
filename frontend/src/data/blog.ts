@@ -1,7 +1,8 @@
-import { normalizeSearch } from './services.js';
+import type { BlogArticle } from '../types/content';
+import { normalizeSearch } from './services';
 
 // Article previews and images from the Stitch blog design.
-export const featuredArticle = {
+export const featuredArticle: BlogArticle = {
   "id": "may-lanh-thieu-gas",
   "category": "dieu-hoa",
   "title": "Dấu hiệu máy lạnh thiếu gas hoặc rò rỉ gas: Cách nhận biết trước khi hỏng block máy nén",
@@ -12,7 +13,7 @@ export const featuredArticle = {
   "duration": 7
 };
 
-export const blogArticles = [
+export const blogArticles: BlogArticle[] = [
   {
     "id": "bao-duong-may-giat",
     "category": "may-giat",
@@ -84,7 +85,7 @@ export const blogCategories = [
   { id: 'app-hrmss', label: 'Hướng dẫn App HRMSS' },
 ];
 
-export function filterArticles(articles, category, query) {
+export function filterArticles(articles: readonly BlogArticle[], category: string, query: string): BlogArticle[] {
   const keywords = normalizeSearch(query).split(/\s+/).filter(Boolean);
   return articles.filter(article => {
     const text = normalizeSearch([article.title, article.description, article.author].join(' '));

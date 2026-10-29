@@ -1,29 +1,30 @@
+import type { PreviewType } from '../types/content';
 import { useState } from 'react';
-import SiteHeader from '../components/SiteHeader.jsx';
-import SiteFooter from '../components/SiteFooter.jsx';
-import ContactLinks from '../components/ContactLinks.jsx';
-import AppScreenPreview from '../components/AppScreenPreview.jsx';
-import Icon from '../components/Icon.jsx';
-import { contact } from '../data/contact.js';
-import { appDistribution, appBenefits, downloadFaqs, installationSteps } from '../data/download.js';
+import SiteHeader from '../components/SiteHeader';
+import SiteFooter from '../components/SiteFooter';
+import ContactLinks from '../components/ContactLinks';
+import AppScreenPreview from '../components/AppScreenPreview';
+import Icon from '../components/Icon';
+import { contact } from '../data/contact';
+import { appDistribution, appBenefits, downloadFaqs, installationSteps } from '../data/download';
 import '../styles/download.css';
 
-const previews = [
+const previews: { id: PreviewType; title: string; description: string }[] = [
   { id: 'booking', title: 'Đặt lịch & Chọn dịch vụ', description: 'Chọn thiết bị và chuẩn bị yêu cầu sửa chữa.' },
   { id: 'tracking', title: 'Theo dõi tiến độ', description: 'Nắm bắt trạng thái và thông tin kỹ thuật viên.' },
   { id: 'warranty', title: 'Hồ sơ & Bảo hành số', description: 'Tra cứu lịch sử và thông tin bảo hành.' },
 ];
 
-function DistributionAction({ href, icon, title, subtitle, onPending, className = '' }) {
+function DistributionAction({ href, icon, title, subtitle, onPending, className = '' }: { href: string; icon: string; title: string; subtitle: string; onPending: () => void; className?: string }) {
   const content = <><Icon name={icon} /><span><small>{subtitle}</small><strong>{title}</strong></span><Icon name={href ? 'arrow_outward' : 'schedule'} /></>;
   return href ? <a className={`distribution-action ${className}`} href={href} target="_blank" rel="noopener noreferrer">{content}</a> : <button className={`distribution-action ${className}`} type="button" onClick={onPending}>{content}</button>;
 }
 
 export default function DownloadPage() {
   const [notice, setNotice] = useState('');
-  const [selectedPreview, setSelectedPreview] = useState('tracking');
+  const [selectedPreview, setSelectedPreview] = useState<PreviewType>('tracking');
   const customerReady = Boolean(appDistribution.iosUrl || appDistribution.androidUrl);
-  function pending(channel) { setNotice(`${channel} chưa có đường dẫn phát hành chính thức. Thông tin sẽ được cập nhật tại trang này khi sẵn sàng.`); }
+  function pending(channel: string) { setNotice(`${channel} chưa có đường dẫn phát hành chính thức. Thông tin sẽ được cập nhật tại trang này khi sẵn sàng.`); }
 
   return <>
     <a className="skip-link" href="#noi-dung">Đến nội dung chính</a><SiteHeader activePath="/tai-ung-dung" />

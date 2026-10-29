@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import Icon from './Icon.jsx';
-import { contact } from '../data/contact.js';
+import Icon from './Icon';
+import { contact } from '../data/contact';
 
 export default function ContactLinks() {
   const [notice, setNotice] = useState('');

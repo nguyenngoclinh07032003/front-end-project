@@ -1,5 +1,5 @@
-import Icon from './Icon.jsx';
-import { services } from '../data/homepage.js';
+import Icon from './Icon';
+import { services } from '../data/homepage';
 
 const navigation = [
   ["Trang chủ", "/"],

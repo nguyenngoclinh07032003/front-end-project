@@ -1,8 +1,8 @@
-import HomePage from './pages/HomePage.jsx';
-import ServicesPage from './pages/ServicesPage.jsx';
-import BlogPage from './pages/BlogPage.jsx';
-import AboutPage from './pages/AboutPage.jsx';
-import DownloadPage from './pages/DownloadPage.jsx';
+import HomePage from './pages/HomePage';
+import ServicesPage from './pages/ServicesPage';
+import BlogPage from './pages/BlogPage';
+import AboutPage from './pages/AboutPage';
+import DownloadPage from './pages/DownloadPage';
 import { useEffect } from 'react';
 
 export default function App() {

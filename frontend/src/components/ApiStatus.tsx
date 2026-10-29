@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getHealth } from '../services/api.js';
+import { getHealth } from '../services/api';
 
 export default function ApiStatus() {
   const [status, setStatus] = useState('Đang kiểm tra API...');

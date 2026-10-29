@@ -1,17 +1,18 @@
-import SiteHeader from '../components/SiteHeader.jsx';
-import SiteFooter from '../components/SiteFooter.jsx';
+import type { ReactNode } from 'react';
+import SiteHeader from '../components/SiteHeader';
+import SiteFooter from '../components/SiteFooter';
 import { useState } from "react";
-import Icon from "../components/Icon.jsx";
-import ContactLinks from "../components/ContactLinks.jsx";
+import Icon from "../components/Icon";
+import ContactLinks from "../components/ContactLinks";
 import {
   articles,
   benefits,
   features,
   process,
   services,
-} from "../data/homepage.js";
+} from "../data/homepage";
 
-function SectionHeading({ eyebrow, title, children, centered = false }) {
+function SectionHeading({ eyebrow, title, children, centered = false }: { eyebrow: string; title: string; children?: ReactNode; centered?: boolean }) {
   return (
     <div className={`section-heading ${centered ? "centered" : ""}`}>
       <p className="eyebrow">{eyebrow}</p>

@@ -1,23 +1,25 @@
+import type { MouseEvent } from 'react';
+import type { BlogArticle } from '../types/content';
 import { useEffect, useRef, useState } from 'react';
-import SiteHeader from '../components/SiteHeader.jsx';
-import SiteFooter from '../components/SiteFooter.jsx';
-import ContactLinks from '../components/ContactLinks.jsx';
-import Icon from '../components/Icon.jsx';
-import { contact } from '../data/contact.js';
-import { blogArticles, blogCategories, featuredArticle, filterArticles } from '../data/blog.js';
+import SiteHeader from '../components/SiteHeader';
+import SiteFooter from '../components/SiteFooter';
+import ContactLinks from '../components/ContactLinks';
+import Icon from '../components/Icon';
+import { contact } from '../data/contact';
+import { blogArticles, blogCategories, featuredArticle, filterArticles } from '../data/blog';
 import '../styles/blog.css';
 
 const allArticles = [featuredArticle, ...blogArticles];
 const pageSize = 4;
-const categoryLabel = id => blogCategories.find(category => category.id === id)?.label;
-const categoryIcon = { 'dieu-hoa': 'ac_unit', 'may-giat': 'local_laundry_service', 'tu-lanh': 'kitchen', 'dien-nuoc': 'electrical_services', 'app-hrmss': 'phonelink_setup' };
+const categoryLabel = (id: string | undefined) => blogCategories.find(category => category.id === id)?.label;
+const categoryIcon: Record<string, string> = { 'dieu-hoa': 'ac_unit', 'may-giat': 'local_laundry_service', 'tu-lanh': 'kitchen', 'dien-nuoc': 'electrical_services', 'app-hrmss': 'phonelink_setup' };
 const topics = [['Gas R32 / R410A', 'gas'], ['Bảo dưỡng máy giặt', 'máy giặt'], ['Chống giật ELCB', 'ELCB'], ['Tủ lạnh đóng tuyết', 'đóng tuyết'], ['Thay lõi lọc nước', 'lõi lọc'], ['Tiết kiệm điện', 'điện'], ['Bảo hành HRMSS', 'bảo hành']];
 
-function ArticleMeta({ article }) {
+function ArticleMeta({ article }: { article: BlogArticle }) {
   return <p className="journal-meta"><span>{article.author}</span><span aria-hidden="true">·</span><span><Icon name="schedule" />{article.duration} phút đọc</span></p>;
 }
 
-function ArticleVisual({ article, featured = false }) {
+function ArticleVisual({ article, featured = false }: { article: BlogArticle; featured?: boolean }) {
   return <div className={`journal-image ${article.image ? '' : `journal-illustration illustration-${article.category}`}`}>
     {article.image ? <img src={article.image} alt={article.alt} width="800" height="520" loading={featured ? 'eager' : 'lazy'} /> : <><div className="illustration-orbit" /><Icon name={categoryIcon[article.category]} /><span className="illustration-caption">{article.category === 'app-hrmss' ? 'Bảo hành điện tử · HRMSS' : 'Cẩm nang kỹ thuật Minh Đức'}</span></>}
     <span className="journal-category">{featured ? 'TIÊU ĐIỂM KỸ THUẬT' : categoryLabel(article.category)}</span>
@@ -29,16 +31,16 @@ export default function BlogPage() {
   const [category, setCategory] = useState('all');
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState('default');
-  const [selectedArticle, setSelectedArticle] = useState(() => allArticles.find(article => article.id === new URLSearchParams(window.location.search).get('article')) || null);
+  const [selectedArticle, setSelectedArticle] = useState<BlogArticle | null>(() => allArticles.find(article => article.id === new URLSearchParams(window.location.search).get('article')) || null);
   const [device, setDevice] = useState('Điều hòa');
   const [symptom, setSymptom] = useState('');
-  const [requestPreview, setRequestPreview] = useState(null);
-  const dialog = useRef(null);
-  const articleTrigger = useRef(null);
-  const resultsHeading = useRef(null);
+  const [requestPreview, setRequestPreview] = useState<{ device: string; symptom: string } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const articleTrigger = useRef<HTMLButtonElement | null>(null);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (selectedArticle && !dialog.current.open) dialog.current.showModal();
+    if (selectedArticle && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [selectedArticle]);
 
   const hasFilters = Boolean(query.trim()) || category !== 'all';
@@ -48,10 +50,10 @@ export default function BlogPage() {
   const currentPage = Math.min(page, Math.max(pageCount, 1));
   const visibleArticles = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  function updateQuery(value) { setQuery(value); setPage(1); }
+  function updateQuery(value: string) { setQuery(value); setPage(1); }
   function resetFilters() { setQuery(''); setCategory('all'); setPage(1); }
-  function changePage(value) { setPage(value); resultsHeading.current?.focus({ preventScroll: true }); resultsHeading.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }); }
-  function openArticle(article, event) { articleTrigger.current = event.currentTarget; setSelectedArticle(article); }
+  function changePage(value: number) { setPage(value); resultsHeading.current?.focus({ preventScroll: true }); resultsHeading.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }); }
+  function openArticle(article: BlogArticle, event: MouseEvent<HTMLButtonElement>) { articleTrigger.current = event.currentTarget; setSelectedArticle(article); }
 
   return <>
     <a className="skip-link" href="#noi-dung">Đến nội dung chính</a>
@@ -81,6 +83,6 @@ export default function BlogPage() {
       <section className="journal-bottom-section"><div className="container"><div className="journal-bottom-cta"><div><p className="eyebrow">CHĂM SÓC THIẾT BỊ CHỦ ĐỘNG</p><h2>Kiến thức hữu ích, dịch vụ tận tâm.</h2><p>Khám phá dịch vụ bảo trì và sửa chữa phù hợp với thiết bị gia đình bạn.</p><div className="button-row"><a className="button button-primary" href="/dich-vu"><Icon name="handyman" />Xem dịch vụ</a><a className="button journal-support-button" href={`tel:${contact.phone}`}><Icon name="call" />Gọi {contact.phone}</a></div></div><div className="journal-mini-features">{[['verified_user', 'Bảo hành điện tử', 'Thông tin được lưu trữ trên HRMSS'], ['notifications_active', 'Theo dõi bảo dưỡng', 'Chủ động chăm sóc thiết bị định kỳ'], ['engineering', 'Đội ngũ kỹ thuật', 'Đồng hành cùng gia đình bạn']].map(([icon, title, description]) => <div key={title}><Icon name={icon} /><span><strong>{title}</strong><small>{description}</small></span></div>)}</div></div></div></section>
     </main>
     <SiteFooter /><ContactLinks />
-    <dialog className="article-dialog journal-dialog" ref={dialog} aria-labelledby="blog-dialog-title" onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }} onClose={() => { setSelectedArticle(null); articleTrigger.current?.focus(); }}><div className="dialog-inner"><button className="dialog-close" type="button" aria-label="Đóng bài viết" onClick={() => dialog.current.close()}><Icon name="close" /></button><p className="eyebrow">{categoryLabel(selectedArticle?.category)}</p><h2 id="blog-dialog-title">{selectedArticle?.title}</h2>{selectedArticle && <ArticleMeta article={selectedArticle} />}<p className="journal-dialog-description">{selectedArticle?.description}</p><p className="article-pending">Đây là bản xem trước từ thiết kế. Nội dung bài viết đầy đủ đang được biên soạn.</p><div className="button-row"><a className="button button-primary" href="/dich-vu">Xem dịch vụ liên quan</a><button className="button button-secondary" type="button" onClick={() => dialog.current.close()}>Đóng</button></div></div></dialog>
+    <dialog className="article-dialog journal-dialog" ref={dialog} aria-labelledby="blog-dialog-title" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }} onClose={() => { setSelectedArticle(null); articleTrigger.current?.focus(); }}><div className="dialog-inner"><button className="dialog-close" type="button" aria-label="Đóng bài viết" onClick={() => dialog.current?.close()}><Icon name="close" /></button><p className="eyebrow">{categoryLabel(selectedArticle?.category)}</p><h2 id="blog-dialog-title">{selectedArticle?.title}</h2>{selectedArticle && <ArticleMeta article={selectedArticle} />}<p className="journal-dialog-description">{selectedArticle?.description}</p><p className="article-pending">Đây là bản xem trước từ thiết kế. Nội dung bài viết đầy đủ đang được biên soạn.</p><div className="button-row"><a className="button button-primary" href="/dich-vu">Xem dịch vụ liên quan</a><button className="button button-secondary" type="button" onClick={() => dialog.current?.close()}>Đóng</button></div></div></dialog>
   </>;
 }

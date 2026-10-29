@@ -1,10 +1,12 @@
+import type { MouseEvent } from 'react';
+import type { Service } from '../types/content';
 import { useRef, useState } from 'react';
-import SiteHeader from '../components/SiteHeader.jsx';
-import SiteFooter from '../components/SiteFooter.jsx';
-import ContactLinks from '../components/ContactLinks.jsx';
-import Icon from '../components/Icon.jsx';
-import { contact } from '../data/contact.js';
-import { airConditioner, airConditionerImage, applianceServices, matchesService, pricingRows, serviceCategories } from '../data/services.js';
+import SiteHeader from '../components/SiteHeader';
+import SiteFooter from '../components/SiteFooter';
+import ContactLinks from '../components/ContactLinks';
+import Icon from '../components/Icon';
+import { contact } from '../data/contact';
+import { airConditioner, airConditionerImage, applianceServices, matchesService, pricingRows, serviceCategories } from '../data/services';
 import '../styles/services.css';
 
 const protocols = [
@@ -16,9 +18,9 @@ const protocols = [
 export default function ServicesPage() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
-  const [selectedService, setSelectedService] = useState(null);
-  const dialog = useRef(null);
-  const trigger = useRef(null);
+  const [selectedService, setSelectedService] = useState<Service | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
   const showAir = matchesService(airConditioner, category, query);
   const filtered = applianceServices.filter(service => matchesService(service, category, query));
   const resultCount = filtered.length + Number(showAir);
@@ -28,10 +30,10 @@ export default function ServicesPage() {
     setCategory('all');
   }
 
-  function openService(service, event) {
+  function openService(service: Service, event: MouseEvent<HTMLButtonElement>) {
     trigger.current = event.currentTarget;
     setSelectedService(service);
-    dialog.current.showModal();
+    dialog.current?.showModal();
   }
 
   return (
@@ -69,7 +71,7 @@ export default function ServicesPage() {
       </main>
       <SiteFooter />
       <ContactLinks />
-      <dialog className="article-dialog service-dialog" ref={dialog} aria-labelledby="service-dialog-title" onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }} onClose={() => trigger.current?.focus()}><div className="dialog-inner"><button className="dialog-close" type="button" aria-label="Đóng chi tiết dịch vụ" onClick={() => dialog.current.close()}><Icon name="close" /></button><p className="eyebrow">DỊCH VỤ MINH ĐỨC</p><h2 id="service-dialog-title">{selectedService?.title}</h2><p>{selectedService?.description}</p><ul className="service-dialog-checks">{selectedService?.checks.map(check => <li key={check}><Icon name="check_circle" />{check}</li>)}</ul><p className="service-dialog-warranty"><Icon name="verified_user" />Bảo hành: {selectedService?.warranty} tùy hạng mục.</p><div className="service-dialog-contact"><h3>Tư vấn & Đặt lịch</h3><p>Gọi Minh Đức để xác nhận tình trạng thiết bị, chi phí và lịch hẹn.</p><a className="button button-primary" href={`tel:${contact.phone}`}><Icon name="call" />Gọi {contact.phone}</a></div></div></dialog>
+      <dialog className="article-dialog service-dialog" ref={dialog} aria-labelledby="service-dialog-title" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }} onClose={() => trigger.current?.focus()}><div className="dialog-inner"><button className="dialog-close" type="button" aria-label="Đóng chi tiết dịch vụ" onClick={() => dialog.current?.close()}><Icon name="close" /></button><p className="eyebrow">DỊCH VỤ MINH ĐỨC</p><h2 id="service-dialog-title">{selectedService?.title}</h2><p>{selectedService?.description}</p><ul className="service-dialog-checks">{selectedService?.checks.map(check => <li key={check}><Icon name="check_circle" />{check}</li>)}</ul><p className="service-dialog-warranty"><Icon name="verified_user" />Bảo hành: {selectedService?.warranty} tùy hạng mục.</p><div className="service-dialog-contact"><h3>Tư vấn & Đặt lịch</h3><p>Gọi Minh Đức để xác nhận tình trạng thiết bị, chi phí và lịch hẹn.</p><a className="button button-primary" href={`tel:${contact.phone}`}><Icon name="call" />Gọi {contact.phone}</a></div></div></dialog>
     </>
   );
 }

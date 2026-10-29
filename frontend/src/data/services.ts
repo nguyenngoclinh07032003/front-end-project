@@ -1,5 +1,6 @@
+import type { Service } from '../types/content';
 // Content and image references from the Stitch service catalog design.
-export const applianceServices = [
+export const applianceServices: Service[] = [
   {
     "id": "may-giat-long-dung",
     "category": "laundry",
@@ -129,18 +130,18 @@ export const serviceCategories = [
   { id: 'water', label: 'Nước nóng & Lọc nước', icon: 'water_drop' },
 ];
 
-export const airConditioner = {
+export const airConditioner: Service = {
   id: 'dieu-hoa', category: 'air', title: 'Điều hòa dân dụng & Multi / Inverter',
   description: 'Sửa chữa lỗi không mát, rò rỉ nước, nạp gas R32 và R410A, vệ sinh dàn nóng lạnh chuyên sâu, khử mùi nấm mốc và lập hồ sơ bảo dưỡng định kỳ.',
   checks: ['Kém lạnh, mất lạnh hoặc đóng tuyết đường ống', 'Chảy nước dàn lạnh làm ướt tường và sàn nhà', 'Dàn nóng kêu to, rung lắc mạnh', 'Báo lỗi đèn timer, lỗi bo mạch inverter', 'Hết gas, rò rỉ rắc co ống đồng'],
   warranty: '06 – 12 tháng',
 };
 
-export function normalizeSearch(value) {
+export function normalizeSearch(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
 }
 
-export function matchesService(service, category, query) {
+export function matchesService(service: Service, category: string, query: string): boolean {
   const text = [service.title, service.description, ...service.checks].join(' ');
   return (category === 'all' || service.category === category) && normalizeSearch(text).includes(normalizeSearch(query));
 }
