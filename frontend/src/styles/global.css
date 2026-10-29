@@ -365,3 +365,300 @@ h1 em { font-style: normal; color: var(--secondary); }
   /* Explicitly requested card motion; the scene's pause control remains available. */
   .mascot-scene[data-card-motion="on"] .mascot-card { animation: mascot-card-float var(--float-duration, 5s) ease-in-out var(--float-delay, 0s) infinite !important; }
 }
+
+
+/* ==========================================================================
+   Header Login Button & Login Modal Dialog (Stitch / Custom Design)
+   ========================================================================== */
+.header-login-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--secondary);
+  color: #ffffff;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgb(29 78 216 / 18%);
+  transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.header-login-btn:hover {
+  background: #1e40af;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgb(29 78 216 / 28%);
+}
+.header-login-btn:active {
+  transform: translateY(0);
+}
+.header-login-btn .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.mobile-login-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--secondary);
+  color: #ffffff;
+  padding: 14px 20px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  margin-top: 10px;
+}
+
+/* Modal Overlay & Card (Matching Login Screenshot) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgb(15 23 42 / 60%);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: modal-fade-in 0.2s ease-out;
+}
+
+.login-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 36px 32px 30px;
+  box-shadow: 0 20px 50px -12px rgb(0 0 0 / 22%), 0 0 0 1px rgb(0 0 0 / 5%);
+  animation: modal-scale-up 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.login-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: transparent;
+  color: #64748b;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.login-modal-close:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.login-modal-close .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.login-modal-title {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 24px;
+  letter-spacing: -0.01em;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.login-input-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 11px 14px;
+  background: #ffffff;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.login-input-group:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+}
+.login-input-group.has-error {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgb(239 68 68 / 12%);
+}
+
+.login-input-icon {
+  color: #0f2942;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.login-input-field {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-size: 14px;
+  color: #0f172a;
+  background: transparent;
+}
+.login-input-field::placeholder {
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+.login-submit-btn {
+  width: 100%;
+  background: #3b82f6;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 13px 20px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  margin-top: 4px;
+  box-shadow: 0 4px 12px rgb(59 130 246 / 25%);
+  transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+.login-submit-btn:hover {
+  background: #2563eb;
+  box-shadow: 0 6px 16px rgb(37 99 235 / 35%);
+  transform: translateY(-1px);
+}
+.login-submit-btn:active {
+  transform: translateY(1px);
+}
+
+.login-error-msg {
+  font-size: 12px;
+  color: #dc2626;
+  margin-top: -8px;
+  margin-bottom: 2px;
+  line-height: 1.4;
+}
+
+.login-modal-footer {
+  margin-top: 10px;
+  text-align: center;
+  border-top: 1px solid #f1f5f9;
+  padding-top: 14px;
+}
+
+.login-switch-mode-btn {
+  background: transparent;
+  color: #64748b;
+  font-size: 12px;
+  cursor: pointer;
+  border: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.2s ease;
+}
+.login-switch-mode-btn:hover {
+  color: var(--secondary);
+}
+
+/* OTP Step */
+.login-otp-description {
+  text-align: center;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.login-otp-description strong {
+  color: #0f172a;
+}
+
+.otp-inputs-grid {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 6px 0 12px;
+}
+.otp-digit-input {
+  width: 44px;
+  height: 48px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 700;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  outline: none;
+  color: #0f172a;
+  background: #ffffff;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.otp-digit-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 15%);
+}
+
+.login-otp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.otp-countdown {
+  color: #64748b;
+  font-size: 12px;
+}
+.otp-resend-btn, .otp-change-phone-btn {
+  background: transparent;
+  border: none;
+  color: #2563eb;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 2px 4px;
+}
+.otp-change-phone-btn {
+  color: #64748b;
+  font-weight: 400;
+}
+.otp-resend-btn:hover, .otp-change-phone-btn:hover {
+  text-decoration: underline;
+}
+
+/* Success State */
+.login-success-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 20px 0;
+}
+.login-success-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f172a;
+  margin-top: 12px;
+}
+
+@keyframes modal-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modal-scale-up {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
