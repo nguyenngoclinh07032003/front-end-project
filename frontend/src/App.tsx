@@ -4,7 +4,7 @@ import BlogPage from './pages/BlogPage';
 import AboutPage from './pages/AboutPage';
 import DownloadPage from './pages/DownloadPage';
 import ProfilePage from './pages/ProfilePage';
-import AdminPage from './pages/Admin/AdminPage';
+import AdminAccess from './pages/Admin/AdminAccess';
 import { useEffect } from 'react';
 
 export default function App() {
@@ -19,7 +19,7 @@ export default function App() {
 
   useEffect(() => {
     document.title = isAdmin
-      ? 'Quản trị & Phân quyền — HRMSS Minh Đức'
+      ? 'Quản lý hệ thống — HRMSS Minh Đức'
       : isProfile
       ? 'Thông tin của tôi — HRMSS Minh Đức'
       : isLogin
@@ -36,7 +36,7 @@ export default function App() {
   }, [isAdmin, isServices, isBlog, isAbout, isDownload, isLogin, isProfile]);
 
   return isAdmin ? (
-    <AdminPage />
+    <AdminAccess />
   ) : isProfile ? (
     <ProfilePage />
   ) : isDownload ? (
