@@ -1,9 +1,0 @@
-node_modules/
-dist/
-.env
-.env.*
-!.env.example
-# DEMO AUTH: Biến công khai chỉ bật demo ở môi trường phát triển, không chứa thông tin bí mật.
-!frontend/.env.development
-*.log
-.DS_Store
