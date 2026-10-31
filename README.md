@@ -1,5 +1,23 @@
 # HRMSS Frontend
 
+## Đăng nhập Admin bằng API thật
+
+Khi chạy development, cấu hình `frontend/.env.development.local` như sau để tránh CORS giữa localhost và VPS:
+
+```env
+VITE_API_URL=/api/v1
+API_PROXY_TARGET=http://103.161.17.241
+```
+
+Khởi động lại Vite sau khi sửa env. Proxy này chỉ có ở dev server; production cần reverse proxy tương ứng hoặc backend cho phép origin frontend và cookie phù hợp. Proxy không bỏ qua xác thực: lỗi 401/403 nghiệp vụ từ backend vẫn phải xử lý theo response.
+
+- Mở `/admin/login` (hoặc `/admin`, `/quan-tri`). Chưa xác thực thì hiển thị biểu mẫu đăng nhập.
+- Cấu hình `VITE_API_URL=http://103.161.17.241/api/v1` trong `frontend/.env` hoặc `.env.local`, rồi khởi động lại Vite. Khi triển khai dùng địa chỉ HTTPS của backend.
+- Gửi `POST /auth/login` với `identifier`, `password`; chỉ chấp nhận `user.role.role_code = ADMIN` từ máy chủ. Không có tài khoản Admin demo cho luồng này.
+- Access token chỉ lưu trong bộ nhớ. Sau khi tải lại trang, gọi `/auth/refresh` và `/auth/me` để xác minh lại quyền. Nút đăng xuất gọi `/auth/logout`.
+- Backend cần cho phép CORS đúng origin frontend và credentials; cookie refresh cần tương thích cách triển khai giữa frontend và backend. HTTP khác site có thể bị trình duyệt chặn cookie, nên kiểm tra thực tế bằng tài khoản test và cấu hình HTTPS/proxy phù hợp.
+- Dữ liệu trong bảng Admin/Manager vẫn là demo cho đến khi có hợp đồng API quản trị. Kiểm tra role trên frontend chỉ điều khiển giao diện; backend phải kiểm tra quyền cho từng endpoint.
+
 React 19, TypeScript, Vite 6 and Tailwind CSS 4 frontend for Cơ Điện Lạnh Minh Đức.
 
 ## Run locally

@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
     // Chỉ dùng khi phát triển: trình duyệt gọi cùng origin, Vite chuyển tiếp đến backend.
     proxy: {
       '/api': {
-        target: env.API_PROXY_TARGET || 'http://103.161.17.241',
+        target: env.API_PROXY_TARGET || 'https://server.hrmss.cyou',
         changeOrigin: true,
         // Cookie có Domain của VPS cần đổi sang host localhost khi qua proxy.
         cookieDomainRewrite: '',
@@ -25,7 +25,8 @@ export default defineConfig(({ mode }) => {
             try {
               const source = new URL(origin);
               if (source.host === req.headers.host && ['http:', 'https:'].includes(source.protocol)) {
-                proxyReq.setHeader('Origin', new URL(env.API_PROXY_TARGET || 'http://103.161.17.241').origin);
+                // Tạm thời hỗ trợ Origin được backend cho phép trong lúc chuyển domain.
+                proxyReq.setHeader('Origin', new URL(env.API_PROXY_ORIGIN || env.API_PROXY_TARGET || 'https://server.hrmss.cyou').origin);
               }
             } catch {
               // Giữ nguyên Origin không hợp lệ để backend tự từ chối.
