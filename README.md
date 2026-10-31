@@ -4,14 +4,15 @@ React 19, TypeScript, Vite 6 and Tailwind CSS 4 frontend for Cơ Điện Lạnh 
 
 ## Run locally
 
-Install Node.js 24 or newer, then run from the repository root:
+Install Node.js 24 or newer. The npm project and all dependencies are managed inside `frontend` (no root workspace). Run from the repository root:
 
 ```powershell
+cd frontend
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Run `npm run build` for TypeScript validation and a production build in `frontend/dist`; `npm run preview` serves that build locally.
+Open the Local URL printed by Vite (normally http://localhost:5173). If that port is occupied, Vite automatically selects the next available port. Run `npm run build` for TypeScript validation and a production build in `frontend/dist`; `npm run preview` serves that build locally.
 
 ## Pages
 
@@ -25,7 +26,18 @@ Open http://localhost:5173. Run `npm run build` for TypeScript validation and a 
 
 ## Current integration limits
 
-This checkout contains only the frontend. Authentication and OTP delivery are unavailable until a backend is integrated; login forms display availability messages and never create authenticated users or staff roles. Previously cached local profiles are not treated as sessions. The profile editor remains as an unmounted preview component for future integration.
+This checkout contains only the frontend. Real authentication and OTP delivery require a backend.
+
+## DEMO AUTH — temporary development login
+
+`frontend/.env.development` enables `VITE_ENABLE_DEMO_AUTH=true`. Restart Vite after changing it. Demo authentication additionally requires `import.meta.env.DEV`, so production builds cannot enable demo sessions.
+
+- Customer: enter a valid Vietnamese mobile number, then OTP `123456` (no SMS is sent).
+- Technician: `technician@demo.test` / `Demo123!`.
+- Successful login opens `/profile`. Profile edits persist locally; logout clears the demo session. Orders, addresses and vouchers shown there are sample data.
+- Set `VITE_ENABLE_DEMO_AUTH=false` in `frontend/.env.development.local` to disable demo login locally.
+
+To remove: search for `DEMO AUTH`, replace the adapters in `frontend/src/services/auth.ts` and demo branches in `LoginModal.tsx` / `ProfilePage.tsx` with API/session handling, then delete `frontend/src/services/demoAuth.ts`, the development env flag and its `.gitignore` exception. Replace profile sample data with API responses. Demo localStorage uses the separate key `hrmss_demo_user_profile`; it is never proof of server authorization.
 
 Catalog, articles and download information use local data in `frontend/src/data`. Booking and consultation features do not submit backend requests. Official app distribution links remain pending.
 
