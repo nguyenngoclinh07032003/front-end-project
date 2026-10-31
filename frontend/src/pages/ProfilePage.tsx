@@ -5,8 +5,29 @@ import Icon from '../components/Icon';
 import { getStoredUser, setStoredUser, logoutUser } from '../services/auth';
 import type { UserProfile } from '../services/auth';
 import '../styles/profile.css';
+// DEMO AUTH: Thay điều kiện demo này bằng kiểm tra phiên đăng nhập thật từ máy chủ.
+import { DEMO_AUTH_ENABLED } from '../services/demoAuth';
 
 export default function ProfilePage() {
+  // DEMO AUTH: Chỉ hiển thị hồ sơ mẫu khi có phiên demo trong môi trường phát triển.
+  if (DEMO_AUTH_ENABLED && getStoredUser()) return <ProfilePreview />;
+  return (
+    <>
+      <SiteHeader activePath="/profile" />
+      <main className="container" style={{ padding: '64px 24px' }}>
+        <h1>Thông tin tài khoản</h1>
+        <p>{DEMO_AUTH_ENABLED ? 'Vui lòng đăng nhập demo để xem tài khoản thử nghiệm.' : 'Trang tài khoản sẽ khả dụng khi hệ thống đăng nhập được kết nối.'}</p>
+        {DEMO_AUTH_ENABLED && <a className="button button-primary" href="/dang-nhap">Đăng nhập demo</a>}
+        <a className="button button-primary" href="/">Về trang chủ</a>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
+
+export function ProfilePreview() {
+  // DEMO AUTH: Biểu mẫu, đơn hàng, địa chỉ và voucher sử dụng dữ liệu mẫu trên trình duyệt.
+  // Thay bằng dữ liệu từ API có xác thực khi tích hợp backend.
   const [currentUser, setCurrentUser] = useState<UserProfile>(() => {
     return (
       getStoredUser() || {
@@ -24,22 +45,23 @@ export default function ProfilePage() {
   const [activeMenu, setActiveMenu] = useState<'info' | 'orders' | 'vouchers'>('info');
   const [activeSubTab, setActiveSubTab] = useState<'personal' | 'address'>('personal');
 
-  // Form State
+  // Trạng thái biểu mẫu
   const [gender, setGender] = useState<'male' | 'female'>(currentUser.gender || 'male');
   const [name, setName] = useState(currentUser.name || '');
   const [email, setEmail] = useState(currentUser.email || '');
   const [birthday, setBirthday] = useState(currentUser.birthday || '08/10/1982');
 
-  // Errors state
+  // Trạng thái lỗi nhập liệu
   const [nameError, setNameError] = useState(false);
   const [emailError, setEmailError] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Calendar State
+  // Trạng thái lịch chọn ngày
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  const [calYear, setCalYear] = useState(1982);
-  const [calMonth, setCalMonth] = useState(9); // 0-indexed, 9 = October
-  const [calDay, setCalDay] = useState(8);
+  const [initialDay, initialMonth, initialYear] = birthday.split('/').map(Number);
+  const [calYear, setCalYear] = useState(initialYear || new Date().getFullYear());
+  const [calMonth, setCalMonth] = useState((initialMonth || 1) - 1);
+  const [calDay, setCalDay] = useState(initialDay || 1);
 
   const calendarRef = useRef<HTMLDivElement>(null);
 
@@ -87,6 +109,9 @@ export default function ProfilePage() {
     setTimeout(() => setSaveSuccess(false), 2500);
   };
 
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const firstWeekday = new Date(calYear, calMonth, 1).getDay();
+
   const handleSelectDay = (day: number) => {
     setCalDay(day);
     const formatted = `${String(day).padStart(2, '0')}/${String(calMonth + 1).padStart(2, '0')}/${calYear}`;
@@ -104,19 +129,22 @@ export default function ProfilePage() {
       <SiteHeader activePath="/profile" />
 
       <main className="profile-page-wrapper">
+        <p role="status" className="container" style={{ color: '#9a3412', padding: '12px' }}>
+          DEMO — Hồ sơ lưu trên trình duyệt. Đơn hàng, địa chỉ và voucher là dữ liệu mẫu.
+        </p>
         <div className="profile-container">
           {/* ========================================================= */}
-          {/* LEFT SIDEBAR (Matching Exact Screenshot) */}
+          {/* Thanh thông tin và điều hướng bên trái */}
           {/* ========================================================= */}
           <aside className="profile-sidebar">
-            {/* Top Blue Card */}
+            {/* Thẻ thông tin tài khoản màu xanh */}
             <div className="profile-blue-card">
               <h1 className="profile-user-company">
                 {currentUser.companyName || currentUser.name || 'Khách hàng'}
               </h1>
               <div className="profile-user-phone">{currentUser.phone}</div>
 
-              {/* Inner White Box */}
+              {/* Khung thông tin màu trắng bên trong */}
               <div className="profile-points-box">
                 <div className="profile-points-title">
                   Tổng điểm tích lũy: <strong>{currentUser.points ?? 0} điểm</strong>
@@ -136,7 +164,7 @@ export default function ProfilePage() {
                     </a>
                   </div>
 
-                  {/* QR Code SVG */}
+                  {/* Hình minh họa mã QR bằng SVG */}
                   <div className="profile-qr-wrapper">
                     <svg viewBox="0 0 100 100" fill="currentColor">
                       <path d="M0 0h32v32H0V0zm4 4v24h24V4H4zm4 4h16v16H8V8zM68 0h32v32H68V0zm4 4v24h24V4H72zm4 4h16v16H76V8zM0 68h32v32H0V68zm4 4v24h24V72H4zm4 4h16v16H8V76zM40 8h8v8h-8V8zm12 0h8v8h-8V8zm-12 12h8v8h-8v-8zm12 12h8v8h-8v-8zm8-12h8v8h-8v-8zm-8 24h8v8h-8v-8zm16 8h8v8h-8v-8zm-8 8h8v8h-8v-8zm16 8h8v8h-8v-8zm-24 0h8v8h-8v-8zm32-16h8v8h-8v-8zm-40 8h8v8h-8v-8zm24 16h8v8h-8v-8z" />
@@ -144,7 +172,7 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                {/* App store buttons */}
+                {/* Các nút cửa hàng ứng dụng */}
                 <div className="profile-app-badges">
                   <a className="profile-store-btn" href="/tai-ung-dung" target="_blank" rel="noreferrer">
                     <svg viewBox="0 0 24 24" fill="currentColor">
@@ -169,7 +197,7 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Sidebar Navigation Card */}
+            {/* Khung điều hướng tài khoản */}
             <div className="profile-menu-card">
               <button
                 type="button"
@@ -216,14 +244,14 @@ export default function ProfilePage() {
           </aside>
 
           {/* ========================================================= */}
-          {/* RIGHT MAIN CONTENT (Exact Match with Screenshot) */}
+          {/* Nội dung chính bên phải */}
           {/* ========================================================= */}
           <section className="profile-main-card">
             {activeMenu === 'info' ? (
               <>
                 <h2 className="profile-main-title">Thông tin của tôi</h2>
 
-                {/* Sub-tabs: Thông tin cá nhân & Sổ địa chỉ */}
+                {/* Các thẻ: Thông tin cá nhân và Sổ địa chỉ */}
                 <div className="profile-top-tabs">
                   <button
                     type="button"
@@ -243,7 +271,7 @@ export default function ProfilePage() {
 
                 {activeSubTab === 'personal' ? (
                   <div>
-                    {/* Gender Salutation Radios */}
+                    {/* Các lựa chọn xưng hô */}
                     <div className="profile-gender-group">
                       <label className="profile-radio-label">
                         <input
@@ -268,7 +296,7 @@ export default function ProfilePage() {
                       </label>
                     </div>
 
-                    {/* Form Grid */}
+                    {/* Bố cục các trường nhập liệu */}
                     <div className="profile-form-grid">
                       {/* 1. Họ tên */}
                       <div className="notched-input-wrapper">
@@ -290,7 +318,7 @@ export default function ProfilePage() {
                         )}
                       </div>
 
-                      {/* 2. Số điện thoại (Disabled) */}
+                      {/* 2. Số điện thoại (không cho chỉnh sửa) */}
                       <div className="notched-input-wrapper">
                         <div className="notched-input-box disabled">
                           <span className="notched-label">Số điện thoại</span>
@@ -303,7 +331,7 @@ export default function ProfilePage() {
                         </div>
                       </div>
 
-                      {/* 3. Ngày sinh (With Custom Datepicker) */}
+                      {/* 3. Ngày sinh với lịch chọn ngày tùy chỉnh */}
                       <div className="notched-input-wrapper" ref={calendarRef}>
                         <div
                           className="notched-input-box"
@@ -327,7 +355,7 @@ export default function ProfilePage() {
                           </button>
                         </div>
 
-                        {/* Dropdown Calendar Matching Image Exactly */}
+                        {/* Lịch chọn ngày dạng thả xuống */}
                         {isCalendarOpen && (
                           <div className="calendar-dropdown">
                             <div className="calendar-header">
@@ -377,34 +405,20 @@ export default function ProfilePage() {
                               <span>Sa</span>
                             </div>
 
-                            {/* Days Grid */}
-                            <div className="calendar-days-grid">
-                              {/* Prev month fill days (e.g. 26..30) */}
-                              <span className="calendar-day-cell other-month">26</span>
-                              <span className="calendar-day-cell other-month">27</span>
-                              <span className="calendar-day-cell other-month">28</span>
-                              <span className="calendar-day-cell other-month">29</span>
-                              <span className="calendar-day-cell other-month">30</span>
-
-                              {/* Month days 1 to 31 */}
-                              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                            {/* Lưới các ngày trong tháng */}
+                            <div className="calendar-days-grid">                              {Array.from({ length: firstWeekday }, (_, i) => (
+                                <span key={i} className="calendar-day-cell other-month" aria-hidden="true" />
+                              ))}
+                              {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => (
                                 <button
                                   type="button"
                                   key={d}
-                                  className={`calendar-day-cell ${d === calDay ? 'selected' : ''}`}
+                                  className={`calendar-day-cell ${d === calDay && birthday === [String(d).padStart(2, '0'), String(calMonth + 1).padStart(2, '0'), calYear].join('/') ? 'selected' : ''}`}
                                   onClick={() => handleSelectDay(d)}
                                 >
                                   {d}
                                 </button>
                               ))}
-
-                              {/* Next month fill days (1..6) */}
-                              <span className="calendar-day-cell other-month">1</span>
-                              <span className="calendar-day-cell other-month">2</span>
-                              <span className="calendar-day-cell other-month">3</span>
-                              <span className="calendar-day-cell other-month">4</span>
-                              <span className="calendar-day-cell other-month">5</span>
-                              <span className="calendar-day-cell other-month">6</span>
                             </div>
                           </div>
                         )}
@@ -431,7 +445,7 @@ export default function ProfilePage() {
                       </div>
                     </div>
 
-                    {/* Submit Button */}
+                    {/* Nút cập nhật thông tin */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                       <button
                         type="button"
@@ -448,7 +462,7 @@ export default function ProfilePage() {
                     </div>
                   </div>
                 ) : (
-                  /* Sổ địa chỉ Tab */
+                  /* Thẻ Sổ địa chỉ */
                   <div className="address-tab-content">
                     <div className="address-list">
                       <div className="address-card">

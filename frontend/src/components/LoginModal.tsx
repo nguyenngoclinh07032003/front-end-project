@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import Icon from './Icon';
-import { loginUserWithPhone, setStoredUser } from '../services/auth';
+// DEMO AUTH: Xóa import này và các nhánh demo khi tích hợp API xác thực thật.
+import { DEMO_AUTH_ENABLED, DEMO_OTP, DEMO_STAFF_EMAIL, DEMO_STAFF_PASSWORD, loginDemoCustomer, loginDemoStaff } from '../services/demoAuth';
+
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -21,9 +23,12 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const otpInputsRef = useRef<(HTMLInputElement | null)[]>([]);
 
-  // Focus input on open
+  // Đưa con trỏ vào ô nhập khi mở cửa sổ
   useEffect(() => {
     if (isOpen) {
+      setStep('phone');
+      setOtp(['', '', '', '', '', '']);
+      setStaffPassword('');
       setError('');
       setLoginSuccess(null);
       setTimeout(() => {
@@ -39,7 +44,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
     };
   }, [isOpen]);
 
-  // Countdown for OTP
+  // Đếm ngược thời gian gửi lại mã OTP
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     if (step === 'otp' && countdown > 0) {
@@ -48,7 +53,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
     return () => clearTimeout(timer);
   }, [step, countdown]);
 
-  // Close on Escape key
+  // Đóng cửa sổ khi nhấn phím Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -64,7 +69,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
   const handlePhoneSubmit = (e: FormEvent) => {
     e.preventDefault();
     const cleanPhone = phoneNumber.replace(/\s+/g, '');
-    const phoneRegex = /(84|0[3|5|7|8|9])+([0-9]{8})\b/;
+    const phoneRegex = /^(?:0[35789][0-9]{8}|84[35789][0-9]{8})$/;
 
     if (!cleanPhone) {
       setError('Vui lòng nhập số điện thoại');
@@ -76,16 +81,20 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
       return;
     }
 
-    setError('');
-    setStep('otp');
-    setCountdown(60);
+    // DEMO AUTH: Thay bằng API yêu cầu gửi mã OTP thật.
+    if (!DEMO_AUTH_ENABLED) {
+      setError('Đăng nhập bằng OTP chưa khả dụng. Hệ thống xác thực chưa được kết nối.');
+      return;
+    }
+    setPhoneNumber(cleanPhone);
     setOtp(['', '', '', '', '', '']);
-    setTimeout(() => {
-      otpInputsRef.current[0]?.focus();
-    }, 100);
+    setError('');
+    setCountdown(60);
+    setStep('otp');
   };
 
   const handleOtpChange = (index: number, value: string) => {
+    if (!/^\d*$/.test(value)) return;
     if (value.length > 1) {
       value = value.slice(-1);
     }
@@ -93,7 +102,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
     newOtp[index] = value;
     setOtp(newOtp);
 
-    // Auto move to next input
+    // Tự động chuyển sang ô nhập tiếp theo
     if (value && index < 5) {
       otpInputsRef.current[index + 1]?.focus();
     }
@@ -113,17 +122,13 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
       return;
     }
 
-    // Login user and store profile
-    loginUserWithPhone(phoneNumber);
-    setError('');
-    setLoginSuccess(`Đăng nhập thành công với số điện thoại ${phoneNumber}!`);
-    setTimeout(() => {
-      onClose();
-      setStep('phone');
-      setPhoneNumber('');
-      setLoginSuccess(null);
-      window.location.href = '/profile';
-    }, 1000);
+    // DEMO AUTH: Thay bằng API xác nhận OTP và phiên đăng nhập thật từ máy chủ.
+    try {
+      loginDemoCustomer(phoneNumber, fullOtp);
+      window.location.assign('/profile');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể đăng nhập demo.');
+    }
   };
 
   const handleStaffSubmit = (e: FormEvent) => {
@@ -133,26 +138,13 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
       return;
     }
 
-    setStoredUser({
-      name: staffEmail.split('@')[0],
-      phone: '0986003022',
-      email: staffEmail,
-      gender: 'male',
-      birthday: '01/01/1990',
-      points: 50,
-      role: 'TECHNICIAN',
-    });
-
-    setError('');
-    setLoginSuccess(`Đăng nhập thành công với tài khoản nhân viên ${staffEmail}!`);
-    setTimeout(() => {
-      onClose();
-      setStep('phone');
-      setStaffEmail('');
-      setStaffPassword('');
-      setLoginSuccess(null);
-      window.location.href = '/profile';
-    }, 1000);
+    // DEMO AUTH: Thay bằng API đăng nhập nhân viên thật.
+    try {
+      loginDemoStaff(staffEmail, staffPassword);
+      window.location.assign('/profile');
+    } catch (err) {
+      setError(DEMO_AUTH_ENABLED && err instanceof Error ? err.message : 'Đăng nhập nội bộ chưa khả dụng.');
+    }
   };
 
   return (
@@ -166,7 +158,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
       aria-labelledby="login-modal-title"
     >
       <div className="login-modal-card">
-        {/* Close Button */}
+        {/* Nút đóng cửa sổ */}
         <button
           type="button"
           className="login-modal-close"
@@ -176,10 +168,18 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
           <Icon name="close" />
         </button>
 
-        {/* Header */}
+        {/* Tiêu đề */}
         <h2 id="login-modal-title" className="login-modal-title">
           {step === 'staff' ? 'Đăng nhập nội bộ' : 'Đăng nhập'}
         </h2>
+
+        {/* DEMO AUTH: Xóa thông báo tài khoản thử nghiệm sau khi tích hợp API thật. */}
+        {DEMO_AUTH_ENABLED && (
+          <p role="status" style={{ padding: '12px', background: '#fff7ed', color: '#9a3412', borderRadius: '8px', fontSize: '13px', overflowWrap: 'anywhere' }}>
+            <strong>ĐĂNG NHẬP DEMO — không gửi SMS</strong><br />
+            {step === 'staff' ? `Email: ${DEMO_STAFF_EMAIL} · Mật khẩu: ${DEMO_STAFF_PASSWORD}` : `OTP demo: ${DEMO_OTP}`}
+          </p>
+        )}
 
         {loginSuccess ? (
           <div className="login-success-state">
@@ -187,7 +187,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
             <p className="login-success-text">{loginSuccess}</p>
           </div>
         ) : step === 'phone' ? (
-          /* STEP 1: Phone input exactly like Image 2 */
+          /* Bước 1: Nhập số điện thoại */
           <form onSubmit={handlePhoneSubmit} className="login-form">
             <div className={`login-input-group ${error ? 'has-error' : ''}`}>
               <Icon name="smartphone" className="login-input-icon" />
@@ -227,10 +227,10 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
             </div>
           </form>
         ) : step === 'otp' ? (
-          /* STEP 2: OTP Verification */
+          /* Bước 2: Xác nhận mã OTP */
           <form onSubmit={handleOtpSubmit} className="login-form">
             <p className="login-otp-description">
-              Mã xác thực đã được gửi tới số <strong>{phoneNumber}</strong>
+              Mã OTP demo cho số <strong>{phoneNumber}</strong> (không gửi SMS)
             </p>
 
             <div className="otp-inputs-grid">
@@ -242,6 +242,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                   }}
                   type="text"
                   inputMode="numeric"
+                  aria-label={`Chữ số OTP ${i + 1}`}
                   maxLength={1}
                   className="otp-digit-input"
                   value={digit}
@@ -266,6 +267,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                   className="otp-resend-btn"
                   onClick={() => {
                     setCountdown(60);
+                    setOtp(['', '', '', '', '', '']);
                     setError('');
                   }}
                 >
@@ -285,7 +287,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
             </div>
           </form>
         ) : (
-          /* STEP 3: Staff Login (Technician, Admin, Manager, Office Staff) */
+          /* Bước 3: Đăng nhập nhân viên hoặc kỹ thuật viên */
           <form onSubmit={handleStaffSubmit} className="login-form">
             <div className="login-input-group">
               <Icon name="mail" className="login-input-icon" />

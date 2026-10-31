@@ -4,10 +4,12 @@ import BlogPage from './pages/BlogPage';
 import AboutPage from './pages/AboutPage';
 import DownloadPage from './pages/DownloadPage';
 import ProfilePage from './pages/ProfilePage';
+import AdminPage from './pages/Admin/AdminPage';
 import { useEffect } from 'react';
 
 export default function App() {
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/quan-tri';
   const isServices = pathname === '/dich-vu';
   const isBlog = pathname === '/blog';
   const isAbout = pathname === '/ve-chung-toi';
@@ -16,7 +18,9 @@ export default function App() {
   const isProfile = pathname === '/profile' || pathname === '/tai-khoan' || pathname === '/thong-tin-ca-nhan';
 
   useEffect(() => {
-    document.title = isProfile
+    document.title = isAdmin
+      ? 'Quản trị & Phân quyền — HRMSS Minh Đức'
+      : isProfile
       ? 'Thông tin của tôi — HRMSS Minh Đức'
       : isLogin
       ? 'Đăng nhập — HRMSS Minh Đức'
@@ -29,9 +33,11 @@ export default function App() {
       : isServices
       ? 'Danh mục Dịch vụ — HRMSS Minh Đức'
       : 'HRMSS — Cơ Điện Lạnh Minh Đức';
-  }, [isServices, isBlog, isAbout, isDownload, isLogin, isProfile]);
+  }, [isAdmin, isServices, isBlog, isAbout, isDownload, isLogin, isProfile]);
 
-  return isProfile ? (
+  return isAdmin ? (
+    <AdminPage />
+  ) : isProfile ? (
     <ProfilePage />
   ) : isDownload ? (
     <DownloadPage />

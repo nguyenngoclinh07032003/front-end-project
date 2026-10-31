@@ -9,6 +9,7 @@ const navigation = [
   ["Dịch vụ", "/dich-vu"],
   ["Blog", "/blog"],
   ["Về chúng tôi", "/ve-chung-toi"],
+  ["Quản trị", "/admin"],
 ];
 
 function Brand({ dark = false }) {
@@ -48,7 +49,12 @@ export default function SiteHeader({ activePath = '/' }) {
           <Brand />
           <nav className="desktop-nav" aria-label="Điều hướng chính">
             {navigation.map(([label, href]) => (
-              <a key={href} href={href} aria-current={href === activePath ? "page" : undefined} className={href === activePath ? "active" : ""}>
+              <a
+                key={href}
+                href={href}
+                aria-current={href === activePath ? "page" : undefined}
+                className={href === activePath || (href === '/admin' && activePath.startsWith('/admin')) ? "active" : ""}
+              >
                 {label}
               </a>
             ))}
@@ -64,7 +70,7 @@ export default function SiteHeader({ activePath = '/' }) {
               <span>Tải ứng dụng</span>
             </a>
 
-            {/* Button Đăng nhập hoặc Thông tin tài khoản (nằm cạnh Tải ứng dụng) */}
+            {/* Button Đăng nhập hoặc Thông tin tài khoản */}
             {currentUser ? (
               <a
                 href="/profile"
@@ -112,7 +118,12 @@ export default function SiteHeader({ activePath = '/' }) {
             aria-label="Điều hướng trên điện thoại"
           >
             {navigation.map(([label, href]) => (
-              <a key={href} href={href} aria-current={href === activePath ? "page" : undefined} onClick={() => setMenuOpen(false)}>
+              <a
+                key={href}
+                href={href}
+                aria-current={href === activePath ? "page" : undefined}
+                onClick={() => setMenuOpen(false)}
+              >
                 {label}
               </a>
             ))}
@@ -169,7 +180,7 @@ export default function SiteHeader({ activePath = '/' }) {
         )}
       </header>
 
-      {/* Cửa sổ Modal Đăng nhập (Hình 2) */}
+      {/* Cửa sổ Modal Đăng nhập */}
       <LoginModal isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} />
     </>
   );
