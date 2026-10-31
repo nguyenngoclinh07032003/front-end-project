@@ -1,3 +1,4 @@
+import { apiRequest } from './httpClient';
 import type {
   UserAccount,
   Role,
@@ -13,40 +14,7 @@ import type {
 // DỮ LIỆU MẶC ĐỊNH (DEFAULT SEED DATA)
 // ============================================================================
 
-export const DEFAULT_PERMISSIONS: Permission[] = [
-  // Quản lý người dùng
-  { id: 'perm_user_view', code: 'user:view', name: 'Xem danh sách tài khoản', module: 'user_management', description: 'Xem danh sách, tìm kiếm và chi tiết tài khoản' },
-  { id: 'perm_user_create', code: 'user:create', name: 'Tạo tài khoản mới', module: 'user_management', description: 'Thêm tài khoản nhân viên hoặc khách hàng mới' },
-  { id: 'perm_user_update', code: 'user:update', name: 'Chỉnh sửa tài khoản', module: 'user_management', description: 'Cập nhật thông tin liên hệ, phòng ban của tài khoản' },
-  { id: 'perm_user_lock', code: 'user:lock', name: 'Khóa / Mở khóa tài khoản', module: 'user_management', description: 'Thay đổi trạng thái hoạt động của tài khoản người dùng' },
-
-  // Quản lý vai trò & Phân quyền
-  { id: 'perm_role_view', code: 'role:view', name: 'Xem danh mục vai trò', module: 'role_permission', description: 'Xem danh sách các vai trò và quyền hạn được gán' },
-  { id: 'perm_role_create', code: 'role:create', name: 'Tạo vai trò mới', module: 'role_permission', description: 'Tạo nhóm vai trò chức danh mới trong hệ thống' },
-  { id: 'perm_role_update', code: 'role:update', name: 'Chỉnh sửa vai trò', module: 'role_permission', description: 'Sửa tên, mô tả và phạm vi của vai trò' },
-  { id: 'perm_role_delete', code: 'role:delete', name: 'Xóa vai trò tùy chỉnh', module: 'role_permission', description: 'Xóa các vai trò tự tạo không còn sử dụng' },
-  { id: 'perm_role_assign', code: 'role:assign', name: 'Gán vai trò cho người dùng', module: 'role_permission', description: 'Thay đổi chức vụ/vai trò của tài khoản' },
-  { id: 'perm_permission_matrix', code: 'permission:matrix', name: 'Cấu hình ma trận phân quyền', module: 'role_permission', description: 'Gán hoặc thu hồi quyền hạn đối với từng vai trò' },
-
-  // Quản lý đơn dịch vụ & Đặt lịch
-  { id: 'perm_order_view', code: 'order:view', name: 'Xem đơn đặt dịch vụ', module: 'service_orders', description: 'Xem danh sách các yêu cầu sửa chữa, bảo dưỡng' },
-  { id: 'perm_order_create', code: 'order:create', name: 'Tạo đơn dịch vụ mới', module: 'service_orders', description: 'Tạo phiếu sửa chữa bảo trì cho khách hàng' },
-  { id: 'perm_order_assign', code: 'order:assign', name: 'Điều phối & Phân công kỹ thuật viên', module: 'service_orders', description: 'Giao ca, giao địa bàn cho kỹ thuật viên' },
-  { id: 'perm_order_status', code: 'order:status', name: 'Cập nhật tiến độ đơn', module: 'service_orders', description: 'Chuyển trạng thái đơn: Tiếp nhận, Đang xử lý, Hoàn thành' },
-
-  // Quản lý Kỹ thuật viên
-  { id: 'perm_tech_view', code: 'tech:view', name: 'Xem danh sách kỹ thuật viên', module: 'technicians', description: 'Xem hồ sơ, tay nghề và lịch làm việc của thợ' },
-  { id: 'perm_tech_schedule', code: 'tech:schedule', name: 'Quản lý lịch ca trực', module: 'technicians', description: 'Sắp xếp ca làm việc và khu vực phụ trách' },
-  { id: 'perm_tech_rating', code: 'tech:rating', name: 'Quản lý đánh giá kỹ thuật viên', module: 'technicians', description: 'Xem phản hồi và điểm chất lượng dịch vụ' },
-
-  // Quản lý Khách hàng
-  { id: 'perm_customer_view', code: 'customer:view', name: 'Xem danh sách khách hàng', module: 'customers', description: 'Xem lịch sử bảo hành, hợp đồng bảo trì của khách hàng' },
-  { id: 'perm_customer_edit', code: 'customer:edit', name: 'Quản lý điểm & thông tin khách', module: 'customers', description: 'Cập nhật hạng thành viên, tích điểm HRMSS Rewards' },
-
-  // Báo cáo & Thống kê
-  { id: 'perm_report_view', code: 'report:view', name: 'Xem báo cáo doanh số & vận hành', module: 'reports_analytics', description: 'Xem biểu đồ thống kê đơn hoàn thành, năng suất' },
-  { id: 'perm_report_export', code: 'report:export', name: 'Xuất dữ liệu Excel/PDF', module: 'reports_analytics', description: 'Tải về báo cáo định kỳ' },
-];
+export const DEFAULT_PERMISSIONS: Permission[] = [];
 
 export const MODULE_GROUPS: ModuleGroup[] = [
   {
@@ -93,196 +61,16 @@ export const MODULE_GROUPS: ModuleGroup[] = [
   },
 ];
 
-export const DEFAULT_ROLES: Role[] = [
-  {
-    id: 'role_super_admin',
-    code: 'SUPER_ADMIN',
-    name: 'Quản trị viên hệ thống (Super Admin)',
-    description: 'Toàn quyền cấu hình hệ thống, quản lý tài khoản, phân quyền và dữ liệu vận hành',
-    userCount: 2,
-    isSystem: true,
-    badgeColor: '#7c3aed',
-    permissionIds: DEFAULT_PERMISSIONS.map((p) => p.id),
-  },
-  {
-    id: 'role_manager',
-    code: 'SERVICE_MANAGER',
-    name: 'Quản lý dịch vụ (Manager)',
-    description: 'Giám sát hoạt động điều phối kỹ thuật, báo cáo doanh thu và chăm sóc khách hàng',
-    userCount: 3,
-    isSystem: true,
-    badgeColor: '#2563eb',
-    permissionIds: [
-      'perm_user_view',
-      'perm_role_view',
-      'perm_order_view',
-      'perm_order_create',
-      'perm_order_assign',
-      'perm_order_status',
-      'perm_tech_view',
-      'perm_tech_schedule',
-      'perm_tech_rating',
-      'perm_customer_view',
-      'perm_customer_edit',
-      'perm_report_view',
-      'perm_report_export',
-    ],
-  },
-  {
-    id: 'role_dispatcher',
-    code: 'DISPATCHER',
-    name: 'Điều phối viên (Dispatcher)',
-    description: 'Tiếp nhận cuộc gọi/yêu cầu đặt lịch, sắp xếp kỹ thuật viên phù hợp địa bàn',
-    userCount: 4,
-    isSystem: true,
-    badgeColor: '#d97706',
-    permissionIds: [
-      'perm_user_view',
-      'perm_order_view',
-      'perm_order_create',
-      'perm_order_assign',
-      'perm_order_status',
-      'perm_tech_view',
-      'perm_tech_schedule',
-      'perm_customer_view',
-    ],
-  },
-  {
-    id: 'role_technician',
-    code: 'TECHNICIAN',
-    name: 'Kỹ thuật viên (Technician)',
-    description: 'Nhận ca làm việc, cập nhật tiến độ bảo dưỡng sửa chữa thiết bị tại hiện trường',
-    userCount: 8,
-    isSystem: true,
-    badgeColor: '#0891b2',
-    permissionIds: [
-      'perm_order_view',
-      'perm_order_status',
-      'perm_tech_view',
-    ],
-  },
-  {
-    id: 'role_customer',
-    code: 'CUSTOMER',
-    name: 'Khách hàng (Customer)',
-    description: 'Tài khoản khách hàng cá nhân hoặc doanh nghiệp sử dụng dịch vụ của Minh Đức',
-    userCount: 15,
-    isSystem: true,
-    badgeColor: '#059669',
-    permissionIds: [
-      'perm_order_view',
-      'perm_order_create',
-    ],
-  },
-];
+export const DEFAULT_ROLES: Role[] = [];
 
-export const DEFAULT_USERS: UserAccount[] = [
-  {
-    id: 'usr_001',
-    fullName: 'Lê Minh Đức',
-    email: 'duc.le@minhduc-hrmss.vn',
-    phone: '0903123456',
-    roleId: 'role_super_admin',
-    roleName: 'Quản trị viên hệ thống (Super Admin)',
-    status: 'active',
-    department: 'Ban Giám Đốc',
-    createdAt: '2025-01-10T08:00:00Z',
-    lastLogin: '2026-10-30T02:45:00Z',
-  },
-  {
-    id: 'usr_002',
-    fullName: 'Nguyễn Văn Duy',
-    email: 'duy.admin@minhduc-hrmss.vn',
-    phone: '0912888999',
-    roleId: 'role_super_admin',
-    roleName: 'Quản trị viên hệ thống (Super Admin)',
-    status: 'active',
-    department: 'Phòng Kỹ Thuật & CNTT',
-    createdAt: '2025-02-15T09:30:00Z',
-    lastLogin: '2026-10-30T03:20:00Z',
-  },
-  {
-    id: 'usr_003',
-    fullName: 'Trần Thị Thu Hà',
-    email: 'ha.tran@minhduc-hrmss.vn',
-    phone: '0934567890',
-    roleId: 'role_manager',
-    roleName: 'Quản lý dịch vụ (Manager)',
-    status: 'active',
-    department: 'Phòng Vận Hành Dịch Vụ',
-    createdAt: '2025-03-01T10:15:00Z',
-    lastLogin: '2026-10-29T16:10:00Z',
-  },
-  {
-    id: 'usr_004',
-    fullName: 'Phạm Hoàng Long',
-    email: 'long.pham@minhduc-hrmss.vn',
-    phone: '0988776655',
-    roleId: 'role_dispatcher',
-    roleName: 'Điều phối viên (Dispatcher)',
-    status: 'active',
-    department: 'Bộ phận Tiếp Nhận & CSKH',
-    createdAt: '2025-04-12T14:20:00Z',
-    lastLogin: '2026-10-29T11:05:00Z',
-  },
-  {
-    id: 'usr_005',
-    fullName: 'Võ Minh Trí',
-    email: 'tri.vo@minhduc-hrmss.vn',
-    phone: '0977112233',
-    roleId: 'role_technician',
-    roleName: 'Kỹ thuật viên (Technician)',
-    status: 'active',
-    department: 'Đội Điện Lạnh Công Nghiệp',
-    createdAt: '2025-05-18T08:45:00Z',
-    lastLogin: '2026-10-28T17:30:00Z',
-  },
-  {
-    id: 'usr_006',
-    fullName: 'Đặng Tuấn Kiệt',
-    email: 'kiet.dang@minhduc-hrmss.vn',
-    phone: '0908990011',
-    roleId: 'role_technician',
-    roleName: 'Kỹ thuật viên (Technician)',
-    status: 'locked',
-    lockReason: 'Nghỉ việc tạm thời / Chờ bàn giao trang thiết bị',
-    department: 'Đội Điều Hòa Dân Dụng',
-    createdAt: '2025-06-20T11:00:00Z',
-    lastLogin: '2026-09-15T09:20:00Z',
-  },
-  {
-    id: 'usr_007',
-    fullName: 'Bùi Gia Phúc (Cty Đại Nam)',
-    email: 'giaphuc@dainam-corp.com',
-    phone: '0903777888',
-    roleId: 'role_customer',
-    roleName: 'Khách hàng (Customer)',
-    status: 'active',
-    department: 'Khách Hàng Doanh Nghiệp',
-    createdAt: '2025-07-05T15:00:00Z',
-    lastLogin: '2026-10-25T14:00:00Z',
-  },
-  {
-    id: 'usr_008',
-    fullName: 'Nguyễn Thị Kim Oanh',
-    email: 'kimoanh.nguyen@gmail.com',
-    phone: '0918223344',
-    roleId: 'role_customer',
-    roleName: 'Khách hàng (Customer)',
-    status: 'locked',
-    lockReason: 'Tạm khóa theo yêu cầu của khách hàng (bảo mật SĐT)',
-    department: 'Khách Hàng Cá Nhân',
-    createdAt: '2025-08-11T13:40:00Z',
-    lastLogin: '2026-08-30T10:15:00Z',
-  },
-];
+export const DEFAULT_USERS: UserAccount[] = [];
 
 // ============================================================================
 // STORAGE HELPERS (PERSIST DEMO STATE)
 // ============================================================================
 
-const STORAGE_KEY_USERS = 'hrmss_admin_users_v1';
-const STORAGE_KEY_ROLES = 'hrmss_admin_roles_v1';
+const STORAGE_KEY_USERS = 'hrmss_admin_users_empty_v2';
+const STORAGE_KEY_ROLES = 'hrmss_admin_roles_empty_v2';
 
 function getStoredUsers(): UserAccount[] {
   if (typeof window === 'undefined') return DEFAULT_USERS;
@@ -370,37 +158,49 @@ export async function getAdminUsers(params?: {
   return users;
 }
 
-/**
- * 2. Create User Account
- * BACKEND HOOK: POST /api/admin/users
- */
-export async function createAdminUser(data: CreateUserData): Promise<UserAccount> {
-  await new Promise((res) => setTimeout(res, 120));
+// Danh mục mã vai trò nội bộ theo hợp đồng backend, độc lập với vai trò demo.
+export const ACCOUNT_ROLE_OPTIONS = [
+  { code: 'ADMIN', name: 'Quản trị viên' },
+  { code: 'MANAGER', name: 'Quản lý dịch vụ' },
+  { code: 'OFFICE_STAFF', name: 'Nhân viên văn phòng' },
+  { code: 'TECHNICIAN', name: 'Kỹ thuật viên' },
+] as const;
 
-  const roles = getStoredRoles();
-  const matchedRole = roles.find((r) => r.id === data.roleId) || roles[0];
-
-  const newUser: UserAccount = {
-    id: `usr_${Date.now()}`,
-    fullName: data.fullName.trim(),
-    email: data.email.trim().toLowerCase(),
-    phone: data.phone.trim(),
-    roleId: matchedRole.id,
-    roleName: matchedRole.name,
-    department: data.department?.trim() || 'Nhân sự HRMSS',
-    status: data.status || 'active',
-    createdAt: new Date().toISOString(),
-    lastLogin: undefined,
+interface CreatedAccountResponse {
+  account: {
+    user_id: string | number; username: string; email: string; account_status: string;
+    role: { role_id: string | number; role_code: string; role_name: string };
+    created_at: string;
   };
+  profile?: { full_name?: string; phone?: string };
+}
 
-  const currentUsers = getStoredUsers();
-  const updatedUsers = [newUser, ...currentUsers];
-  saveStoredUsers(updatedUsers);
-
-  // Cập nhật đếm user của vai trò
-  updateRoleUserCounts(updatedUsers);
-
-  return newUser;
+// Gọi API thật: không lưu mật khẩu hoặc tài khoản mới vào localStorage demo.
+export async function createAdminUser(data: CreateUserData): Promise<UserAccount> {
+  if (!ACCOUNT_ROLE_OPTIONS.some(role => role.code === data.roleId)) throw new Error('Vai trò nội bộ không hợp lệ.');
+  if (!data.username.trim() || !data.email.trim() || !data.fullName.trim() || !data.phone.trim() || !data.password) {
+    throw new Error('Vui lòng nhập đầy đủ thông tin tài khoản.');
+  }
+  if (data.password !== data.confirmPassword) throw new Error('Mật khẩu xác nhận không khớp.');
+  const result = await apiRequest<CreatedAccountResponse>('/admin/accounts', {
+    method: 'POST',
+    json: {
+      username: data.username.trim(), email: data.email.trim(),
+      password: data.password, confirm_password: data.confirmPassword,
+      full_name: data.fullName.trim(), phone: data.phone.trim(), role: data.roleId,
+    },
+  });
+  const account = result?.account;
+  if (!account || !['string', 'number'].includes(typeof account.user_id) || !account.role
+    || !['ACTIVE', 'LOCKED'].includes(account.account_status)) {
+    throw new Error('Máy chủ đã phản hồi nhưng dữ liệu tài khoản chưa đúng cấu trúc. Không gửi lại trước khi kiểm tra để tránh tạo trùng.');
+  }
+  return {
+    id: String(account.user_id), fullName: result.profile?.full_name || data.fullName.trim(),
+    email: account.email, phone: result.profile?.phone || data.phone.trim(),
+    roleId: String(account.role.role_id), roleName: account.role.role_name,
+    status: account.account_status === 'ACTIVE' ? 'active' : 'locked', createdAt: account.created_at,
+  };
 }
 
 /**

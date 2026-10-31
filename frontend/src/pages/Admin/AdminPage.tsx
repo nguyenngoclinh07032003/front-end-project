@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, Fragment } from 'react';
 import Icon from '../../components/Icon';
 import type {
   UserAccount,
@@ -13,6 +13,7 @@ import type {
 import {
   getAdminUsers,
   createAdminUser,
+  ACCOUNT_ROLE_OPTIONS,
   updateAdminUser,
   toggleUserLock,
   assignUserRole,
@@ -24,7 +25,10 @@ import {
   updateRolePermissions,
   MODULE_GROUPS,
 } from '../../services/adminRbac';
+import ManagerWorkspace, { MANAGER_NAV, type ManagerTab } from './ManagerWorkspace';
+import { getManagerBadges, type ManagerBadges } from '../../services/managerOps';
 import '../../styles/admin.css';
+import { getCurrentAdmin, logoutAdmin } from '../../services/adminAuth';
 
 type ActiveTab = 'users' | 'roles' | 'permissions';
 
@@ -35,8 +39,41 @@ interface ToastState {
 }
 
 export default function AdminPage() {
+  const adminUser = getCurrentAdmin();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError('');
+    try {
+      await logoutAdmin();
+      window.location.replace('/admin/login');
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : 'Không thể đăng xuất. Vui lòng thử lại.');
+      setLoggingOut(false);
+    }
+  }
   const [activeTab, setActiveTab] = useState<ActiveTab>('users');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [workspace, setWorkspaceState] = useState<'admin' | 'manager'>(() => {
+    try {
+      return localStorage.getItem('hrmss_manage_workspace') === 'manager' ? 'manager' : 'admin';
+    } catch {
+      return 'admin';
+    }
+  });
+  const [managerTab, setManagerTab] = useState<ManagerTab>('receivables');
+  const [managerTick, setManagerTick] = useState(0);
+  const [managerBadges, setManagerBadges] = useState<ManagerBadges>({
+    receivables: 0,
+    dispatch: 0,
+    jobs: 0,
+    warranty: 0,
+    schedule: 0,
+    reports: 0,
+  });
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
@@ -49,6 +86,8 @@ export default function AdminPage() {
 
   // Modal states
   const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [createUserError, setCreateUserError] = useState('');
   const [editingUser, setEditingUser] = useState<UserAccount | null>(null);
   const [lockingUser, setLockingUser] = useState<UserAccount | null>(null);
   const [lockReason, setLockReason] = useState('');
@@ -66,13 +105,32 @@ export default function AdminPage() {
   // Toast notifications
   const [toasts, setToasts] = useState<ToastState[]>([]);
 
-  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
     const id = Date.now();
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3500);
+  }, []);
+
+  const setWorkspace = (next: 'admin' | 'manager') => {
+    setWorkspaceState(next);
+    localStorage.setItem('hrmss_manage_workspace', next);
+    setSidebarOpen(false);
   };
+
+  useEffect(() => {
+    if (workspace !== 'manager') return;
+    let cancelled = false;
+    getManagerBadges()
+      .then((badges) => {
+        if (!cancelled) setManagerBadges(badges);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace, managerTick]);
 
   // Load initial data
   const loadData = async () => {
@@ -138,30 +196,28 @@ export default function AdminPage() {
 
   const handleCreateUser = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (creatingUser) return;
     const formData = new FormData(e.currentTarget);
     const newUserData: CreateUserData = {
+      username: String(formData.get('username') || ''),
+      password: String(formData.get('password') || ''),
+      confirmPassword: String(formData.get('confirmPassword') || ''),
       fullName: String(formData.get('fullName') || ''),
       email: String(formData.get('email') || ''),
       phone: String(formData.get('phone') || ''),
-      roleId: String(formData.get('roleId') || roles[0]?.id || ''),
-      department: String(formData.get('department') || ''),
-      status: (formData.get('status') as UserStatus) || 'active',
+      roleId: String(formData.get('roleId') || ''),
     };
-
-    if (!newUserData.fullName || !newUserData.phone) {
-      showToast('Vui lòng điền họ tên và số điện thoại!', 'error');
-      return;
-    }
-
+    setCreatingUser(true);
+    setCreateUserError('');
     try {
       const created = await createAdminUser(newUserData);
-      setUsers((prev) => [created, ...prev]);
+      setUsers(prev => [created, ...prev]);
       setIsCreateUserModalOpen(false);
-      showToast(`Đã tạo tài khoản thành công cho ${created.fullName}!`, 'success');
-      const updatedRoles = await getAdminRoles();
-      setRoles(updatedRoles);
+      showToast('Đã tạo tài khoản trên máy chủ cho ' + created.fullName + '!', 'success');
     } catch (err: unknown) {
-      showToast((err as Error).message || 'Tạo tài khoản thất bại!', 'error');
+      setCreateUserError(err instanceof Error ? err.message : 'Tạo tài khoản thất bại!');
+    } finally {
+      setCreatingUser(false);
     }
   };
 
@@ -368,13 +424,41 @@ export default function AdminPage() {
             <img src="/LogoHRMSS.png" alt="HRMSS Minh Đức" className="admin-brand-logo" />
           </a>
           <div className="admin-brand-badge">
-            <Icon name="verified_user" style={{ fontSize: 13 }} />
-            <span>HỆ THỐNG QUẢN TRỊ</span>
+            <Icon name={workspace === 'manager' ? 'manage_accounts' : 'verified_user'} style={{ fontSize: 13 }} />
+            <span>{workspace === 'manager' ? 'QUẢN LÝ VẬN HÀNH' : 'HỆ THỐNG QUẢN TRỊ'}</span>
           </div>
         </div>
 
         {/* Tab Navigation Menu */}
         <nav className="admin-sidebar-nav">
+          {workspace === 'manager' ? (
+            MANAGER_NAV.map((item, index) => {
+              const showGroup = index === 0 || item.group !== MANAGER_NAV[index - 1].group;
+              const count = managerBadges[item.id];
+              return (
+                <Fragment key={item.id}>
+                  {showGroup && (
+                    <div className={`admin-nav-group-title ${index === 0 ? '' : 'spaced'}`}>{item.group}</div>
+                  )}
+                  <button
+                    type="button"
+                    className={`admin-nav-item ${managerTab === item.id ? 'active' : ''}`}
+                    onClick={() => {
+                      setManagerTab(item.id);
+                      setSidebarOpen(false);
+                    }}
+                  >
+                    <div className="admin-nav-item-content">
+                      <Icon name={item.icon} />
+                      <span>{item.label}</span>
+                    </div>
+                    {count > 0 && <span className="admin-nav-badge">{count}</span>}
+                  </button>
+                </Fragment>
+              );
+            })
+          ) : (
+          <>
           <div className="admin-nav-group-title">QUẢN LÝ & PHÂN QUYỀN</div>
 
           {/* Tab 1 */}
@@ -428,10 +512,23 @@ export default function AdminPage() {
               <span className="admin-nav-badge muted">{permissions.length}</span>
             )}
           </button>
+          </>
+          )}
         </nav>
 
         {/* Sidebar Bottom / Quick Actions */}
         <div className="admin-sidebar-footer">
+          <div className="admin-role-switch" role="group" aria-label="Vai trò trên trang quản lý">
+            <span className="admin-role-switch-label">Cùng trang quản lý</span>
+            <div className="admin-role-switch-row">
+              <button type="button" className={`admin-role-switch-btn ${workspace === 'admin' ? 'active' : ''}`} onClick={() => setWorkspace('admin')}>
+                Admin
+              </button>
+              <button type="button" className={`admin-role-switch-btn ${workspace === 'manager' ? 'active' : ''}`} onClick={() => setWorkspace('manager')}>
+                Manager
+              </button>
+            </div>
+          </div>
           <div className="admin-sidebar-quick-links">
             <a href="/" className="admin-footer-link" title="Về trang website khách hàng">
               <Icon name="storefront" />
@@ -444,15 +541,16 @@ export default function AdminPage() {
           </div>
 
           <div className="admin-user-card-mini">
-            <div className="admin-mini-avatar">AD</div>
+            <div className="admin-mini-avatar">{workspace === 'manager' ? 'QL' : 'AD'}</div>
             <div className="admin-mini-info">
-              <div className="admin-mini-name">Quản trị viên</div>
-              <div className="admin-mini-role">Super Admin</div>
+              <div className="admin-mini-name">{adminUser?.username || 'Quản trị viên'}</div>
+              <div className="admin-mini-role">ADMIN</div>
             </div>
-            <a href="/" className="admin-mini-logout" title="Thoát khỏi bảng quản trị">
+            <button type="button" className="admin-mini-logout" title="Đăng xuất" aria-label="Đăng xuất" disabled={loggingOut} onClick={handleLogout}>
               <Icon name="logout" />
-            </a>
+            </button>
           </div>
+          {logoutError && <p role="alert">{logoutError}</p>}
         </div>
       </aside>
 
@@ -473,10 +571,12 @@ export default function AdminPage() {
             </button>
 
             <div className="admin-topbar-breadcrumb">
-              <span className="admin-crumb-parent">HRMSS Admin</span>
+              <span className="admin-crumb-parent">{workspace === 'manager' ? 'HRMSS Manager' : 'HRMSS Admin'}</span>
               <Icon name="chevron_right" style={{ fontSize: 16, color: '#94a3b8' }} />
               <span className="admin-crumb-active">
-                {activeTab === 'users'
+                {workspace === 'manager'
+                  ? MANAGER_NAV.find((item) => item.id === managerTab)?.label
+                  : activeTab === 'users'
                   ? 'Quản lý Tài khoản Người dùng'
                   : activeTab === 'roles'
                   ? 'Danh mục & Cấu hình Vai trò'
@@ -486,7 +586,7 @@ export default function AdminPage() {
           </div>
 
           <div className="admin-topbar-actions">
-            {activeTab === 'users' && (
+            {workspace === 'admin' && activeTab === 'users' && (
               <button
                 type="button"
                 className="admin-btn admin-btn-primary admin-btn-sm"
@@ -497,7 +597,7 @@ export default function AdminPage() {
               </button>
             )}
 
-            {activeTab === 'roles' && (
+            {workspace === 'admin' && activeTab === 'roles' && (
               <button
                 type="button"
                 className="admin-btn admin-btn-primary admin-btn-sm"
@@ -508,7 +608,7 @@ export default function AdminPage() {
               </button>
             )}
 
-            {activeTab === 'permissions' && (
+            {workspace === 'admin' && activeTab === 'permissions' && (
               <button
                 type="button"
                 className="admin-btn admin-btn-primary admin-btn-sm"
@@ -528,6 +628,18 @@ export default function AdminPage() {
 
         {/* Content Body */}
         <main className="admin-main-content">
+          <p role="status" style={{ padding: '12px', background: '#fff7ed', color: '#9a3412', borderRadius: '8px' }}>
+            Đăng nhập và tạo tài khoản dùng API thật. Các danh sách chưa nối API hiện để trống; đây chưa phải dữ liệu toàn hệ thống. Tài khoản vừa tạo hiển thị trong lần mở trang hiện tại.
+          </p>
+          {workspace === 'manager' ? (
+            <ManagerWorkspace
+              tab={managerTab}
+              refreshKey={managerTick}
+              onToast={showToast}
+              onChanged={() => setManagerTick((value) => value + 1)}
+            />
+          ) : (
+          <>
           {/* Header Bar */}
           <div className="admin-header-bar">
             <div className="admin-title-wrap">
@@ -1012,8 +1124,8 @@ export default function AdminPage() {
 
                   <tbody>
                     {MODULE_GROUPS.map((group) => (
-                      <tr key={`group_wrapper_${group.id}`} style={{ display: 'contents' }}>
-                        {/* Module Group Header */}
+                      <Fragment key={`group_wrapper_${group.id}`}>
+                        {/* Tiêu đề nhóm quyền; Fragment không tạo thẻ bọc trong bảng. */}
                         <tr className="admin-matrix-module-row">
                           <td colSpan={roles.length + 1}>
                             <div className="admin-matrix-module-title">
@@ -1026,7 +1138,7 @@ export default function AdminPage() {
                           </td>
                         </tr>
 
-                        {/* Permissions in this module */}
+                        {/* Các quyền trong nhóm */}
                         {group.permissions.map((perm) => (
                           <tr key={perm.id} className="admin-matrix-row">
                             <td>
@@ -1074,12 +1186,14 @@ export default function AdminPage() {
                             })}
                           </tr>
                         ))}
-                      </tr>
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
               </div>
             </div>
+          )}
+          </>
           )}
         </main>
       </div>
@@ -1088,7 +1202,7 @@ export default function AdminPage() {
       {/* MODAL 2: CREATE USER ACCOUNT */}
       {/* ================================================================== */}
       {isCreateUserModalOpen && (
-        <div className="admin-modal-overlay" onClick={() => setIsCreateUserModalOpen(false)}>
+        <div className="admin-modal-overlay" onClick={() => { if (!creatingUser) { setIsCreateUserModalOpen(false); setCreateUserError(''); } }}>
           <div className="admin-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
               <h3>
@@ -1098,14 +1212,31 @@ export default function AdminPage() {
               <button
                 type="button"
                 className="admin-modal-close"
-                onClick={() => setIsCreateUserModalOpen(false)}
+                onClick={() => { if (!creatingUser) { setIsCreateUserModalOpen(false); setCreateUserError(''); } }}
               >
                 <Icon name="close" />
               </button>
             </div>
 
             <form onSubmit={handleCreateUser}>
+              <fieldset disabled={creatingUser} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
               <div className="admin-modal-body">
+                <p>Tài khoản sẽ được tạo trên máy chủ. Các trường có dấu * là bắt buộc.</p>
+                <div className="admin-form-group">
+                  <label htmlFor="create-username" className="admin-form-label">Tên đăng nhập *</label>
+                  <input id="create-username" name="username" className="admin-form-input" autoComplete="off" required />
+                </div>
+                <div className="admin-form-row">
+                  <div className="admin-form-group">
+                    <label htmlFor="create-password" className="admin-form-label">Mật khẩu *</label>
+                    <input id="create-password" name="password" type="password" className="admin-form-input" autoComplete="new-password" required />
+                  </div>
+                  <div className="admin-form-group">
+                    <label htmlFor="create-confirm-password" className="admin-form-label">Xác nhận mật khẩu *</label>
+                    <input id="create-confirm-password" name="confirmPassword" type="password" className="admin-form-input" autoComplete="new-password" required />
+                  </div>
+                </div>
+                {createUserError && <p role="alert" style={{ color: '#b91c1c' }}>{createUserError}</p>}
                 <div className="admin-form-group">
                   <label className="admin-form-label">Họ và tên *</label>
                   <input
@@ -1130,9 +1261,9 @@ export default function AdminPage() {
                   </div>
 
                   <div className="admin-form-group">
-                    <label className="admin-form-label">Email</label>
+                    <label className="admin-form-label">Email *</label>
                     <input
-                      name="email"
+                      required name="email"
                       type="email"
                       className="admin-form-input"
                       placeholder="VD: trong.tran@minhduc-hrmss.vn"
@@ -1140,34 +1271,12 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="admin-form-row">
-                  <div className="admin-form-group">
-                    <label className="admin-form-label">Vai trò (Role) *</label>
-                    <select name="roleId" className="admin-form-select" defaultValue={roles[0]?.id}>
-                      {roles.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="admin-form-group">
-                    <label className="admin-form-label">Phòng ban / Đơn vị</label>
-                    <input
-                      name="department"
-                      type="text"
-                      className="admin-form-input"
-                      placeholder="VD: Đội Bảo Trì 1"
-                    />
-                  </div>
-                </div>
-
                 <div className="admin-form-group">
-                  <label className="admin-form-label">Trạng thái khởi tạo</label>
-                  <select name="status" className="admin-form-select" defaultValue="active">
-                    <option value="active">Đang hoạt động (Kích hoạt ngay)</option>
-                    <option value="locked">Tạm khóa (Chờ kích hoạt)</option>
+                  <label htmlFor="create-role" className="admin-form-label">Vai trò *</label>
+                  <select id="create-role" name="roleId" className="admin-form-select" defaultValue="TECHNICIAN" required>
+                    {ACCOUNT_ROLE_OPTIONS.map(role => (
+                      <option key={role.code} value={role.code}>{role.name}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -1176,15 +1285,17 @@ export default function AdminPage() {
                 <button
                   type="button"
                   className="admin-btn admin-btn-secondary"
-                  onClick={() => setIsCreateUserModalOpen(false)}
+                  onClick={() => { if (!creatingUser) { setIsCreateUserModalOpen(false); setCreateUserError(''); } }}
                 >
                   Hủy
                 </button>
                 <button type="submit" className="admin-btn admin-btn-primary">
                   <Icon name="check" />
-                  <span>Lưu tài khoản</span>
+                  <span>{creatingUser ? 'Đang tạo tài khoản…' : 'Lưu tài khoản'}</span>
                 </button>
               </div>
+
+              </fieldset>
             </form>
           </div>
         </div>

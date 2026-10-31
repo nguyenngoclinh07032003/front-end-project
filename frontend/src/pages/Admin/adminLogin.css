@@ -1,0 +1,11 @@
+.admin-access { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: linear-gradient(135deg, #eff6ff, #f8fafc); }
+.admin-access-card { width: min(100%, 440px); box-sizing: border-box; padding: 32px; background: #fff; border: 1px solid #dbeafe; border-radius: 20px; box-shadow: 0 20px 60px #0f172a12; }
+.admin-access-brand { color: #2563eb; font-weight: 800; text-decoration: none; }
+.admin-access-card h1 { font-size: 26px; color: #0f172a; margin: 20px 0 12px; }
+.admin-access-card p { color: #475569; line-height: 1.6; }
+.admin-access-card label { display: block; margin: 18px 0 8px; font-weight: 600; }
+.admin-access-card input { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #94a3b8; border-radius: 8px; font: inherit; }
+.admin-access-card input:focus-visible { outline: 3px solid #bfdbfe; border-color: #2563eb; }
+.admin-access-card button { width: 100%; border: 0; border-radius: 8px; margin: 24px 0; padding: 13px; background: #2563eb; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+.admin-access-card button:disabled { opacity: .6; cursor: wait; }
+.admin-access-card .admin-access-error { color: #b91c1c; }

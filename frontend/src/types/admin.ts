@@ -52,12 +52,14 @@ export interface ModuleGroup {
 }
 
 export interface CreateUserData {
+  username: string;
+  password: string;
+  confirmPassword: string;
   fullName: string;
   email: string;
   phone: string;
   roleId: string;
   department?: string;
-  password?: string;
   status?: UserStatus;
 }
 
