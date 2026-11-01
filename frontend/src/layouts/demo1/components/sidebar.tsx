@@ -7,12 +7,11 @@ export function Sidebar() {
       {/* Sidebar Header / Brand */}
       <div className="sidebar-header flex items-center justify-between border-b border-border px-5 h-[70px] shrink-0">
         <Link to="/" className="flex items-center gap-2.5">
-          <span className="font-bold text-lg text-foreground tracking-tight">
-            Metronic
-          </span>
-          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-2xs font-semibold text-primary">
-            v9.5
-          </span>
+          <img
+            src={`${import.meta.env.BASE_URL}media/app/LogoHRMSS.png`}
+            alt="Logo HRMSS"
+            className="h-14 w-auto max-w-full shrink-0 object-contain"
+          />
         </Link>
       </div>
 

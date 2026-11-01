@@ -66,7 +66,7 @@ type FilterState = 'all' | 'granted' | 'revoked' | 'sensitive';
  * 2. Xanh lục (Green / Emerald) - Quyền Quản lý / Nghiệp vụ (manage, create, update, approve...)
  * 3. Đỏ (Red / Rose) - Quyền Xóa & Nhạy cảm (delete, roles:manage, view_credential...)
  */
-function getActionBadge(action: string, isSensitive: boolean) {
+function getActionBadge(action: string = '', isSensitive: boolean) {
   if (action === 'delete' || isSensitive) {
     return {
       label: action === 'delete' ? 'XÓA' : 'NHẠY CẢM',
@@ -604,8 +604,8 @@ export function PermissionMatrix({
               if (!searchFilter.trim()) return true;
               const term = searchFilter.toLowerCase().trim();
               return (
-                p.code.toLowerCase().includes(term) ||
-                p.action.toLowerCase().includes(term)
+                (p.code ?? '').toLowerCase().includes(term) ||
+                (p.action ?? '').toLowerCase().includes(term)
               );
             });
 

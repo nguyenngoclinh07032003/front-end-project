@@ -28,10 +28,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [permissions, setPermissions] = useState<string[]>([]);
   const initStarted = useRef(false);
 
-  const isAdmin = roles.includes('admin') || user?.is_admin === true;
+  const isAdmin = roles.includes('ADMIN') || user?.is_admin === true;
 
   // Helper to schedule silent refresh
-  const scheduleRefresh = useCallback((expiresIn: number) => {
+  const scheduleRefresh = useCallback((expiresIn: number | undefined) => {
+    if (
+      expiresIn === undefined ||
+      !Number.isFinite(expiresIn) ||
+      expiresIn <= 60
+    )
+      return;
     tokenStore.scheduleSilentRefresh(expiresIn, async () => {
       try {
         const response = await authService.refresh();
@@ -62,12 +68,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
         fullname: me.username,
         roles: me.roles,
         permissions: me.permissions,
-        is_admin: me.roles?.includes('admin'),
+        is_admin: me.roles?.includes('ADMIN'),
       };
 
       // Also try fetching profile in background to get fullName & email
       try {
-        const userProfile = await authService.getProfile();
+        const userProfile = me.profile ?? (await authService.getProfile());
         setProfile(userProfile);
         userModel.email = userProfile.email || undefined;
         userModel.fullName = userProfile.fullName || me.username;
@@ -141,7 +147,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       email: res.user.email,
       roles: res.roles || [],
       permissions: res.permissions || [],
-      is_admin: res.roles?.includes('admin'),
+      is_admin: res.roles?.includes('ADMIN'),
     };
 
     setUser(userModel);
@@ -151,12 +157,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     // Fetch profile in background
     try {
-      const userProfile = await authService.getProfile();
+      const me = await authService.getMe();
+      const userProfile = me.profile ?? (await authService.getProfile());
       setProfile(userProfile);
-      if (userProfile.email) {
-        userModel.email = userProfile.email;
-        setUser({ ...userModel });
-      }
+      setRoles(me.roles);
+      setPermissions(me.permissions);
+      userModel.roles = me.roles;
+      userModel.permissions = me.permissions;
+      userModel.is_admin = me.roles.includes('ADMIN');
+      userModel.email = userProfile.email || userModel.email;
+      userModel.username = userProfile.username || userModel.username;
+      userModel.fullName = userProfile.fullName || userModel.fullName;
+      userModel.fullname = userModel.fullName;
+      setUser({ ...userModel });
     } catch {
       // Optional
     }
@@ -180,7 +193,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return res;
       }
 
-      await handleAuthSuccess(res as LoginResponse);
+      const session = res as LoginResponse;
+      // Login may only return an ID and role; retain the entered identifier as a display fallback.
+      session.user.username ||= identifier;
+      await handleAuthSuccess(session);
       return res;
     } finally {
       setLoading(false);

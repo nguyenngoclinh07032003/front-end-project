@@ -17,7 +17,7 @@ export interface AuthUser {
 
 export interface LoginResponse {
   accessToken: string;
-  expiresIn: number; // in seconds
+  expiresIn?: number; // Only schedule refresh when the backend supplies a lifetime.
   user: AuthUser;
   roles: string[];
   permissions: string[];
@@ -56,7 +56,7 @@ export interface TwoFactorDisablePayload {
 
 export interface RefreshResponse {
   accessToken: string;
-  expiresIn: number; // in seconds
+  expiresIn?: number;
 }
 
 export interface SessionMeResponse {
@@ -67,6 +67,7 @@ export interface SessionMeResponse {
   audience: string;
   roles: string[];
   permissions: string[];
+  profile?: UserProfile;
 }
 
 export interface SessionItem {

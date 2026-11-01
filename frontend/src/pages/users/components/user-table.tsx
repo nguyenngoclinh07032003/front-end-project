@@ -1,4 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '@/auth/context/auth-context';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -7,42 +8,32 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import {
-  Card,
-  CardFooter,
-  CardTable,
-} from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  UserPlus,
+  AlertTriangle,
+  Briefcase,
+  Edit,
+  Eye,
+  KeyRound,
+  Loader2,
+  Mail,
+  MoreHorizontal,
+  Power,
   RefreshCw,
   Search,
-  MoreHorizontal,
-  Edit,
-  Trash2,
-  KeyRound,
   ShieldCheck,
-  Power,
-  X,
-  AlertTriangle,
-  Mail,
-  Eye,
+  Trash2,
   UserCircle,
-  Loader2,
-  Briefcase,
+  UserPlus,
+  X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { useAuth } from '@/auth/context/auth-context';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useMinDelay } from '@/hooks/use-min-delay';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardFooter, CardTable } from '@/components/ui/card';
+import { DataGrid } from '@/components/ui/data-grid';
+import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
+import { DataGridPagination } from '@/components/ui/data-grid-pagination';
+import { DataGridTable } from '@/components/ui/data-grid-table';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,12 +41,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { DataGrid } from '@/components/ui/data-grid';
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
-import { DataGridTable } from '@/components/ui/data-grid-table';
+import { Input } from '@/components/ui/input';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { usePositions, useRoleOptions, useUsers } from '../api';
 import {
   EmploymentStatus,
   formatRoleName,
@@ -63,15 +59,14 @@ import {
   UserListItem,
   UserSortBy,
 } from '../types';
-import { usePositions, useRoleOptions, useUsers } from '../api';
-import { UserTableSkeleton } from './user-table-skeleton';
 import { UserCreateDialog } from './user-create-dialog';
-import { UserEditDialog } from './user-edit-dialog';
-import { UserStatusDialog } from './user-status-dialog';
-import { UserRolesDialog } from './user-roles-dialog';
-import { UserResetPasswordDialog } from './user-reset-password-dialog';
 import { UserDeleteDialog } from './user-delete-dialog';
 import { UserDetailsDialog } from './user-details-dialog';
+import { UserEditDialog } from './user-edit-dialog';
+import { UserResetPasswordDialog } from './user-reset-password-dialog';
+import { UserRolesDialog } from './user-roles-dialog';
+import { UserStatusDialog } from './user-status-dialog';
+import { UserTableSkeleton } from './user-table-skeleton';
 
 function formatDate(dateString?: string | null): string {
   if (!dateString) return '-';
@@ -113,11 +108,16 @@ function formatRelativeTime(dateString?: string | null): string {
 
 export function UserTable() {
   const navigate = useNavigate();
-  const { user: currentUser, profile: currentProfile, can } = useAuth();
+  const {
+    user: currentUser,
+    profile: currentProfile,
+    can,
+    isAdmin,
+  } = useAuth();
   const currentUserId = currentUser?.id || currentProfile?.id;
 
   // Permission checks
-  const canCreate = can('users:create');
+  const canCreate = can('users:create') || isAdmin;
   const canUpdate = can('users:update');
   const canAssignRoles = can('roles:assign');
   const canDelete = can('users:delete');
@@ -157,13 +157,17 @@ export function UserTable() {
   }, [searchInputValue]);
 
   // Filter States
-  const [employmentStatusFilter, setEmploymentStatusFilter] = useState<string>('all');
+  const [employmentStatusFilter, setEmploymentStatusFilter] =
+    useState<string>('all');
   const [isActiveFilter, setIsActiveFilter] = useState<string>('all');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [unassignedOnly, setUnassignedOnly] = useState<boolean>(false);
 
   // Shared caches: roles for the filter dropdown, positions for name mapping
-  const { data: availableRoles = [] } = useRoleOptions();
+  const { data: roleOptions = [] } = useRoleOptions();
+  const availableRoles = roleOptions.filter(
+    (role) => role.name?.trim().toUpperCase() !== 'CUSTOMER',
+  );
   const { data: availablePositions = [] } = usePositions();
 
   const positionMap = useMemo(() => {
@@ -258,7 +262,16 @@ export function UserTable() {
     },
   });
 
-  const items = data?.items || [];
+  const items = useMemo(
+    () =>
+      (data?.items ?? []).filter(
+        (user) =>
+          !(user.roles ?? []).some(
+            (role) => role.name?.trim().toUpperCase() === 'CUSTOMER',
+          ),
+      ),
+    [data?.items],
+  );
   const meta = data?.meta;
 
   const headerClass =
@@ -296,12 +309,20 @@ export function UserTable() {
                     {user.fullName}
                   </span>
                   {user.employeeCode && (
-                    <Badge variant="outline" size="xs" className="font-mono text-[10px]">
+                    <Badge
+                      variant="outline"
+                      size="xs"
+                      className="font-mono text-[10px]"
+                    >
                       {user.employeeCode}
                     </Badge>
                   )}
                   {isSelf && (
-                    <Badge variant="secondary" size="xs" className="text-[10px]">
+                    <Badge
+                      variant="secondary"
+                      size="xs"
+                      className="text-[10px]"
+                    >
                       You
                     </Badge>
                   )}
@@ -359,9 +380,7 @@ export function UserTable() {
       },
       {
         id: 'position',
-        header: () => (
-          <span className={headerClass}>Position</span>
-        ),
+        header: () => <span className={headerClass}>Position</span>,
         cell: ({ row }) => {
           const user = row.original;
           const posName =
@@ -398,9 +417,7 @@ export function UserTable() {
       },
       {
         id: 'roles',
-        header: () => (
-          <span className={headerClass}>Roles</span>
-        ),
+        header: () => <span className={headerClass}>Roles</span>,
         cell: ({ row }) => {
           const user = row.original;
           const roles = user.roles || [];
@@ -414,7 +431,9 @@ export function UserTable() {
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 ${
                   canAssignRoles ? 'hover:bg-amber-500/20 cursor-pointer' : ''
                 }`}
-                title={canAssignRoles ? 'Click to assign roles' : 'No roles assigned'}
+                title={
+                  canAssignRoles ? 'Click to assign roles' : 'No roles assigned'
+                }
               >
                 <AlertTriangle className="size-3 text-amber-500 shrink-0" />
                 No roles assigned
@@ -453,9 +472,7 @@ export function UserTable() {
       },
       {
         id: 'employmentStatus',
-        header: () => (
-          <span className={headerClass}>Employment</span>
-        ),
+        header: () => <span className={headerClass}>Employment</span>,
         cell: ({ row }) => {
           const status = row.original.employmentStatus;
           if (status === 'active') {
@@ -491,9 +508,7 @@ export function UserTable() {
       },
       {
         id: 'isActive',
-        header: () => (
-          <span className={headerClass}>Login Access</span>
-        ),
+        header: () => <span className={headerClass}>Login Access</span>,
         cell: ({ row }) => {
           const user = row.original;
           const active = Boolean(user.isActive);
@@ -596,8 +611,11 @@ export function UserTable() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuItem onClick={() => navigate(`/users/${user.id}/profile`)}>
-                    <UserCircle className="size-4 mr-2 text-primary" /> Trang hồ sơ
+                  <DropdownMenuItem
+                    onClick={() => navigate(`/users/${user.id}/profile`)}
+                  >
+                    <UserCircle className="size-4 mr-2 text-primary" /> Trang hồ
+                    sơ
                   </DropdownMenuItem>
 
                   <DropdownMenuItem onClick={() => setDetailsUser(user)}>
@@ -627,7 +645,9 @@ export function UserTable() {
                   )}
 
                   {canCreate && !isSelf && (
-                    <DropdownMenuItem onClick={() => setResetPasswordUser(user)}>
+                    <DropdownMenuItem
+                      onClick={() => setResetPasswordUser(user)}
+                    >
                       <KeyRound className="size-4 mr-2" /> Reset Password
                     </DropdownMenuItem>
                   )}
@@ -661,7 +681,15 @@ export function UserTable() {
         },
       },
     ],
-    [currentUserId, canUpdate, canAssignRoles, canCreate, canDelete, positionMap],
+    [
+      currentUserId,
+      canUpdate,
+      canAssignRoles,
+      canCreate,
+      canDelete,
+      positionMap,
+      navigate,
+    ],
   );
 
   const table = useReactTable({
@@ -771,10 +799,10 @@ export function UserTable() {
                   size="sm"
                   className="h-9 text-xs gap-1.5 px-3.5 font-semibold"
                   onClick={() => setCreateOpen(true)}
-                  title="Add new employee"
+                  title="Thêm tài khoản mới"
                 >
                   <UserPlus className="size-3.5" />
-                  Add Employee
+                  Thêm tài khoản mới
                 </Button>
               )}
             </div>
@@ -879,7 +907,11 @@ export function UserTable() {
             {/* Total Record Counter Badge */}
             <div className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
               <span>Total:</span>
-              <Badge variant="secondary" size="xs" className="font-semibold text-foreground">
+              <Badge
+                variant="secondary"
+                size="xs"
+                className="font-semibold text-foreground"
+              >
                 {meta?.total ?? items.length} employees
               </Badge>
             </div>

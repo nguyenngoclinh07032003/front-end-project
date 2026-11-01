@@ -38,18 +38,20 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 
 export function UserDropdownMenu({ trigger }: { trigger: ReactNode }) {
-  const { logout, user } = useAuth();
+  const { logout, user, profile, roles } = useAuth();
   const { currenLanguage, changeLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
 
   // Use display data from currentUser
   const displayName =
+    profile?.fullName ||
+    user?.fullName ||
     user?.fullname ||
     (user?.first_name && user?.last_name
       ? `${user.first_name} ${user.last_name}`
       : user?.username || 'User');
 
-  const displayEmail = user?.email || '';
+  const displayEmail = profile?.email || user?.email || '';
   // const displayAvatar = user?.pic || toAbsoluteUrl('/media/avatars/300-2.png');
   const displayAvatar = toAbsoluteUrl('/media/avatars/300-2.png');
 
@@ -100,9 +102,11 @@ export function UserDropdownMenu({ trigger }: { trigger: ReactNode }) {
               </>
             )}
           </div>
-          <Badge variant="primary" appearance="light" size="sm">
-            Pro
-          </Badge>
+          {roles.length > 0 && (
+            <Badge variant="primary" appearance="light" size="sm">
+              {roles.join(', ')}
+            </Badge>
+          )}
         </div>
 
         <DropdownMenuSeparator />

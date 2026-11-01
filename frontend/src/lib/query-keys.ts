@@ -22,6 +22,7 @@ const createResourceKeys = <TRoot extends string>(root: TRoot) => ({
 });
 
 export const queryKeys = {
+  accounts: createResourceKeys('accounts'),
   users: {
     ...createResourceKeys('users'),
     /** Current user's own profile (GET /users/me) */
@@ -71,7 +72,8 @@ export const queryKeys = {
   inventoryIdentities: createResourceKeys('inventory-identities'),
   inventoryItems: {
     ...createResourceKeys('inventory-items'),
-    nextCode: (productId: number) => ['inventory-items', 'next-code', productId] as const,
+    nextCode: (productId: number) =>
+      ['inventory-items', 'next-code', productId] as const,
   },
   gptTypes: createResourceKeys('gpt-types'),
   gptAccounts: createResourceKeys('gpt-accounts'),

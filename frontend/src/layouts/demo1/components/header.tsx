@@ -130,7 +130,7 @@ export function Header() {
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     <span className="font-bold text-lg text-foreground tracking-tight">
-                      Metronic
+                      HRMSS
                     </span>
                     <span className="rounded bg-primary/10 px-1.5 py-0.5 text-2xs font-semibold text-primary">
                       v9.5

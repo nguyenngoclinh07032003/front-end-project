@@ -1,3 +1,8 @@
+import {
+  normalizeToken,
+  type ApiEnvelope,
+  type HrmssToken,
+} from '@/auth/services/hrmss-contract';
 import { tokenStore } from '@/auth/services/token-store';
 import axios, {
   type AxiosError,
@@ -29,12 +34,15 @@ export const apiClient: AxiosInstance = axios.create({
 // Callbacks for coordination with React Auth State
 let onAuthFailureCallback: (() => void) | null = null;
 let onRefreshSuccessCallback:
-  | ((accessToken: string, expiresIn: number) => void)
+  | ((accessToken: string, expiresIn: number | undefined) => void)
   | null = null;
 
 export const setAuthCallbacks = (callbacks: {
   onAuthFailure?: () => void;
-  onRefreshSuccess?: (accessToken: string, expiresIn: number) => void;
+  onRefreshSuccess?: (
+    accessToken: string,
+    expiresIn: number | undefined,
+  ) => void;
 }) => {
   if (callbacks.onAuthFailure !== undefined) {
     onAuthFailureCallback = callbacks.onAuthFailure;
@@ -55,7 +63,11 @@ apiClient.interceptors.request.use(
     }
 
     // Enforce backend pagination limit constraints across all endpoints: min 10, max 100, default 10
-    if (config.params && typeof config.params === 'object' && 'limit' in config.params) {
+    if (
+      config.params &&
+      typeof config.params === 'object' &&
+      'limit' in config.params
+    ) {
       const lim = Number(config.params.limit);
       if (!isNaN(lim)) {
         config.params.limit = Math.min(Math.max(lim, 10), 100);
@@ -83,10 +95,7 @@ export const refreshTokensSingleFlight = (): Promise<string> => {
   if (!refreshingPromise) {
     refreshingPromise = (async () => {
       try {
-        const response = await axios.post<{
-          accessToken: string;
-          expiresIn: number;
-        }>(
+        const response = await axios.post<ApiEnvelope<HrmssToken>>(
           `${API_URL}/auth/refresh`,
           {},
           {
@@ -98,7 +107,7 @@ export const refreshTokensSingleFlight = (): Promise<string> => {
           },
         );
 
-        const { accessToken, expiresIn } = response.data;
+        const { accessToken, expiresIn } = normalizeToken(response.data.data);
         tokenStore.setAccessToken(accessToken);
 
         if (onRefreshSuccessCallback) {

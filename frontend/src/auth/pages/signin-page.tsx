@@ -273,9 +273,9 @@ export function SignInPage() {
         className="block w-full space-y-5"
       >
         <div className="text-center space-y-1 pb-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Sign In</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Đăng Nhập</h1>
           <p className="text-sm text-muted-foreground">
-            Enter your credentials to access your account
+            Nhập thông tin xác thực của bạn để truy cập tài khoản
           </p>
         </div>
 
@@ -318,11 +318,11 @@ export function SignInPage() {
           render={({ field }) => (
             <FormItem>
               <div className="flex justify-between items-center gap-2.5">
-                <FormLabel>Password</FormLabel>
+                <FormLabel>Mật Khẩu</FormLabel>
               </div>
               <div className="relative">
                 <Input
-                  placeholder="Enter password"
+                  placeholder="Nhập mật khẩu..."
                   type={passwordVisible ? 'text' : 'password'}
                   autoComplete="current-password"
                   {...field}
@@ -360,7 +360,7 @@ export function SignInPage() {
                     />
                   </FormControl>
                   <FormLabel className="text-sm font-normal cursor-pointer">
-                    Remember me
+                    Ghi nhớ tài khoản
                   </FormLabel>
                 </div>
               </div>
@@ -375,7 +375,7 @@ export function SignInPage() {
               in...
             </span>
           ) : (
-            'Sign In'
+            'Đăng Nhập'
           )}
         </Button>
       </form>

@@ -1,18 +1,18 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { Container } from '@/components/common/container';
+import { useAuth } from '@/auth/context/auth-context';
 import {
   Toolbar,
+  ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
-  ToolbarDescription,
 } from '@/partials/common/toolbar';
-import { useAuth } from '@/auth/context/auth-context';
 import { Briefcase, ShieldAlert, Users } from 'lucide-react';
+import { useSearchParams } from 'react-router';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { UserTable } from './components/user-table';
+import { Container } from '@/components/common/container';
 import { PositionsPanel } from './components/positions-panel';
+import { UserTable } from './components/user-table';
 
 export function UsersPage() {
   const { can, isAdmin, hasRole } = useAuth();
@@ -32,7 +32,9 @@ export function UsersPage() {
           ? 'positions'
           : 'users';
 
-  const [currentTab, setCurrentTab] = useState<'users' | 'positions'>(defaultTab);
+  const [currentTab, setCurrentTab] = useState<'users' | 'positions'>(
+    defaultTab,
+  );
 
   const handleTabChange = (val: string) => {
     const tab = val as 'users' | 'positions';
@@ -81,7 +83,8 @@ export function UsersPage() {
         <ToolbarHeading>
           <ToolbarPageTitle text="Quản lý Nhân sự" />
           <ToolbarDescription>
-            Quản lý tài khoản nhân viên, hồ sơ cá nhân, phân quyền và danh mục chức vụ công tác.
+            Quản lý tài khoản nhân viên, hồ sơ cá nhân, phân quyền và danh mục
+            chức vụ công tác.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>

@@ -53,6 +53,7 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   '/customers': { title: 'Khách hàng', category: 'Khách hàng' },
 
   // Nhân sự (HR)
+  '/accounts': { title: 'Tài khoản người dùng', category: 'Quản lý' },
   '/users': { title: 'Quản lý nhân sự', category: 'Nhân sự' },
   '/users/list': { title: 'Quản lý nhân sự', category: 'Nhân sự' },
   '/positions': { title: 'Chức vụ', category: 'Nhân sự' },
@@ -217,7 +218,7 @@ export function getPageInfo(
  * Format full browser document title with application name suffix
  */
 export function formatPageTitle(pageTitle?: string): string {
-  const appName = import.meta.env.VITE_APP_NAME || 'Metronic';
+  const appName = import.meta.env.VITE_APP_NAME || 'HRMSS';
   if (!pageTitle) return appName;
   return `${pageTitle} - ${appName}`;
 }

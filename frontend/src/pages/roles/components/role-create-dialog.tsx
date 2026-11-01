@@ -136,10 +136,10 @@ export function RoleCreateDialog({
         <DialogHeader className="p-6 pb-2 border-b border-border">
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <ShieldPlus className="size-5 text-primary" />
-            Create New Role
+            Tạo vai trò mới
           </DialogTitle>
           <DialogDescription>
-            Define a new custom role with explicit key naming and initial permissions.
+            Xác định một vai trò tùy chỉnh mới với cách đặt tên khóa rõ ràng cùng các quyền hạn ban đầu.
           </DialogDescription>
         </DialogHeader>
 
@@ -155,7 +155,7 @@ export function RoleCreateDialog({
             {/* Description (Primary UI Input) */}
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs font-semibold">
-                Role Description / Display Title
+                Mô tả vai trò / Tiêu đề hiển thị *
               </Label>
               <Input
                 value={watchedDescription || ''}
@@ -167,7 +167,7 @@ export function RoleCreateDialog({
               />
               <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                 <Sparkles className="size-3 text-primary shrink-0" />
-                Type a human description to automatically generate a valid system key below.
+                Hãy nhập mô tả bằng ngôn ngữ tự nhiên để tự động tạo khóa hệ thống hợp lệ bên dưới.
               </span>
             </div>
 
@@ -175,7 +175,7 @@ export function RoleCreateDialog({
             <div className="flex flex-col gap-1.5 p-3.5 rounded-xl bg-muted/20 border border-border">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold uppercase tracking-wider">
-                  Role Key (System Identifier) <span className="text-destructive">*</span>
+                  Khóa vai trò (Định danh hệ thống) <span className="text-destructive">*</span>
                 </Label>
                 <span className="text-[11px] text-muted-foreground font-mono">
                   ^[a-z][a-z0-9_]*$
@@ -201,7 +201,7 @@ export function RoleCreateDialog({
                 </span>
               ) : (
                 <span className="text-[11px] text-muted-foreground">
-                  Unique, immutable identifier used in permission checks and API endpoints.
+                  Định danh duy nhất, không thể thay đổi, được sử dụng trong các bước kiểm tra quyền và các điểm cuối API.
                 </span>
               )}
             </div>
@@ -210,17 +210,17 @@ export function RoleCreateDialog({
             <div className="flex flex-col gap-2 pt-2">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold">
-                  Initial Permissions ({selectedPermissionIds.length} selected)
+                  Các quyền ban đầu ({selectedPermissionIds.length} mục đã chọn)
                 </Label>
                 <span className="text-[11px] text-muted-foreground">
-                  You can fine-tune permissions anytime in the matrix.
+                  Bạn có thể tinh chỉnh quyền hạn bất cứ lúc nào trong ma trận.
                 </span>
               </div>
 
               <div className="border border-border rounded-xl p-3 max-h-60 overflow-y-auto space-y-4 bg-muted/10">
                 {Object.keys(permissionsByModule).length === 0 ? (
                   <p className="text-center text-muted-foreground text-xs py-4">
-                    No permissions found.
+                    Không tìm thấy quyền hạn.
                   </p>
                 ) : (
                   Object.entries(permissionsByModule).map(([mod, perms]) => (
@@ -277,7 +277,7 @@ export function RoleCreateDialog({
               onClick={() => handleClose(false)}
               disabled={isSubmitting}
             >
-              Cancel
+              Huỷ
             </Button>
             <Button
               type="submit"
@@ -285,7 +285,7 @@ export function RoleCreateDialog({
               className="gap-1.5"
             >
               {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-              Create Role
+              Tạo vai trò
             </Button>
           </DialogFooter>
         </form>

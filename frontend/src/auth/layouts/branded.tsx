@@ -8,9 +8,9 @@ export function BrandedLayout() {
       <div className="mb-6">
         <Link to="/">
           <img
-            src={toAbsoluteUrl('/media/app/mini-logo.svg')}
-            className="h-[36px] max-w-none"
-            alt="Logo"
+            src={toAbsoluteUrl('/media/app/LogoHRMSS.png')}
+            className="h-24 w-auto max-w-full shrink-0 object-contain"
+            alt="Logo HRMSS"
           />
         </Link>
       </div>

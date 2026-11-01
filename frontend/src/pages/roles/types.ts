@@ -247,10 +247,11 @@ export const ACTION_NAMES: Record<string, string> = {
   view_private: 'Xem riêng tư',
 };
 
-export function formatActionTitle(action: string, code?: string): string {
+export function formatActionTitle(action?: string | null, code?: string): string {
   if (code && PERMISSION_METADATA[code]?.title) {
     return PERMISSION_METADATA[code].title;
   }
+  if (!action) return code || 'Quyền chưa có mô tả';
   if (ACTION_NAMES[action]) {
     return `${ACTION_NAMES[action]} (${action})`;
   }

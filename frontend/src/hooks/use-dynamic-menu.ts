@@ -48,7 +48,8 @@ function sanitizeMenuItems(items: MenuConfig): MenuConfig {
 /**
  * Custom hook to fetch dynamic menu from Backend with TanStack Query caching
  *
- * Endpoint: GET /menu (or configured via endpoint argument)
+ * Uses MENU_SIDEBAR by default. Set VITE_MENU_API_ENABLED=true only when
+ * the backend provides GET /menu (or the configured endpoint).
  * Cache:
  * - Scoped by userId to prevent session bleed when switching users
  * - staleTime: 5 minutes
@@ -58,31 +59,39 @@ function sanitizeMenuItems(items: MenuConfig): MenuConfig {
 export function useDynamicMenu(endpoint: string = '/menu') {
   const { user } = useAuth();
   const userId = user?.id ?? 'guest';
+  const menuApiEnabled = import.meta.env.VITE_MENU_API_ENABLED === 'true';
 
   const query = useApiQuery<MenuConfig>(
     queryKeys.menus.sidebar(userId, endpoint),
     endpoint,
     {
+      enabled: menuApiEnabled && Boolean(user),
       staleTime: 5 * 60 * 1000, // 5 minutes fresh
-      gcTime: 15 * 60 * 1000,   // 15 minutes in cache
-      retry: false,             // Don't retry if endpoint does not exist yet
+      gcTime: 15 * 60 * 1000, // 15 minutes in cache
+      retry: false, // Don't retry if endpoint does not exist yet
     },
   );
 
   // Return API data if available, otherwise graceful fallback to local MENU_SIDEBAR
   const menuItems: MenuConfig = useMemo(() => {
     const rawItems =
-      query.data && Array.isArray(query.data) && query.data.length > 0
+      menuApiEnabled &&
+      query.data &&
+      Array.isArray(query.data) &&
+      query.data.length > 0
         ? query.data
         : MENU_SIDEBAR;
     return sanitizeMenuItems(rawItems);
-  }, [query.data]);
+  }, [query.data, menuApiEnabled]);
 
   return {
     ...query,
     menuItems,
     isDynamic: Boolean(
-      query.data && Array.isArray(query.data) && query.data.length > 0,
+      menuApiEnabled &&
+      query.data &&
+      Array.isArray(query.data) &&
+      query.data.length > 0,
     ),
   };
 }

@@ -12,35 +12,34 @@ import {
   TwoFactorStatusResponse,
   UserProfile,
 } from '@/auth/lib/models';
-import { api, apiClient } from '@/lib/axios.config';
+import { api, apiClient, refreshTokensSingleFlight } from '@/lib/axios.config';
+import {
+  normalizeLogin,
+  normalizeMe,
+  type ApiEnvelope,
+  type HrmssLogin,
+  type HrmssMe,
+} from './hrmss-contract';
 import { tokenStore } from './token-store';
 
 export const authService = {
   /**
    * POST /auth/login
-   * Body: { identifier, password, audience? }
+   * Body: { identifier, password }
    * Returns LoginResponse or TwoFactorChallengeResponse (when twoFactorRequired: true)
    */
   async login(credentials: LoginRequest): Promise<LoginResult> {
     const payload: LoginRequest = {
       identifier: credentials.identifier,
       password: credentials.password,
-      audience: credentials.audience || 'web',
     };
 
-    const response = await api.post<LoginResult>('/auth/login', payload);
-
-    // If 2FA challenge is required, DO NOT set access token or authorization header
-    if ('twoFactorRequired' in response && response.twoFactorRequired) {
-      return response;
-    }
-
-    const { accessToken } = response as LoginResponse;
-
-    // Save access token to RAM and set default header
-    tokenStore.setAccessToken(accessToken);
-    apiClient.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
-
+    const envelope = await api.post<ApiEnvelope<HrmssLogin>>(
+      '/auth/login',
+      payload,
+    );
+    const response = normalizeLogin(envelope.data);
+    tokenStore.setAccessToken(response.accessToken);
     return response;
   },
 
@@ -101,17 +100,11 @@ export const authService = {
 
   /**
    * POST /auth/refresh
-   * Sends httpOnly cookie inj_refresh_token automatically
+   * Sends the httpOnly refresh_token cookie automatically
    */
   async refresh(): Promise<RefreshResponse> {
-    const response = await api.post<RefreshResponse>('/auth/refresh');
-    const { accessToken } = response;
-
-    // Update in-memory access token and default header
-    tokenStore.setAccessToken(accessToken);
-    apiClient.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
-
-    return response;
+    const accessToken = await refreshTokensSingleFlight();
+    return { accessToken };
   },
 
   /**
@@ -142,7 +135,8 @@ export const authService = {
    * Fast in-memory session identity check (0 DB queries)
    */
   async getMe(): Promise<SessionMeResponse> {
-    return await api.get<SessionMeResponse>('/auth/me');
+    const response = await api.get<ApiEnvelope<HrmssMe>>('/auth/me');
+    return normalizeMe(response.data);
   },
 
   /**
@@ -158,15 +152,20 @@ export const authService = {
    * Body: { currentPassword, newPassword (min 12 chars) }
    */
   async changePassword(data: ChangePasswordRequest): Promise<void> {
-    await apiClient.post('/auth/change-password', data);
+    await apiClient.post('/auth/change-password', {
+      current_password: data.currentPassword,
+      new_password: data.newPassword,
+      confirm_password: data.newPassword,
+    });
   },
 
   /**
-   * GET /users/me
+   * GET /auth/me
    * Complete employee profile information
    */
   async getProfile(): Promise<UserProfile> {
-    return await api.get<UserProfile>('/users/me');
+    const response = await api.get<ApiEnvelope<HrmssMe>>('/auth/me');
+    return normalizeMe(response.data).profile;
   },
 
   /**
