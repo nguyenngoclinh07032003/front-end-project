@@ -5,8 +5,8 @@
 Khi chạy development, cấu hình `frontend/.env.development.local` như sau để tránh CORS giữa localhost và VPS:
 
 ```env
-VITE_API_URL=/api/v1
-API_PROXY_TARGET=http://103.161.17.241
+VITE_API_URL=
+API_PROXY_TARGET=http:
 ```
 
 Khởi động lại Vite sau khi sửa env. Proxy này chỉ có ở dev server; production cần reverse proxy tương ứng hoặc backend cho phép origin frontend và cookie phù hợp. Proxy không bỏ qua xác thực: lỗi 401/403 nghiệp vụ từ backend vẫn phải xử lý theo response.
