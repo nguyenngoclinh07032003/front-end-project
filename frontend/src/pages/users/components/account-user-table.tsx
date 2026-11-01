@@ -1,0 +1,785 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '@/auth/context/auth-context';
+import {
+  ColumnDef,
+  getCoreRowModel,
+  PaginationState,
+  SortingState,
+  useReactTable,
+} from '@tanstack/react-table';
+import {
+  AlertTriangle,
+  Edit,
+  Eye,
+  KeyRound,
+  Loader2,
+  LockKeyhole,
+  MoreHorizontal,
+  Phone,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UnlockKeyhole,
+  UserCircle,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { parseApiError } from '@/lib/api-error';
+import { useMinDelay } from '@/hooks/use-min-delay';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardFooter, CardTable } from '@/components/ui/card';
+import { DataGrid } from '@/components/ui/data-grid';
+import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
+import { DataGridPagination } from '@/components/ui/data-grid-pagination';
+import { DataGridTable } from '@/components/ui/data-grid-table';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { AccountFilterParams } from '../api/accounts-response';
+import { useAccounts } from '../api/accounts.queries';
+import { formatRoleName, UserListItem } from '../types';
+import { AccountCreateDialog } from './account-create-dialog';
+import { UserDeleteDialog } from './user-delete-dialog';
+import { UserDetailsDialog } from './user-details-dialog';
+import { UserEditDialog } from './user-edit-dialog';
+import { UserResetPasswordDialog } from './user-reset-password-dialog';
+import { UserRolesDialog } from './user-roles-dialog';
+import { UserTableSkeleton } from './user-table-skeleton';
+
+function formatRelativeTime(dateString?: string | null): string {
+  if (!dateString) return 'Chưa đăng nhập';
+  try {
+    const d = new Date(dateString);
+    if (isNaN(d.getTime())) return dateString;
+    const now = new Date();
+    const diffSec = Math.floor((now.getTime() - d.getTime()) / 1000);
+
+    if (diffSec < 60) return 'Just now';
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
+
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(d);
+  } catch {
+    return dateString;
+  }
+}
+
+export function AccountUserTable() {
+  const navigate = useNavigate();
+  const {
+    user: currentUser,
+    profile: currentProfile,
+    can,
+    isAdmin,
+  } = useAuth();
+  const currentUserId = currentUser?.id || currentProfile?.id;
+
+  // Permission checks
+  const canCreate = can('user.create') || isAdmin;
+  const canUpdate = can('users:update');
+  const canChangeStatus = can('user.update') || isAdmin;
+  const canAssignRoles = can('roles:assign');
+  const canDelete = can('users:delete');
+
+  // Dialog States
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editUser, setEditUser] = useState<UserListItem | null>(null);
+  const [rolesUser, setRolesUser] = useState<UserListItem | null>(null);
+  const [resetPasswordUser, setResetPasswordUser] =
+    useState<UserListItem | null>(null);
+  const [deleteUser, setDeleteUser] = useState<UserListItem | null>(null);
+  const [detailsUser, setDetailsUser] = useState<UserListItem | null>(null);
+
+  // TanStack Table Pagination & Sorting
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 20,
+  });
+
+  const [sorting, setSorting] = useState<SortingState>([
+    { id: 'created_at', desc: true },
+  ]);
+
+  // Search input with 350ms debounce
+  const [searchInputValue, setSearchInputValue] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = searchInputValue.trim();
+      setDebouncedSearch(trimmed);
+      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [searchInputValue]);
+
+  // Filter States
+  const [isActiveFilter, setIsActiveFilter] = useState<string>('all');
+  const [roleFilter, setRoleFilter] = useState<string>('all');
+
+  const availableRoles = [
+    { id: 'TECHNICIAN', name: 'Kỹ thuật viên' },
+    { id: 'OFFICE_STAFF', name: 'Nhân viên văn phòng' },
+    { id: 'MANAGER', name: 'Quản lý' },
+    { id: 'ADMIN', name: 'Quản trị viên' },
+    { id: 'CUSTOMER', name: 'Khách hàng' },
+  ];
+  const handleRoleChange = (val: string) => {
+    setRoleFilter(val);
+
+    setPagination((p) => ({ ...p, pageIndex: 0 }));
+  };
+
+  const handleResetFilters = () => {
+    setSearchInputValue('');
+    setDebouncedSearch('');
+    setIsActiveFilter('all');
+    setRoleFilter('all');
+    setPagination((p) => ({ ...p, pageIndex: 0 }));
+  };
+
+  const queryParams: AccountFilterParams = {
+    page: pagination.pageIndex + 1,
+    limit: pagination.pageSize,
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+    ...(roleFilter !== 'all' ? { role: roleFilter } : {}),
+    ...(isActiveFilter !== 'all'
+      ? {
+          status:
+            isActiveFilter === 'active'
+              ? ('ACTIVE' as const)
+              : ('LOCKED' as const),
+        }
+      : {}),
+  };
+  const { data, error, isLoading, refetch, isFetching } =
+    useAccounts(queryParams);
+
+  // Minimum duration skeleton handling (initial: 800ms, search/filter: 650ms)
+  const { showInitialSkeleton, isTableLoading } = useMinDelay({
+    isLoading,
+    isFetching,
+    hasData: !!data,
+    triggerKey: queryParams,
+    options: {
+      initialDelay: 800,
+      subsequentDelay: 650,
+    },
+  });
+
+  const items = data?.items || [];
+  const meta = data?.meta;
+
+  const headerClass =
+    'font-semibold text-muted-foreground text-[11px] uppercase tracking-wide select-none';
+
+  // Define Columns
+  const columns = useMemo<ColumnDef<UserListItem>[]>(
+    () => [
+      {
+        id: 'full_name',
+        accessorFn: (row) => row.fullName,
+        header: ({ column }) => (
+          <DataGridColumnHeader
+            title="Tài khoản / Người dùng"
+            column={column}
+            className={headerClass}
+          />
+        ),
+        cell: ({ row }) => {
+          const user = row.original;
+          const isSelf = user.id === currentUserId;
+
+          return (
+            <div className="flex items-center gap-2.5 py-1">
+              <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs shrink-0">
+                {(user.fullName || user.username || '?').charAt(0)}
+              </div>
+              <div className="flex flex-col min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    onClick={() => setDetailsUser(user)}
+                    className="font-semibold text-xs text-foreground hover:text-primary transition-colors cursor-pointer truncate"
+                    title="Click to view details"
+                  >
+                    {user.fullName || user.username}
+                  </span>
+                  {user.employeeCode && (
+                    <Badge
+                      variant="outline"
+                      size="xs"
+                      className="font-mono text-[10px]"
+                    >
+                      {user.employeeCode}
+                    </Badge>
+                  )}
+                  {isSelf && (
+                    <Badge
+                      variant="secondary"
+                      size="xs"
+                      className="text-[10px]"
+                    >
+                      You
+                    </Badge>
+                  )}
+                </div>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {user.email || user.username}
+                </span>
+              </div>
+            </div>
+          );
+        },
+        enableSorting: false,
+        size: 200,
+        meta: {
+          headerClassName: 'min-w-[200px]',
+          cellClassName: 'min-w-[200px]',
+          skeleton: <Skeleton className="h-4 w-28 rounded" />,
+        },
+      },
+      {
+        id: 'phone',
+        accessorFn: (row) => row.profile?.phone,
+        header: () => <span className={headerClass}>Số điện thoại</span>,
+        cell: ({ row }) => (
+          <span className="inline-flex items-center gap-1.5 text-xs">
+            <Phone className="size-3 text-muted-foreground" />
+            {row.original.profile?.phone || '—'}
+          </span>
+        ),
+        enableSorting: false,
+        size: 160,
+        meta: {
+          headerClassName: 'min-w-[160px]',
+          cellClassName: 'min-w-[160px]',
+          skeleton: <Skeleton className="h-4 w-24 rounded" />,
+        },
+      },
+      {
+        id: 'department',
+        accessorFn: (row) => row.department,
+        header: ({ column }) => (
+          <DataGridColumnHeader
+            title="Phòng ban / Nhóm"
+            column={column}
+            className={headerClass}
+          />
+        ),
+        cell: ({ row }) => (
+          <span className="rounded bg-muted px-2 py-1 text-[11px]">
+            {row.original.department || 'Chưa phân công'}
+          </span>
+        ),
+        enableSorting: false,
+        size: 180,
+        meta: {
+          headerClassName: 'min-w-[180px]',
+          cellClassName: 'min-w-[180px]',
+          skeleton: <Skeleton className="h-4 w-32 rounded" />,
+        },
+      },
+      {
+        id: 'roles',
+        header: () => <span className={headerClass}>Vai trò (Role)</span>,
+        cell: ({ row }) => {
+          const user = row.original;
+          const roles = user.roles || [];
+
+          if (roles.length === 0) {
+            return (
+              <button
+                type="button"
+                onClick={() => canAssignRoles && setRolesUser(user)}
+                disabled={!canAssignRoles}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 ${
+                  canAssignRoles ? 'hover:bg-amber-500/20 cursor-pointer' : ''
+                }`}
+                title={
+                  canAssignRoles ? 'Click to assign roles' : 'No roles assigned'
+                }
+              >
+                <AlertTriangle className="size-3 text-amber-500 shrink-0" />
+                No roles assigned
+              </button>
+            );
+          }
+
+          return (
+            <div
+              className={`flex flex-wrap gap-1 py-1 ${
+                canAssignRoles ? 'cursor-pointer' : ''
+              }`}
+              onClick={() => canAssignRoles && setRolesUser(user)}
+              title={canAssignRoles ? 'Click to manage roles' : undefined}
+            >
+              {roles.map((r) => (
+                <Badge
+                  key={r.id}
+                  variant="secondary"
+                  size="xs"
+                  className="text-[10px] font-normal"
+                >
+                  {formatRoleName(r.name)}
+                </Badge>
+              ))}
+            </div>
+          );
+        },
+        enableSorting: false,
+        size: 160,
+        meta: {
+          headerClassName: 'min-w-[160px]',
+          cellClassName: 'min-w-[160px]',
+          skeleton: <Skeleton className="h-5 w-24 rounded" />,
+        },
+      },
+      {
+        id: 'isActive',
+        header: () => <span className={headerClass}>Trạng thái</span>,
+        cell: ({ row }) => {
+          const user = row.original;
+          const active = Boolean(user.isActive);
+          return (
+            <div className="flex flex-col gap-1 py-1">
+              {active ? (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap w-fit">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  Hoạt động
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border border-border whitespace-nowrap w-fit">
+                  <span className="size-1.5 rounded-full bg-muted-foreground/60" />
+                  Đã khóa
+                </span>
+              )}
+              {user.mustChangePassword && (
+                <span
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap w-fit"
+                  title="Tài khoản chưa đổi mật khẩu lần đầu"
+                >
+                  <KeyRound className="size-2.5 text-amber-600 dark:text-amber-400" />
+                  Chưa đổi MK lần đầu
+                </span>
+              )}
+            </div>
+          );
+        },
+        enableSorting: false,
+        size: 130,
+        meta: {
+          headerClassName: 'w-[130px] min-w-[120px]',
+          cellClassName: 'w-[130px] min-w-[120px]',
+          skeleton: <Skeleton className="h-5 w-16 rounded-full" />,
+        },
+      },
+      {
+        id: 'last_login_at',
+        accessorFn: (row) => row.lastLoginAt,
+        header: ({ column }) => (
+          <DataGridColumnHeader
+            title="Đăng nhập gần nhất"
+            column={column}
+            className={headerClass}
+          />
+        ),
+        cell: (info) => (
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            {formatRelativeTime(info.getValue() as string)}
+          </span>
+        ),
+        enableSorting: false,
+        size: 120,
+        meta: {
+          headerClassName: 'w-[120px] min-w-[110px]',
+          cellClassName: 'w-[120px] min-w-[110px]',
+          skeleton: <Skeleton className="h-4 w-16 rounded" />,
+        },
+      },
+      {
+        id: 'actions',
+        header: () => <span className={headerClass}>Thao tác</span>,
+        cell: ({ row }) => {
+          const user = row.original;
+          const isSelf = user.id === currentUserId;
+
+          return (
+            <div className="flex justify-center">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="size-7 p-0 text-muted-foreground hover:text-foreground"
+                  >
+                    <MoreHorizontal className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem
+                    onClick={() => navigate(`/users/${user.id}/profile`)}
+                  >
+                    <UserCircle className="size-4 mr-2 text-primary" /> Trang hồ
+                    sơ
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem onClick={() => setDetailsUser(user)}>
+                    <Eye className="size-4 mr-2" /> View Details
+                  </DropdownMenuItem>
+
+                  {canUpdate && (
+                    <DropdownMenuItem onClick={() => setEditUser(user)}>
+                      <Edit className="size-4 mr-2" /> Edit Profile
+                    </DropdownMenuItem>
+                  )}
+
+                  {canChangeStatus && (
+                    <DropdownMenuItem disabled title="Chức năng chưa khả dụng">
+                      {user.isActive ? (
+                        <LockKeyhole className="size-4 mr-2" />
+                      ) : (
+                        <UnlockKeyhole className="size-4 mr-2" />
+                      )}
+                      {user.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+                    </DropdownMenuItem>
+                  )}
+
+                  {canAssignRoles && (
+                    <DropdownMenuItem onClick={() => setRolesUser(user)}>
+                      <ShieldCheck className="size-4 mr-2" /> Assign Roles
+                    </DropdownMenuItem>
+                  )}
+
+                  {canCreate && !isSelf && (
+                    <DropdownMenuItem
+                      onClick={() => setResetPasswordUser(user)}
+                    >
+                      <KeyRound className="size-4 mr-2" /> Reset Password
+                    </DropdownMenuItem>
+                  )}
+
+                  {canDelete && !isSelf && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onClick={() => setDeleteUser(user)}
+                        className="text-destructive focus:text-destructive"
+                      >
+                        <Trash2 className="size-4 mr-2" /> Delete Account
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        },
+        enableSorting: false,
+        size: 45,
+        meta: {
+          headerClassName: 'w-[100px] min-w-[100px] text-right',
+          cellClassName: 'w-[45px] min-w-[40px] max-w-[50px] text-center',
+          skeleton: (
+            <div className="flex justify-center">
+              <Skeleton className="size-6 rounded" />
+            </div>
+          ),
+        },
+      },
+    ],
+    [
+      currentUserId,
+      canUpdate,
+      canChangeStatus,
+      canAssignRoles,
+      canCreate,
+      canDelete,
+      navigate,
+    ],
+  );
+
+  const table = useReactTable({
+    columns,
+    data: items,
+    pageCount: meta?.totalPages || -1,
+    getRowId: (row) => String(row.id),
+    state: {
+      pagination,
+      sorting,
+    },
+    manualPagination: true,
+    manualSorting: true,
+    onPaginationChange: setPagination,
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+  });
+
+  const hasActiveFilters =
+    debouncedSearch || isActiveFilter !== 'all' || roleFilter !== 'all';
+
+  if (showInitialSkeleton) {
+    return <UserTableSkeleton />;
+  }
+
+  return (
+    <DataGrid
+      table={table}
+      recordCount={meta?.total || 0}
+      isLoading={isTableLoading}
+      emptyMessage={
+        error ? 'Không tải được danh sách tài khoản.' : 'Chưa có tài khoản.'
+      }
+      tableLayout={{
+        cellBorder: true,
+        rowBorder: true,
+        headerBorder: true,
+        headerBackground: true,
+      }}
+      tableClassNames={{
+        headerRow:
+          'font-bold text-foreground text-xs uppercase tracking-wider bg-muted',
+      }}
+    >
+      <Card className="border border-border shadow-xs overflow-hidden">
+        {/* Card Header with 2 balanced, full-width rows */}
+        <div className="p-5 border-b border-border flex flex-col gap-3.5 bg-card w-full">
+          {/* Row 1: Search (Left) and Main Actions (Right) */}
+          <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* Search Input */}
+            <div className="relative w-full sm:w-80">
+              {isTableLoading || searchInputValue !== debouncedSearch ? (
+                <Loader2 className="size-4 text-primary animate-spin absolute start-3 top-1/2 -translate-y-1/2" />
+              ) : (
+                <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
+              )}
+              <Input
+                placeholder="Search by name, username, email, code..."
+                className="ps-9 h-9 text-xs bg-background w-full"
+                value={searchInputValue}
+                onChange={(e) => setSearchInputValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const trimmed = searchInputValue.trim();
+                    setDebouncedSearch(trimmed);
+                    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                  }
+                }}
+              />
+              {searchInputValue.length > 0 && (
+                <Button
+                  mode="icon"
+                  variant="ghost"
+                  className="absolute end-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    setSearchInputValue('');
+                    setDebouncedSearch('');
+                    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                  }}
+                >
+                  <X className="size-3.5" />
+                </Button>
+              )}
+            </div>
+
+            {/* Actions Toolbar */}
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs gap-1.5 px-3"
+                onClick={() => refetch()}
+                disabled={isTableLoading}
+                title="Refresh list"
+              >
+                <RefreshCw
+                  className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`}
+                />
+                Refresh
+              </Button>
+
+              {canCreate && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="h-9 text-xs gap-1.5 px-3.5 font-semibold"
+                  onClick={() => setCreateOpen(true)}
+                  title="Thêm tài khoản mới"
+                >
+                  <UserPlus className="size-3.5" />
+                  Thêm tài khoản mới
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Row 2: Filter Controls (Left) and Total Counter (Right) */}
+          <div className="w-full flex flex-wrap items-center justify-between gap-2.5 pt-1">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* IsActive Login Filter */}
+              <div className="w-36 sm:w-40">
+                <Select
+                  value={isActiveFilter}
+                  onValueChange={(val) => {
+                    setIsActiveFilter(val);
+                    setPagination((p) => ({ ...p, pageIndex: 0 }));
+                  }}
+                >
+                  <SelectTrigger className="h-8.5 text-xs bg-background">
+                    <SelectValue placeholder="Login access" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Access</SelectItem>
+                    <SelectItem value="active">Active (Allowed)</SelectItem>
+                    <SelectItem value="inactive">Locked (Disabled)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Role Filter */}
+              <div className="w-40 sm:w-44">
+                <Select value={roleFilter} onValueChange={handleRoleChange}>
+                  <SelectTrigger className="h-8.5 text-xs bg-background">
+                    <SelectValue placeholder="Filter by role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Roles</SelectItem>
+                    {availableRoles.map((r) => (
+                      <SelectItem key={r.id} value={String(r.id)}>
+                        {formatRoleName(r.name)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Reset Filters */}
+              {hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="h-8.5 text-xs text-muted-foreground hover:text-foreground gap-1 px-2.5"
+                >
+                  <X className="size-3.5" />
+                  Clear Filters
+                </Button>
+              )}
+            </div>
+
+            {/* Total Record Counter Badge */}
+            <div className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
+              <span>Total:</span>
+              <Badge
+                variant="secondary"
+                size="xs"
+                className="font-semibold text-foreground"
+              >
+                {meta?.total ?? items.length} tài khoản
+              </Badge>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="border-b border-border p-4 text-sm text-destructive"
+          >
+            {parseApiError(error).message}
+          </div>
+        )}
+        {/* DataGrid Table */}
+        <CardTable>
+          <ScrollArea>
+            <DataGridTable />
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
+        </CardTable>
+
+        {/* Pagination Footer */}
+        {meta && meta.total > 0 && (
+          <CardFooter className="py-3 px-6 border-t border-border">
+            <DataGridPagination sizes={[10, 20, 50, 100]} />
+          </CardFooter>
+        )}
+      </Card>
+
+      {/* Dialog Modals — cache refresh is handled by the mutation hooks */}
+      {canCreate && (
+        <AccountCreateDialog
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          onSuccess={() => setPagination((p) => ({ ...p, pageIndex: 0 }))}
+        />
+      )}
+
+      <UserEditDialog
+        user={editUser}
+        open={Boolean(editUser)}
+        onOpenChange={(open) => !open && setEditUser(null)}
+      />
+
+      <UserRolesDialog
+        user={rolesUser}
+        open={Boolean(rolesUser)}
+        onOpenChange={(open) => !open && setRolesUser(null)}
+      />
+
+      <UserResetPasswordDialog
+        user={resetPasswordUser}
+        open={Boolean(resetPasswordUser)}
+        onOpenChange={(open) => !open && setResetPasswordUser(null)}
+        isSelf={resetPasswordUser?.id === currentUserId}
+      />
+
+      <UserDeleteDialog
+        user={deleteUser}
+        open={Boolean(deleteUser)}
+        onOpenChange={(open) => !open && setDeleteUser(null)}
+        isSelf={deleteUser?.id === currentUserId}
+      />
+
+      <UserDetailsDialog
+        user={detailsUser}
+        open={Boolean(detailsUser)}
+        onOpenChange={(open) => !open && setDetailsUser(null)}
+        onEdit={() => {
+          if (detailsUser) setEditUser(detailsUser);
+        }}
+        onAssignRoles={() => {
+          if (detailsUser) setRolesUser(detailsUser);
+        }}
+        onResetPassword={() => {
+          if (detailsUser) setResetPasswordUser(detailsUser);
+        }}
+        canUpdate={canUpdate}
+        canAssignRoles={canAssignRoles}
+        canCreate={canCreate}
+        isSelf={detailsUser?.id === currentUserId}
+      />
+    </DataGrid>
+  );
+}

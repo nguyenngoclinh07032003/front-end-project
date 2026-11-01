@@ -1,0 +1,76 @@
+import { api } from '@/lib/axios.config';
+import type {
+  CreateUserDto,
+  Position,
+  ResetPasswordDto,
+  ResetPasswordResponse,
+  UpdateUserDto,
+  UpdateUserStatusDto,
+  UserFilterParams,
+  UserListItem,
+  UserListResponse,
+  UserRole,
+} from '../types';
+
+export interface CreatePositionDto {
+  name: string;
+  description?: string;
+}
+
+/** PATCH semantics: only send changed keys; `null` clears the field */
+export interface UpdatePositionDto {
+  name?: string;
+  description?: string | null;
+}
+
+/** Pure HTTP layer for users & positions — the only place that knows these URLs. */
+export const usersApi = {
+  list: (params: UserFilterParams, signal?: AbortSignal) =>
+    api.get<UserListResponse>('/users', { params, signal }),
+
+  /** Response includes `profile` only if caller has profile permission */
+  detail: (id: number, signal?: AbortSignal) =>
+    api.get<UserListItem>(`/users/${id}`, { signal }),
+
+  /** Suggests the next available employee code (e.g. EMP004) */
+  getNextEmployeeCode: (signal?: AbortSignal) =>
+    api.get<{ code: string }>('/users/next-employee-code', { signal }),
+
+  create: (dto: CreateUserDto) => api.post<UserListItem>('/users', dto),
+
+  update: (id: number, dto: UpdateUserDto) =>
+    api.patch<UserListItem>(`/users/${id}`, dto),
+
+  updateStatus: (id: number, dto: UpdateUserStatusDto) =>
+    api.patch<UserListItem>(`/users/${id}/status`, dto),
+
+  /** 422 USER_HAS_DATA if the account has operational records */
+  remove: (id: number) => api.delete<void>(`/users/${id}`),
+
+  resetPassword: (id: number, dto: ResetPasswordDto) =>
+    api.post<ResetPasswordResponse>(`/users/${id}/reset-password`, dto),
+
+  assignRole: (id: number, roleId: number) =>
+    api.post(`/users/${id}/roles`, { roleId }),
+
+  unassignRole: (id: number, roleId: number) =>
+    api.delete(`/users/${id}/roles/${roleId}`),
+
+  roleOptions: (signal?: AbortSignal) =>
+    api.get<UserRole[]>('/users/roles', { signal }),
+};
+
+export const positionsApi = {
+  /** Unpaginated, sorted A-Z by backend */
+  list: (signal?: AbortSignal) =>
+    api.get<Position[]>('/users/positions', { signal }),
+
+  create: (dto: CreatePositionDto) =>
+    api.post<Position>('/users/positions', dto),
+
+  update: (id: number, dto: UpdatePositionDto) =>
+    api.patch<Position>(`/users/positions/${id}`, dto),
+
+  /** 422 POSITION_IN_USE if users still hold this position */
+  remove: (id: number) => api.delete<void>(`/users/positions/${id}`),
+};
