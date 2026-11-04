@@ -1,6 +1,5 @@
 /**
  * Shop customers (/customers) — buyers across the whole shop.
- * ⚠ NOT the Coursera customers (/coursera/customers). Separate table, separate code.
  */
 
 export interface ShopCustomer {

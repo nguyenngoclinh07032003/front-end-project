@@ -6,11 +6,6 @@ import { Demo1Layout } from '@/layouts/demo1/layout';
 import { AttendancePage, MyAttendancePage } from '@/pages/attendance_record/attendance';
 import { ShiftsPage } from '@/pages/attendance_record/shifts';
 import { ViolationsPage, MyViolationsPage } from '@/pages/attendance_record/violations';
-import {
-  CollaboratorOrdersPage,
-  CustomerOrdersPage,
-  SubjectsPage,
-} from '@/pages/coursera';
 import { ShopCustomersPage } from '@/pages/customers';
 import { Dashboards } from '@/pages/dashboards';
 import {
@@ -44,38 +39,6 @@ export function AppRoutingSetup() {
           <Route element={<Demo1Layout />}>
             <Route index element={<Dashboards />} />
             <Route path="/" element={<Dashboards />} />
-            {/* COURSERA PAGES */}
-            <Route path="/coursera/subjects" element={<SubjectsPage />} />
-            <Route
-              path="/coursera/customers"
-              element={<CustomerOrdersPage />}
-            />
-            <Route
-              path="/coursera/customer-orders"
-              element={<Navigate to="/coursera/customers" replace />}
-            />
-            <Route
-              path="/coursera/collaborator-orders"
-              element={<CollaboratorOrdersPage />}
-            />
-            <Route
-              path="/coursera/collaborators"
-              element={
-                <Navigate
-                  to="/coursera/collaborator-orders?tab=collaborators"
-                  replace
-                />
-              }
-            />
-            <Route
-              path="/collaborators"
-              element={
-                <Navigate
-                  to="/coursera/collaborator-orders?tab=collaborators"
-                  replace
-                />
-              }
-            />
             {/* INVENTORY PAGES (KHO HÀNG) */}
             <Route
               path="/inventory"
@@ -123,7 +86,7 @@ export function AppRoutingSetup() {
               path="/inventory/sales/*"
               element={<Navigate to="/product-management" replace />}
             />
-            {/* SHOP CUSTOMERS (KHÁCH HÀNG) — not the Coursera customers */}
+            {/* SHOP CUSTOMERS (KHÁCH HÀNG) */}
             <Route path="/customers" element={<ShopCustomersPage />} />
             {/* MENU MANAGEMENT PAGE */}
             <Route path="/settings/menus" element={<MenuPage />} />

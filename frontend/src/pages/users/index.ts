@@ -5,9 +5,4 @@ export { PositionDeleteDialog } from './components/position-delete-dialog';
 export { PositionTableSkeleton } from './components/position-table-skeleton';
 export * from './types';
 export * from './schemas';
-export {
-  CollaboratorTable,
-  CollaboratorDialog,
-  CollaboratorTableSkeleton,
-} from '@/pages/coursera/collaborator_orders';
 

@@ -27,19 +27,6 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   },
   '/account': { title: 'Tài khoản', category: 'Tài khoản' },
 
-  // Coursera
-  '/coursera': { title: 'Coursera', category: 'Coursera' },
-  '/coursera/subjects': { title: 'Môn học Coursera', category: 'Coursera' },
-  '/coursera/customers': { title: 'Customer Orders', category: 'Coursera' },
-  '/coursera/customer-orders': {
-    title: 'Customer Orders',
-    category: 'Coursera',
-  },
-  '/coursera/collaborator-orders': {
-    title: 'Collaborator Orders',
-    category: 'Coursera',
-  },
-
   // Kho hàng (Inventory)
   '/inventory': { title: 'Nhập hàng', category: 'Kho hàng' },
   '/inventory/items': { title: 'Nhập hàng', category: 'Kho hàng' },

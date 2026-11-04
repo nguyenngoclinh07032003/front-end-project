@@ -71,7 +71,6 @@ interface MenuItemFormProps {
 const formatModuleName = (moduleName: string): string => {
   const customNames: Record<string, string> = {
     attendance_config: 'Attendance Config',
-    coursera_api_keys: 'Coursera API Keys',
     customer_orders: 'Customer Orders',
     collaborator_orders: 'Collaborator Orders',
     shift_rates: 'Shift Rates',
@@ -713,7 +712,7 @@ export function MenuItemForm({
                       ? 'https://example.com'
                       : isCollapse
                         ? 'Mục xem thêm không có đường dẫn'
-                        : '/coursera/subjects'
+                        : '/services'
                   }
                   className={`h-10 text-sm font-mono ${
                     errors.path

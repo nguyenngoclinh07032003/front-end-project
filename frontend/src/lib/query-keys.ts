@@ -61,13 +61,6 @@ export const queryKeys = {
   shiftRates: createResourceKeys('shift-rates'),
   payroll: createResourceKeys('payroll'),
 
-  // Coursera
-  subjects: createResourceKeys('subjects'),
-  collaborators: createResourceKeys('collaborators'),
-  collaboratorOrders: createResourceKeys('collaborator-orders'),
-  customerOrders: createResourceKeys('customer-orders'),
-  customerAccounts: createResourceKeys('customer-accounts'),
-
   // Inventory (Kho hàng)
   inventoryProducts: createResourceKeys('inventory-products'),
   inventoryIdentities: createResourceKeys('inventory-identities'),
@@ -79,6 +72,6 @@ export const queryKeys = {
   gptTypes: createResourceKeys('gpt-types'),
   gptAccounts: createResourceKeys('gpt-accounts'),
 
-  // Shop customers (/customers) — NOT the Coursera customers.
+  // Shop customers (/customers).
   shopCustomers: createResourceKeys('shop-customers'),
 } as const;

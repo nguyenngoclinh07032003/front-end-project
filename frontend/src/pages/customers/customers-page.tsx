@@ -67,7 +67,6 @@ import { CUSTOMER_PERMS, ShopCustomer } from './types';
 
 /**
  * /customers — buyers of the whole shop.
- * ⚠ Different from /coursera/customers. Do not share components with it.
  */
 export function ShopCustomersPage() {
   const { can } = useAuth();

@@ -8,7 +8,6 @@ import {
   Bell,
   ChevronRight,
   FolderTree,
-  GraduationCap,
   LayoutDashboard,
   LayoutGrid,
   LogIn,
@@ -317,13 +316,6 @@ export function Header() {
             >
               <LayoutDashboard className="size-4 me-2 text-muted-foreground" />
               <span>Dashboard</span>
-            </CommandItem>
-            <CommandItem
-              onSelect={() => handleCommandNavigate('/coursera/subjects')}
-              className="cursor-pointer"
-            >
-              <GraduationCap className="size-4 me-2 text-muted-foreground" />
-              <span>Coursera Subjects</span>
             </CommandItem>
             <CommandItem
               onSelect={() => handleCommandNavigate('/settings/menus')}

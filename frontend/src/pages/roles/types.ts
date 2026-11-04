@@ -279,8 +279,6 @@ export const MODULE_NAMES: Record<string, string> = {
   role_permission: 'Vai trò & phân quyền',
   menus: 'Menu điều hướng',
   positions: 'Chức vụ',
-  courses: 'Môn học Coursera',
-  customer_orders: 'Đơn hàng Coursera',
   collaborator_orders: 'Đơn hàng CTV',
   collaborators: 'Cộng tác viên',
   attendance: 'Chấm công',
