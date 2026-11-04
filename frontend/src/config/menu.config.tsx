@@ -82,13 +82,8 @@ export const MENU_SIDEBAR: MenuConfig = [
         path: '/users',
       },
       {
-        key: 'hr_positions',
-        title: 'Chức vụ',
-        path: '/positions',
-      },
-      {
         key: 'hr_roles',
-        title: 'Vai trò & quyền',
+        title: 'Vai trò & phân quyền',
         path: '/roles',
       },
     ],

@@ -57,7 +57,7 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   '/users': { title: 'Quản lý nhân sự', category: 'Nhân sự' },
   '/users/list': { title: 'Quản lý nhân sự', category: 'Nhân sự' },
   '/positions': { title: 'Chức vụ', category: 'Nhân sự' },
-  '/roles': { title: 'Vai trò & quyền', category: 'Nhân sự' },
+  '/roles': { title: 'Vai trò & phân quyền', category: 'Nhân sự' },
 
   // Chấm công
   '/attendance': { title: 'Bảng chấm công', category: 'Chấm công' },

@@ -93,6 +93,66 @@ export interface PermissionMeta {
  * Human-friendly title and descriptions for system permissions.
  */
 export const PERMISSION_METADATA: Record<string, PermissionMeta> = {
+  'role.permission.manage': {
+    title: 'Cấp quyền',
+  },
+  'permission.read': {
+    title: 'Xem danh mục quyền',
+  },
+  'role.read': {
+    title: 'Xem danh sách vai trò',
+  },
+  'profile.read.own': {
+    title: 'Xem hồ sơ của mình',
+  },
+  'profile.update.own': {
+    title: 'Sửa hồ sơ của mình',
+  },
+  'user.read.all': {
+    title: 'Xem tất cả tài khoản',
+  },
+  'user.create': {
+    title: 'Tạo tài khoản nội bộ',
+  },
+  'user.update': {
+    title: 'Cập nhật tài khoản',
+  },
+  'user.role.assign': {
+    title: 'Gán vai trò',
+  },
+  'location.update.own': {
+    title: 'Chia sẻ vị trí',
+  },
+  'location.read.all': {
+    title: 'Xem vị trí kỹ thuật viên',
+  },
+  'specialty.manage': {
+    title: 'Chuyên môn kỹ thuật viên',
+  },
+  'shift.manage': {
+    title: 'Ca làm việc',
+  },
+'schedule.manage': {
+    title: 'Lịch và phân công công việc',
+  },
+'request.read.own': {
+    title: 'Xem yêu cầu sửa chữa',
+  },
+  'request.create.own': {
+    title: 'Tạo yêu cầu sửa chữa',
+  },
+  'request.read.assigned': {
+    title: 'Xem yêu cầu sửa chữa được giao',
+  },
+  'visit.update.assigned': {
+    title: 'Cập nhật lịch làm việc',
+  },
+  'request.read.all': {
+    title: 'Xem tất cả yêu cầu sửa chữa',
+  },
+  'request.manage': {
+    title: 'Quản lý yêu cầu sửa chữa',
+  },
   // Users module
   'users:view': {
     title: 'View Employees',
@@ -211,8 +271,12 @@ export const PERMISSION_METADATA: Record<string, PermissionMeta> = {
  * Human-friendly labels for permission modules.
  */
 export const MODULE_NAMES: Record<string, string> = {
+  service_orders: 'Quản lý đơn hàng dịch vụ',
+  technicians: 'Kỹ Thuật Viên',
+  user_management: 'Quản lý người dùng',
   users: 'Nhân sự & Người dùng',
-  roles: 'Vai trò & Phân quyền',
+  roles: 'Vai trò & phân quyền',
+  role_permission: 'Vai trò & phân quyền',
   menus: 'Menu điều hướng',
   positions: 'Chức vụ',
   courses: 'Môn học Coursera',

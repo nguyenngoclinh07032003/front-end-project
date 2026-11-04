@@ -22,7 +22,6 @@ import {
   Trash2,
   UnlockKeyhole,
   UserCircle,
-  UserPlus,
   X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
@@ -55,7 +54,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { AccountFilterParams } from '../api/accounts-response';
 import { useAccounts } from '../api/accounts.queries';
 import { formatRoleName, UserListItem } from '../types';
-import { AccountCreateDialog } from './account-create-dialog';
 import { UserDeleteDialog } from './user-delete-dialog';
 import { UserDetailsDialog } from './user-details-dialog';
 import { UserEditDialog } from './user-edit-dialog';
@@ -104,7 +102,6 @@ export function AccountUserTable() {
   const canDelete = can('users:delete');
 
   // Dialog States
-  const [createOpen, setCreateOpen] = useState(false);
   const [editUser, setEditUser] = useState<UserListItem | null>(null);
   const [rolesUser, setRolesUser] = useState<UserListItem | null>(null);
   const [resetPasswordUser, setResetPasswordUser] =
@@ -620,18 +617,6 @@ export function AccountUserTable() {
                 Refresh
               </Button>
 
-              {canCreate && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  className="h-9 text-xs gap-1.5 px-3.5 font-semibold"
-                  onClick={() => setCreateOpen(true)}
-                  title="Thêm tài khoản mới"
-                >
-                  <UserPlus className="size-3.5" />
-                  Thêm tài khoản mới
-                </Button>
-              )}
             </div>
           </div>
 
@@ -728,13 +713,6 @@ export function AccountUserTable() {
       </Card>
 
       {/* Dialog Modals — cache refresh is handled by the mutation hooks */}
-      {canCreate && (
-        <AccountCreateDialog
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          onSuccess={() => setPagination((p) => ({ ...p, pageIndex: 0 }))}
-        />
-      )}
 
       <UserEditDialog
         user={editUser}

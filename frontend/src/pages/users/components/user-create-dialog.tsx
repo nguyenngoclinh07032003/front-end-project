@@ -381,11 +381,10 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <UserPlus className="size-5 text-primary" />
-            Add New Employee
+            Thêm nhân viên mới
           </DialogTitle>
           <DialogDescription>
-            Create user account, set initial password, and configure
-            permissions.
+            Tạo tài khoản người dùng, thiết lập mật khẩu ban đầu và cấu hình các quyền hạn.
           </DialogDescription>
         </DialogHeader>
 
@@ -394,20 +393,18 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
             <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 flex flex-col gap-2">
               <div className="flex items-center gap-2 font-semibold text-sm">
                 <Check className="size-5 text-emerald-500" />
-                Account created successfully for {createdSummary.fullName}!
+                Tài khoản đã tạo thành công cho {createdSummary.fullName}!
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                The system <strong>does not send emails</strong> containing
-                initial passwords. Please copy the credentials below to deliver
-                directly or send through a secure channel. The employee will be
-                required to change password on first login.
+                Hệ thống <strong>không gửi emails</strong> chứa mật khẩu ban đầu. 
+                Vui lòng sao chép thông tin đăng nhập dưới đây để chuyển trực tiếp cho người dùng hoặc gửi qua một kênh bảo mật. Nhân viên sẽ được yêu cầu thay đổi mật khẩu trong lần đăng nhập đầu tiên.
               </p>
             </div>
 
             <div className="p-4 rounded-xl bg-muted/40 border border-border flex flex-col gap-3 font-mono text-xs">
               <div className="flex justify-between items-center py-1 border-b border-border/50">
                 <span className="text-muted-foreground font-sans">
-                  Username:
+                  Tên người dùng:
                 </span>
                 <span className="font-bold text-foreground text-sm">
                   {createdSummary.username}
@@ -415,7 +412,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
               </div>
               <div className="flex justify-between items-center py-1 border-b border-border/50">
                 <span className="text-muted-foreground font-sans">
-                  Initial Password:
+                  Mật khẩu ban đầu:
                 </span>
                 <span className="font-bold text-primary text-sm tracking-wider">
                   {createdSummary.password}
@@ -423,10 +420,10 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
               </div>
               <div className="flex justify-between items-center py-1">
                 <span className="text-muted-foreground font-sans">
-                  Password Change Status:
+                  Trạng thái mật khẩu:
                 </span>
                 <span className="text-amber-500 font-sans font-medium">
-                  Required on first login
+                  Yêu cầu khi đăng nhập lần đầu
                 </span>
               </div>
             </div>
@@ -447,7 +444,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 )}
                 {isCopied ? 'Copied' : 'Copy Credentials'}
               </Button>
-              <Button onClick={() => handleClose(false)}>Done & Close</Button>
+              <Button onClick={() => handleClose(false)}>Hoàn tất & Đóng</Button>
             </div>
           </DialogBody>
         ) : (
@@ -457,10 +454,8 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
               <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
                 <ShieldAlert className="size-4 text-amber-500 shrink-0 mt-0.5" />
                 <div className="leading-relaxed">
-                  <strong>Password Delivery Note:</strong> The administrator
-                  sets the initial password and provides it directly to the
-                  employee. The system does not email passwords for security
-                  compliance.
+                  <strong>Ghi chú về việc bàn giao mật khẩu: </strong> Quản trị viên thiết lập mật khẩu ban đầu và trực tiếp cung cấp mật khẩu đó cho nhân viên. 
+                  Để đảm bảo tuân thủ các yêu cầu về bảo mật, hệ thống không gửi mật khẩu qua email.
                 </div>
               </div>
 
@@ -469,7 +464,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 {/* Username */}
                 <div className="flex flex-col gap-1.5">
                   <Label className="text-xs font-semibold uppercase tracking-wider">
-                    Username <span className="text-destructive">*</span>
+                    Tên người dùng <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     value={username}
@@ -479,7 +474,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                         setFieldErrors((prev) => ({ ...prev, username: '' }));
                       }
                     }}
-                    placeholder="e.g. jdoe"
+                    placeholder="ví dụ: Huy"
                     className={`font-mono text-xs h-9 ${
                       fieldErrors.username
                         ? 'border-destructive focus-visible:ring-destructive/30'
@@ -493,7 +488,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                     </span>
                   ) : (
                     <span className="text-[11px] text-muted-foreground">
-                      3-50 chars: letters, numbers, and . _ -
+                      Từ 3–50 ký tự, chỉ cho phép sử dụng chữ cái, chữ số và các ký tự đặc biệt ., _, -.
                     </span>
                   )}
                 </div>
@@ -502,7 +497,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <Label className="text-xs font-semibold uppercase tracking-wider">
-                      Password <span className="text-destructive">*</span>
+                      Mật khẩu <span className="text-destructive">*</span>
                     </Label>
                     <button
                       type="button"
@@ -523,7 +518,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                           setFieldErrors((prev) => ({ ...prev, password: '' }));
                         }
                       }}
-                      placeholder="Minimum 12 characters"
+                      placeholder="Tối thiểu 12 ký tự"
                       className={`font-mono text-xs h-9 pe-16 ${
                         fieldErrors.password
                           ? 'border-destructive focus-visible:ring-destructive/30'
@@ -552,7 +547,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                       </span>
                     ) : (
                       <span className="text-muted-foreground">
-                        Minimum 12 characters
+                        Tối thiểu 12 ký tự.
                       </span>
                     )}
                     <span
@@ -564,7 +559,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                             : 'text-muted-foreground'
                       }`}
                     >
-                      {password.length}/12 chars
+                      {password.length}/12 ký tự
                     </span>
                   </div>
                 </div>
@@ -575,7 +570,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 {/* Full Name */}
                 <div className="flex flex-col gap-1.5">
                   <Label className="text-xs font-semibold">
-                    Full Name <span className="text-destructive">*</span>
+                    Họ và tên <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     value={fullName}
@@ -585,7 +580,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                         setFieldErrors((prev) => ({ ...prev, fullName: '' }));
                       }
                     }}
-                    placeholder="e.g. John Doe"
+                    placeholder="ví dụ: Trần Huy"
                     className={`h-9 text-xs ${
                       fieldErrors.fullName
                         ? 'border-destructive focus-visible:ring-destructive/30'
@@ -603,7 +598,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 {/* Email */}
                 <div className="flex flex-col gap-1.5">
                   <Label className="text-xs font-semibold">
-                    Email Address <span className="text-destructive">*</span>
+                    Địa chỉ email  <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     type="email"
@@ -614,7 +609,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                         setFieldErrors((prev) => ({ ...prev, email: '' }));
                       }
                     }}
-                    placeholder="jdoe@example.com"
+                    placeholder="Huy@example.com"
                     className={`h-9 text-xs ${
                       fieldErrors.email
                         ? 'border-destructive focus-visible:ring-destructive/30'
@@ -623,7 +618,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                     disabled={isSubmitting}
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    This is the email used for signing in.
+                    Đây là địa chỉ email được sử dụng để đăng nhập vào hệ thống.
                   </p>
                   {fieldErrors.email && (
                     <span className="text-[11px] text-destructive">
@@ -738,7 +733,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 {/* Employment Status */}
                 <div className="flex flex-col gap-1.5">
                   <Label className="text-xs font-semibold">
-                    Employment Status
+                    Trạng thái làm việc
                   </Label>
                   <Select
                     value={employmentStatus}
@@ -751,9 +746,9 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                       <SelectValue placeholder="Select status" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="on_leave">On Leave</SelectItem>
-                      <SelectItem value="terminated">Terminated</SelectItem>
+                      <SelectItem value="active">Đang làm việc</SelectItem>
+                      <SelectItem value="on_leave">Đang nghỉ phép</SelectItem>
+                      <SelectItem value="terminated">Đã chấm dứt hợp đồng lao động</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -978,15 +973,14 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
               <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-muted/20 border border-border">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-semibold uppercase tracking-wider">
-                    Initial Role Assignment
+                    Phân quyền vai trò ban đầu
                   </Label>
                   <span className="text-[11px] text-muted-foreground">
                     {selectedRoleIds.length} role(s) selected
                   </span>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Assigning roles now is recommended. Accounts without roles
-                  will see an empty navigation menu.
+                  Khuyến nghị phân quyền vai trò ngay tại thời điểm này. Các tài khoản chưa được gán vai trò sẽ hiển thị thanh điều hướng trống khi đăng nhập vào hệ thống.
                 </p>
 
                 {isLoadingRoles ? (
@@ -995,7 +989,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                   </div>
                 ) : roles.length === 0 ? (
                   <div className="text-xs text-muted-foreground italic py-1">
-                    No roles found in the system.
+                    Hệ thống không tìm thấy vai trò nào.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
@@ -1042,12 +1036,12 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex flex-col gap-2">
                   <div className="flex items-center gap-2 font-semibold">
                     <AlertTriangle className="size-4 text-amber-500 shrink-0" />
-                    No roles assigned to this employee!
+                   Nhân viên này chưa được gán vai trò nào!
                   </div>
                   <p>
-                    An account without roles can still log in, but will have an
-                    empty menu and cannot perform any work. Are you sure you
-                    want to create this account without any roles?
+                    Tài khoản chưa được gán vai trò vẫn có thể đăng nhập vào hệ thống, 
+                    nhưng sẽ không hiển thị danh mục chức năng và không thể thực hiện bất kỳ nghiệp vụ nào. 
+                    Bạn có chắc chắn muốn tạo tài khoản này mà không gán bất kỳ vai trò nào không?
                   </p>
                   <div className="flex justify-end gap-2 pt-1">
                     <Button
@@ -1057,7 +1051,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                       className="h-7 text-xs"
                       onClick={() => setConfirmEmptyRoles(false)}
                     >
-                      Back to Select Roles
+                      Quay lại bước chọn vai trò
                     </Button>
                     <Button
                       type="button"
@@ -1067,7 +1061,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                       onClick={handleSubmit}
                       disabled={isSubmitting}
                     >
-                      Create Anyway
+                      Vẫn tạo tài khoản
                     </Button>
                   </div>
                 </div>
@@ -1088,7 +1082,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 onClick={() => handleClose(false)}
                 disabled={isSubmitting}
               >
-                Cancel
+                Huỷ
               </Button>
               <Button
                 onClick={handleSubmit}
@@ -1096,7 +1090,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 className="gap-1.5"
               >
                 {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                Create Employee
+                Tạo nhân viên
               </Button>
             </DialogFooter>
           </>

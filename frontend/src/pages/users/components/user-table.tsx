@@ -749,7 +749,7 @@ export function UserTable() {
                 <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
               )}
               <Input
-                placeholder="Search by name, username, email, code..."
+                placeholder="Tìm kiếm theo họ tên, tên đăng nhập, email, mã nhân viên..."
                 className="ps-9 h-9 text-xs bg-background w-full"
                 value={searchInputValue}
                 onChange={(e) => setSearchInputValue(e.target.value)}

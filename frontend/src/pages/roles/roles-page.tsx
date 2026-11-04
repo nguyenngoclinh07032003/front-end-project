@@ -147,7 +147,7 @@ export function RolesPage() {
       <Container width="fluid" className="flex flex-col gap-5 py-5">
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarPageTitle text="Roles & Permissions" />
+            <ToolbarPageTitle text="Vai trò & phân quyền" />
             <ToolbarDescription>
               Manage system access roles and permission matrices.
             </ToolbarDescription>
