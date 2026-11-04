@@ -26,10 +26,10 @@ import { RoleDeleteDialog } from './components/role-delete-dialog';
 import { useMinDelay } from '@/hooks/use-min-delay';
 
 export function RolesPage() {
-  const { can, isAdmin, hasRole, roles: userRoles, refreshProfile } = useAuth();
+  const { can, isAdmin, roles: userRoles, refreshProfile } = useAuth();
 
-  const canView = can('roles:view') || hasRole('admin') || isAdmin;
-  const canManage = can('roles:manage') || hasRole('admin') || isAdmin;
+  const canView = can('role.read') || isAdmin;
+  const canManage = can('role.permission.manage') || isAdmin;
 
   // Selected active role
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
@@ -149,7 +149,7 @@ export function RolesPage() {
           <ToolbarHeading>
             <ToolbarPageTitle text="Vai trò & phân quyền" />
             <ToolbarDescription>
-              Manage system access roles and permission matrices.
+              Quản lý vai trò truy cập và ma trận phân quyền.
             </ToolbarDescription>
           </ToolbarHeading>
         </Toolbar>
@@ -160,10 +160,11 @@ export function RolesPage() {
               <Lock className="size-8" />
             </div>
             <h3 className="text-lg font-bold text-foreground mb-1">
-              Access Denied
+              Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              You do not have permission (<code>roles:view</code>) to view the roles and permissions management console. Please contact your system administrator.
+              Bạn chưa có quyền <code>role.read</code> để xem vai trò và phân quyền.
+              Vui lòng liên hệ quản trị viên để được cấp quyền.
             </p>
           </CardContent>
         </Card>

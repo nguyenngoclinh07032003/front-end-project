@@ -57,7 +57,8 @@ function sanitizeMenuItems(items: MenuConfig): MenuConfig {
  * Fallback: If backend endpoint is not yet available, falls back to MENU_SIDEBAR automatically.
  */
 export function useDynamicMenu(endpoint: string = '/menu') {
-  const { user } = useAuth();
+  const { user, isAdmin, can } = useAuth();
+  const canViewAccounts = isAdmin || can('user.read.all');
   const userId = user?.id ?? 'guest';
   const menuApiEnabled = import.meta.env.VITE_MENU_API_ENABLED === 'true';
 
@@ -81,8 +82,14 @@ export function useDynamicMenu(endpoint: string = '/menu') {
       query.data.length > 0
         ? query.data
         : MENU_SIDEBAR;
-    return sanitizeMenuItems(rawItems);
-  }, [query.data, menuApiEnabled]);
+    return sanitizeMenuItems(
+      rawItems.filter(
+        (item) =>
+          canViewAccounts ||
+          (item.path !== '/accounts' && item.key !== 'user_accounts'),
+      ),
+    );
+  }, [query.data, menuApiEnabled, canViewAccounts]);
 
   return {
     ...query,

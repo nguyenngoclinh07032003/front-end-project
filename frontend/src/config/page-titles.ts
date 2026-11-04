@@ -53,6 +53,8 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   '/customers': { title: 'Khách hàng', category: 'Khách hàng' },
 
   // Nhân sự (HR)
+  '/services': { title: 'Danh mục Dịch vụ', category: 'Chức năng & Phân Quyền' },
+  '/services/manage': { title: 'Danh mục Dịch vụ', category: 'Chức năng & Phân Quyền' },
   '/accounts': { title: 'Tài khoản người dùng', category: 'Quản lý' },
   '/users': { title: 'Quản lý nhân sự', category: 'Nhân sự' },
   '/users/list': { title: 'Quản lý nhân sự', category: 'Nhân sự' },

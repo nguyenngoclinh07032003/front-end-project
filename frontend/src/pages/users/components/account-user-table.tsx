@@ -9,7 +9,6 @@ import {
 } from '@tanstack/react-table';
 import {
   AlertTriangle,
-  Edit,
   Eye,
   KeyRound,
   Loader2,
@@ -56,9 +55,9 @@ import { useAccounts } from '../api/accounts.queries';
 import { formatRoleName, UserListItem } from '../types';
 import { UserDeleteDialog } from './user-delete-dialog';
 import { UserDetailsDialog } from './user-details-dialog';
-import { UserEditDialog } from './user-edit-dialog';
 import { UserResetPasswordDialog } from './user-reset-password-dialog';
 import { UserRolesDialog } from './user-roles-dialog';
+import { UserStatusDialog } from './user-status-dialog';
 import { UserTableSkeleton } from './user-table-skeleton';
 
 function formatRelativeTime(dateString?: string | null): string {
@@ -86,23 +85,17 @@ function formatRelativeTime(dateString?: string | null): string {
 
 export function AccountUserTable() {
   const navigate = useNavigate();
-  const {
-    user: currentUser,
-    profile: currentProfile,
-    can,
-    isAdmin,
-  } = useAuth();
+  const { user: currentUser, profile: currentProfile, isAdmin } = useAuth();
   const currentUserId = currentUser?.id || currentProfile?.id;
 
   // Permission checks
-  const canCreate = can('user.create') || isAdmin;
-  const canUpdate = can('users:update');
-  const canChangeStatus = can('user.update') || isAdmin;
-  const canAssignRoles = can('roles:assign');
-  const canDelete = can('users:delete');
+  const canCreate = isAdmin;
+  const canChangeStatus = isAdmin;
+  const canAssignRoles = isAdmin;
+  const canDelete = isAdmin;
 
   // Dialog States
-  const [editUser, setEditUser] = useState<UserListItem | null>(null);
+  const [statusUser, setStatusUser] = useState<UserListItem | null>(null);
   const [rolesUser, setRolesUser] = useState<UserListItem | null>(null);
   const [resetPasswordUser, setResetPasswordUser] =
     useState<UserListItem | null>(null);
@@ -444,17 +437,19 @@ export function AccountUserTable() {
                   </DropdownMenuItem>
 
                   <DropdownMenuItem onClick={() => setDetailsUser(user)}>
-                    <Eye className="size-4 mr-2" /> View Details
+                    <Eye className="size-4 mr-2" /> Xem chi tiết tài khoản
                   </DropdownMenuItem>
 
-                  {canUpdate && (
-                    <DropdownMenuItem onClick={() => setEditUser(user)}>
-                      <Edit className="size-4 mr-2" /> Edit Profile
-                    </DropdownMenuItem>
-                  )}
-
                   {canChangeStatus && (
-                    <DropdownMenuItem disabled title="Chức năng chưa khả dụng">
+                    <DropdownMenuItem
+                      onClick={() => !isSelf && setStatusUser(user)}
+                      disabled={isSelf}
+                      title={
+                        isSelf
+                          ? 'Không thể thay đổi trạng thái tài khoản của chính mình'
+                          : undefined
+                      }
+                    >
                       {user.isActive ? (
                         <LockKeyhole className="size-4 mr-2" />
                       ) : (
@@ -509,7 +504,6 @@ export function AccountUserTable() {
     ],
     [
       currentUserId,
-      canUpdate,
       canChangeStatus,
       canAssignRoles,
       canCreate,
@@ -616,7 +610,6 @@ export function AccountUserTable() {
                 />
                 Refresh
               </Button>
-
             </div>
           </div>
 
@@ -713,11 +706,11 @@ export function AccountUserTable() {
       </Card>
 
       {/* Dialog Modals — cache refresh is handled by the mutation hooks */}
-
-      <UserEditDialog
-        user={editUser}
-        open={Boolean(editUser)}
-        onOpenChange={(open) => !open && setEditUser(null)}
+      <UserStatusDialog
+        user={statusUser}
+        open={Boolean(statusUser)}
+        onOpenChange={(open) => !open && setStatusUser(null)}
+        isSelf={statusUser?.id === currentUserId}
       />
 
       <UserRolesDialog
@@ -744,16 +737,12 @@ export function AccountUserTable() {
         user={detailsUser}
         open={Boolean(detailsUser)}
         onOpenChange={(open) => !open && setDetailsUser(null)}
-        onEdit={() => {
-          if (detailsUser) setEditUser(detailsUser);
-        }}
         onAssignRoles={() => {
           if (detailsUser) setRolesUser(detailsUser);
         }}
         onResetPassword={() => {
           if (detailsUser) setResetPasswordUser(detailsUser);
         }}
-        canUpdate={canUpdate}
         canAssignRoles={canAssignRoles}
         canCreate={canCreate}
         isSelf={detailsUser?.id === currentUserId}

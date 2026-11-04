@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
-import { LOCAL_ERROR_META, useInvalidate } from '@/hooks/use-invalidate';
 import { queryKeys } from '@/lib/query-keys';
+import { LOCAL_ERROR_META, useInvalidate } from '@/hooks/use-invalidate';
 import type {
   CreateUserDto,
   UpdateUserDto,
@@ -27,7 +27,11 @@ export function useCreateUser() {
   return useMutation({
     mutationFn: (dto: CreateUserDto) => usersApi.create(dto),
     onSuccess: () =>
-      invalidate(queryKeys.users.all, queryKeys.positions.all, queryKeys.roles.all),
+      invalidate(
+        queryKeys.users.all,
+        queryKeys.positions.all,
+        queryKeys.roles.all,
+      ),
     meta: LOCAL_ERROR_META,
   });
 }
@@ -37,7 +41,12 @@ export function useUpdateUser() {
   return useMutation({
     mutationFn: ({ id, dto }: { id: number; dto: UpdateUserDto }) =>
       usersApi.update(id, dto),
-    onSuccess: () => invalidate(queryKeys.users.all, queryKeys.positions.all),
+    onSuccess: () =>
+      invalidate(
+        queryKeys.users.all,
+        queryKeys.positions.all,
+        queryKeys.accounts.all,
+      ),
     meta: LOCAL_ERROR_META,
   });
 }
@@ -47,7 +56,7 @@ export function useUpdateUserStatus() {
   return useMutation({
     mutationFn: ({ id, dto }: { id: number; dto: UpdateUserStatusDto }) =>
       usersApi.updateStatus(id, dto),
-    onSuccess: () => invalidate(queryKeys.users.all),
+    onSuccess: () => invalidate(queryKeys.users.all, queryKeys.accounts.all),
     meta: LOCAL_ERROR_META,
   });
 }
@@ -57,7 +66,11 @@ export function useDeleteUser() {
   return useMutation({
     mutationFn: (id: number) => usersApi.remove(id),
     onSuccess: () =>
-      invalidate(queryKeys.users.all, queryKeys.positions.all, queryKeys.roles.all),
+      invalidate(
+        queryKeys.users.all,
+        queryKeys.positions.all,
+        queryKeys.roles.all,
+      ),
     meta: LOCAL_ERROR_META,
   });
 }

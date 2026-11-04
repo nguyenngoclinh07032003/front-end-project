@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Dialog,
   DialogBody,
@@ -31,7 +32,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -41,25 +41,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { createUserSchema } from '../schemas';
-import {
-  CreateUserDto,
-  EmploymentStatus,
-  formatRoleName,
-} from '../types';
 import {
   useCreateUser,
   useNextEmployeeCode,
   usePositions,
   useRoleOptions,
 } from '../api';
+import { createUserSchema } from '../schemas';
+import { CreateUserDto, EmploymentStatus, formatRoleName } from '../types';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
 }
-
 
 function generateStrongPassword(): string {
   const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -112,6 +107,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
 
   // UI state
   const createMutation = useCreateUser();
+
   const isSubmitting = createMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -182,6 +178,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     setHireDate('');
     setEmploymentStatus('active');
     setSelectedRoleIds([]);
+
     setPhone('');
     setAvatarUrl('');
     setIdCardNumber('');
@@ -381,10 +378,11 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <UserPlus className="size-5 text-primary" />
-            Thêm nhân viên mới
+            {'Thêm nhân viên mới'}
           </DialogTitle>
           <DialogDescription>
-            Tạo tài khoản người dùng, thiết lập mật khẩu ban đầu và cấu hình các quyền hạn.
+            Tạo tài khoản người dùng, thiết lập mật khẩu ban đầu và cấu hình các
+            quyền hạn.
           </DialogDescription>
         </DialogHeader>
 
@@ -396,8 +394,11 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 Tài khoản đã tạo thành công cho {createdSummary.fullName}!
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Hệ thống <strong>không gửi emails</strong> chứa mật khẩu ban đầu. 
-                Vui lòng sao chép thông tin đăng nhập dưới đây để chuyển trực tiếp cho người dùng hoặc gửi qua một kênh bảo mật. Nhân viên sẽ được yêu cầu thay đổi mật khẩu trong lần đăng nhập đầu tiên.
+                Hệ thống <strong>không gửi emails</strong> chứa mật khẩu ban
+                đầu. Vui lòng sao chép thông tin đăng nhập dưới đây để chuyển
+                trực tiếp cho người dùng hoặc gửi qua một kênh bảo mật. Nhân
+                viên sẽ được yêu cầu thay đổi mật khẩu trong lần đăng nhập đầu
+                tiên.
               </p>
             </div>
 
@@ -444,7 +445,9 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 )}
                 {isCopied ? 'Copied' : 'Copy Credentials'}
               </Button>
-              <Button onClick={() => handleClose(false)}>Hoàn tất & Đóng</Button>
+              <Button onClick={() => handleClose(false)}>
+                Hoàn tất & Đóng
+              </Button>
             </div>
           </DialogBody>
         ) : (
@@ -454,8 +457,10 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
               <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
                 <ShieldAlert className="size-4 text-amber-500 shrink-0 mt-0.5" />
                 <div className="leading-relaxed">
-                  <strong>Ghi chú về việc bàn giao mật khẩu: </strong> Quản trị viên thiết lập mật khẩu ban đầu và trực tiếp cung cấp mật khẩu đó cho nhân viên. 
-                  Để đảm bảo tuân thủ các yêu cầu về bảo mật, hệ thống không gửi mật khẩu qua email.
+                  <strong>Ghi chú về việc bàn giao mật khẩu: </strong> Quản trị
+                  viên thiết lập mật khẩu ban đầu và trực tiếp cung cấp mật khẩu
+                  đó cho nhân viên. Để đảm bảo tuân thủ các yêu cầu về bảo mật,
+                  hệ thống không gửi mật khẩu qua email.
                 </div>
               </div>
 
@@ -488,7 +493,8 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                     </span>
                   ) : (
                     <span className="text-[11px] text-muted-foreground">
-                      Từ 3–50 ký tự, chỉ cho phép sử dụng chữ cái, chữ số và các ký tự đặc biệt ., _, -.
+                      Từ 3–50 ký tự, chỉ cho phép sử dụng chữ cái, chữ số và các
+                      ký tự đặc biệt ., _, -.
                     </span>
                   )}
                 </div>
@@ -518,7 +524,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                           setFieldErrors((prev) => ({ ...prev, password: '' }));
                         }
                       }}
-                      placeholder="Tối thiểu 12 ký tự"
+                      placeholder={`Tối thiểu ${12} ký tự`}
                       className={`font-mono text-xs h-9 pe-16 ${
                         fieldErrors.password
                           ? 'border-destructive focus-visible:ring-destructive/30'
@@ -547,7 +553,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                       </span>
                     ) : (
                       <span className="text-muted-foreground">
-                        Tối thiểu 12 ký tự.
+                        Tối thiểu {12} ký tự.
                       </span>
                     )}
                     <span
@@ -559,7 +565,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                             : 'text-muted-foreground'
                       }`}
                     >
-                      {password.length}/12 ký tự
+                      {password.length}/{12} ký tự
                     </span>
                   </div>
                 </div>
@@ -598,7 +604,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 {/* Email */}
                 <div className="flex flex-col gap-1.5">
                   <Label className="text-xs font-semibold">
-                    Địa chỉ email  <span className="text-destructive">*</span>
+                    Địa chỉ email <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     type="email"
@@ -627,421 +633,437 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                   )}
                 </div>
 
-                {/* Employee Code */}
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold">Mã nhân viên (Employee Code)</Label>
-                    {isLoadingNextCode ? (
-                      <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                        <Loader2 className="size-3 animate-spin" /> Đang lấy mã gợi ý...
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleRefreshEmployeeCode}
-                        disabled={isSubmitting}
-                        className="text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                        title="Lấy lại mã gợi ý mới nhất từ hệ thống"
-                      >
-                        <Wand2 className="size-3" /> Lấy mã mới
-                      </button>
-                    )}
-                  </div>
-                  <Input
-                    value={employeeCode}
-                    onChange={(e) => {
-                      setHasCustomEmployeeCode(true);
-                      setEmployeeCode(e.target.value.toUpperCase());
-                      if (fieldErrors.employeeCode) {
-                        setFieldErrors((prev) => ({
-                          ...prev,
-                          employeeCode: '',
-                        }));
-                      }
-                    }}
-                    placeholder={nextEmpCodeData?.code || 'EMP001'}
-                    className={`font-mono text-xs h-9 ${
-                      fieldErrors.employeeCode
-                        ? 'border-destructive focus-visible:ring-destructive/30'
-                        : ''
-                    }`}
-                    disabled={isSubmitting}
-                  />
-                  {fieldErrors.employeeCode ? (
-                    <span className="text-[11px] text-destructive">
-                      {fieldErrors.employeeCode}
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-muted-foreground">
-                      Mã được gợi ý tự động. Có thể chỉnh sửa hoặc xoá trống (ví dụ tài khoản dịch vụ/bot không cần mã nhân viên).
-                    </span>
-                  )}
-                </div>
-
-                {/* Department */}
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs font-semibold">Department</Label>
-                  <Input
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    placeholder="Sales, Engineering, HR..."
-                    className="h-9 text-xs"
-                    disabled={isSubmitting}
-                  />
-                </div>
-
-                {/* Position / Chức vụ */}
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs font-semibold">
-                    Chức vụ (Position)
-                  </Label>
-                  <Select
-                    value={positionId || 'none'}
-                    onValueChange={(val) =>
-                      setPositionId(val === 'none' ? '' : val)
-                    }
-                    disabled={isSubmitting || isLoadingPositions}
-                  >
-                    <SelectTrigger className="h-9 text-xs">
-                      <SelectValue placeholder="Chọn chức vụ" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">
-                        -- Chưa chọn chức vụ --
-                      </SelectItem>
-                      {positions.map((pos) => (
-                        <SelectItem key={pos.id} value={String(pos.id)}>
-                          {pos.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Hire Date */}
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs font-semibold">Hire Date</Label>
-                  <DatePicker
-                    value={hireDate}
-                    onChange={setHireDate}
-                    className="h-9 text-xs"
-                    clearable
-                    disabled={isSubmitting}
-                  />
-                </div>
-
-                {/* Employment Status */}
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs font-semibold">
-                    Trạng thái làm việc
-                  </Label>
-                  <Select
-                    value={employmentStatus}
-                    onValueChange={(val) =>
-                      setEmploymentStatus(val as EmploymentStatus)
-                    }
-                    disabled={isSubmitting}
-                  >
-                    <SelectTrigger className="h-9 text-xs">
-                      <SelectValue placeholder="Select status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="active">Đang làm việc</SelectItem>
-                      <SelectItem value="on_leave">Đang nghỉ phép</SelectItem>
-                      <SelectItem value="terminated">Đã chấm dứt hợp đồng lao động</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Personal Profile Section (Collapsible) */}
-              <div className="rounded-xl border border-border overflow-hidden bg-card">
-                <button
-                  type="button"
-                  onClick={() => setShowProfileFields((prev) => !prev)}
-                  className="w-full p-3.5 bg-muted/20 hover:bg-muted/30 transition-colors flex items-center justify-between text-start cursor-pointer select-none"
-                >
-                  <div className="flex items-center gap-2">
-                    <div className="size-6 rounded bg-primary/10 text-primary flex items-center justify-center">
-                      <CreditCard className="size-3.5" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-semibold text-foreground">
-                        Hồ sơ cá nhân (Tùy chọn)
-                      </h4>
-                      <p className="text-[11px] text-muted-foreground">
-                        Số điện thoại, CCCD/CMND, ngày sinh, địa chỉ và tài
-                        khoản ngân hàng
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>{showProfileFields ? 'Thu gọn' : 'Mở rộng'}</span>
-                    {showProfileFields ? (
-                      <ChevronUp className="size-4" />
-                    ) : (
-                      <ChevronDown className="size-4" />
-                    )}
-                  </div>
-                </button>
-
-                {showProfileFields && (
-                  <div className="p-4 space-y-4 border-t border-border bg-card">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {/* Phone */}
-                      <div className="flex flex-col gap-1.5">
-                        <Label className="text-xs font-semibold">
-                          Số điện thoại
-                        </Label>
-                        <div className="relative">
-                          <Phone className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2" />
-                          <Input
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                            placeholder="vd: 0912345678 hoặc +84..."
-                            className={`h-9 text-xs ps-8 ${
-                              fieldErrors.phone
-                                ? 'border-destructive focus-visible:ring-destructive/30'
-                                : ''
-                            }`}
-                            disabled={isSubmitting}
-                          />
-                        </div>
-                        {fieldErrors.phone && (
-                          <span className="text-[11px] text-destructive">
-                            {fieldErrors.phone}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Date of Birth */}
-                      <div className="flex flex-col gap-1.5">
-                        <Label className="text-xs font-semibold">
-                          Ngày sinh
-                        </Label>
-                        <DatePicker
-                          value={dateOfBirth}
-                          onChange={setDateOfBirth}
-                          disableFuture
-                          clearable
-                          invalid={!!fieldErrors.dateOfBirth}
-                          className="h-9 text-xs"
-                          disabled={isSubmitting}
-                        />
-                        {fieldErrors.dateOfBirth && (
-                          <span className="text-[11px] text-destructive">
-                            {fieldErrors.dateOfBirth}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* ID Card Number */}
-                      <div className="flex flex-col gap-1.5">
-                        <Label className="text-xs font-semibold">
-                          Số CMND / CCCD
-                        </Label>
-                        <Input
-                          value={idCardNumber}
-                          onChange={(e) =>
-                            setIdCardNumber(e.target.value.trim())
-                          }
-                          placeholder="Đúng 9 hoặc 12 chữ số"
-                          maxLength={12}
-                          className={`font-mono text-xs h-9 ${
-                            fieldErrors.idCardNumber
-                              ? 'border-destructive focus-visible:ring-destructive/30'
-                              : ''
-                          }`}
-                          disabled={isSubmitting}
-                        />
-                        {fieldErrors.idCardNumber && (
-                          <span className="text-[11px] text-destructive">
-                            {fieldErrors.idCardNumber}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Avatar URL */}
-                      <div className="flex flex-col gap-1.5">
-                        <Label className="text-xs font-semibold">
-                          Link ảnh đại diện (Avatar URL)
-                        </Label>
-                        <div className="relative">
-                          <ImageIcon className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2" />
-                          <Input
-                            value={avatarUrl}
-                            onChange={(e) => setAvatarUrl(e.target.value)}
-                            placeholder="https://.../avatar.jpg"
-                            className={`h-9 text-xs ps-8 ${
-                              fieldErrors.avatarUrl
-                                ? 'border-destructive focus-visible:ring-destructive/30'
-                                : ''
-                            }`}
-                            disabled={isSubmitting}
-                          />
-                        </div>
-                        {fieldErrors.avatarUrl && (
-                          <span className="text-[11px] text-destructive">
-                            {fieldErrors.avatarUrl}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Address */}
-                    <div className="flex flex-col gap-1.5">
+                <>
+                  {/* Employee Code */}
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
                       <Label className="text-xs font-semibold">
-                        Địa chỉ thường trú / liên hệ
+                        Mã nhân viên (Employee Code)
                       </Label>
-                      <div className="relative">
-                        <MapPin className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2" />
-                        <Input
-                          value={address}
-                          onChange={(e) => setAddress(e.target.value)}
-                          placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành..."
-                          className={`h-9 text-xs ps-8 ${
-                            fieldErrors.address
-                              ? 'border-destructive focus-visible:ring-destructive/30'
-                              : ''
-                          }`}
-                          disabled={isSubmitting}
-                        />
-                      </div>
-                      {fieldErrors.address && (
-                        <span className="text-[11px] text-destructive">
-                          {fieldErrors.address}
+                      {isLoadingNextCode ? (
+                        <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                          <Loader2 className="size-3 animate-spin" /> Đang lấy
+                          mã gợi ý...
                         </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleRefreshEmployeeCode}
+                          disabled={isSubmitting}
+                          className="text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          title="Lấy lại mã gợi ý mới nhất từ hệ thống"
+                        >
+                          <Wand2 className="size-3" /> Lấy mã mới
+                        </button>
                       )}
                     </div>
-
-                    {/* Bank Information */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/50">
-                      {/* Bank Name */}
-                      <div className="flex flex-col gap-1.5">
-                        <Label className="text-xs font-semibold">
-                          Tên ngân hàng
-                        </Label>
-                        <div className="relative">
-                          <Landmark className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2" />
-                          <Input
-                            value={bankName}
-                            onChange={(e) => setBankName(e.target.value)}
-                            placeholder="vd: Techcombank, Vietcombank..."
-                            className={`h-9 text-xs ps-8 ${
-                              fieldErrors.bankName
-                                ? 'border-destructive focus-visible:ring-destructive/30'
-                                : ''
-                            }`}
-                            disabled={isSubmitting}
-                          />
-                        </div>
-                        {fieldErrors.bankName && (
-                          <span className="text-[11px] text-destructive">
-                            {fieldErrors.bankName}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Bank Account */}
-                      <div className="flex flex-col gap-1.5">
-                        <Label className="text-xs font-semibold">
-                          Số tài khoản ngân hàng
-                        </Label>
-                        <Input
-                          value={bankAccount}
-                          onChange={(e) => setBankAccount(e.target.value)}
-                          placeholder="Chỉ gồm chữ số (6-30 ký tự)"
-                          className={`font-mono text-xs h-9 ${
-                            fieldErrors.bankAccount
-                              ? 'border-destructive focus-visible:ring-destructive/30'
-                              : ''
-                          }`}
-                          disabled={isSubmitting}
-                        />
-                        {fieldErrors.bankAccount && (
-                          <span className="text-[11px] text-destructive">
-                            {fieldErrors.bankAccount}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    <Input
+                      value={employeeCode}
+                      onChange={(e) => {
+                        setHasCustomEmployeeCode(true);
+                        setEmployeeCode(e.target.value.toUpperCase());
+                        if (fieldErrors.employeeCode) {
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            employeeCode: '',
+                          }));
+                        }
+                      }}
+                      placeholder={nextEmpCodeData?.code || 'EMP001'}
+                      className={`font-mono text-xs h-9 ${
+                        fieldErrors.employeeCode
+                          ? 'border-destructive focus-visible:ring-destructive/30'
+                          : ''
+                      }`}
+                      disabled={isSubmitting}
+                    />
+                    {fieldErrors.employeeCode ? (
+                      <span className="text-[11px] text-destructive">
+                        {fieldErrors.employeeCode}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-muted-foreground">
+                        Mã được gợi ý tự động. Có thể chỉnh sửa hoặc xoá trống
+                        (ví dụ tài khoản dịch vụ/bot không cần mã nhân viên).
+                      </span>
+                    )}
                   </div>
-                )}
+
+                  {/* Department */}
+                  <div className="flex flex-col gap-1.5">
+                    <Label className="text-xs font-semibold">Department</Label>
+                    <Input
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      placeholder="Sales, Engineering, HR..."
+                      className="h-9 text-xs"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  {/* Position / Chức vụ */}
+                  <div className="flex flex-col gap-1.5">
+                    <Label className="text-xs font-semibold">
+                      Chức vụ (Position)
+                    </Label>
+                    <Select
+                      value={positionId || 'none'}
+                      onValueChange={(val) =>
+                        setPositionId(val === 'none' ? '' : val)
+                      }
+                      disabled={isSubmitting || isLoadingPositions}
+                    >
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue placeholder="Chọn chức vụ" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">
+                          -- Chưa chọn chức vụ --
+                        </SelectItem>
+                        {positions.map((pos) => (
+                          <SelectItem key={pos.id} value={String(pos.id)}>
+                            {pos.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Hire Date */}
+                  <div className="flex flex-col gap-1.5">
+                    <Label className="text-xs font-semibold">Hire Date</Label>
+                    <DatePicker
+                      value={hireDate}
+                      onChange={setHireDate}
+                      className="h-9 text-xs"
+                      clearable
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  {/* Employment Status */}
+                  <div className="flex flex-col gap-1.5">
+                    <Label className="text-xs font-semibold">
+                      Trạng thái làm việc
+                    </Label>
+                    <Select
+                      value={employmentStatus}
+                      onValueChange={(val) =>
+                        setEmploymentStatus(val as EmploymentStatus)
+                      }
+                      disabled={isSubmitting}
+                    >
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="on_leave">On Leave</SelectItem>
+                        <SelectItem value="terminated">Terminated</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </>
               </div>
 
-              {/* Roles Selection */}
-              <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-muted/20 border border-border">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold uppercase tracking-wider">
-                    Phân quyền vai trò ban đầu
-                  </Label>
-                  <span className="text-[11px] text-muted-foreground">
-                    {selectedRoleIds.length} role(s) selected
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Khuyến nghị phân quyền vai trò ngay tại thời điểm này. Các tài khoản chưa được gán vai trò sẽ hiển thị thanh điều hướng trống khi đăng nhập vào hệ thống.
-                </p>
+              {
+                <>
+                  {/* Personal Profile Section (Collapsible) */}
+                  <div className="rounded-xl border border-border overflow-hidden bg-card">
+                    <button
+                      type="button"
+                      onClick={() => setShowProfileFields((prev) => !prev)}
+                      className="w-full p-3.5 bg-muted/20 hover:bg-muted/30 transition-colors flex items-center justify-between text-start cursor-pointer select-none"
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="size-6 rounded bg-primary/10 text-primary flex items-center justify-center">
+                          <CreditCard className="size-3.5" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-semibold text-foreground">
+                            Hồ sơ cá nhân (Tùy chọn)
+                          </h4>
+                          <p className="text-[11px] text-muted-foreground">
+                            Số điện thoại, CCCD/CMND, ngày sinh, địa chỉ và tài
+                            khoản ngân hàng
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{showProfileFields ? 'Thu gọn' : 'Mở rộng'}</span>
+                        {showProfileFields ? (
+                          <ChevronUp className="size-4" />
+                        ) : (
+                          <ChevronDown className="size-4" />
+                        )}
+                      </div>
+                    </button>
 
-                {isLoadingRoles ? (
-                  <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-                    <Loader2 className="size-4 animate-spin" /> Loading roles...
-                  </div>
-                ) : roles.length === 0 ? (
-                  <div className="text-xs text-muted-foreground italic py-1">
-                    Hệ thống không tìm thấy vai trò nào.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                    {roles.map((role) => {
-                      const isSelected = selectedRoleIds.includes(role.id);
-                      return (
-                        <div
-                          key={role.id}
-                          onClick={() => toggleRole(role.id)}
-                          className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
-                            isSelected
-                              ? 'bg-primary/10 border-primary text-foreground'
-                              : 'bg-background hover:bg-muted/50 border-border text-muted-foreground'
-                          }`}
-                        >
-                          <div
-                            className={`size-4 rounded flex items-center justify-center border shrink-0 mt-0.5 ${
-                              isSelected
-                                ? 'bg-primary border-primary text-primary-foreground'
-                                : 'border-input bg-background'
-                            }`}
-                          >
-                            {isSelected && <Check className="size-3" />}
+                    {showProfileFields && (
+                      <div className="p-4 space-y-4 border-t border-border bg-card">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {/* Phone */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="text-xs font-semibold">
+                              Số điện thoại
+                            </Label>
+                            <div className="relative">
+                              <Phone className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2" />
+                              <Input
+                                value={phone}
+                                onChange={(e) => setPhone(e.target.value)}
+                                placeholder="vd: 0912345678 hoặc +84..."
+                                className={`h-9 text-xs ps-8 ${
+                                  fieldErrors.phone
+                                    ? 'border-destructive focus-visible:ring-destructive/30'
+                                    : ''
+                                }`}
+                                disabled={isSubmitting}
+                              />
+                            </div>
+                            {fieldErrors.phone && (
+                              <span className="text-[11px] text-destructive">
+                                {fieldErrors.phone}
+                              </span>
+                            )}
                           </div>
-                          <div className="flex flex-col">
-                            <span className="font-medium text-foreground">
-                              {formatRoleName(role.name)}
-                            </span>
-                            {role.description && (
-                              <span className="text-[10px] text-muted-foreground line-clamp-1">
-                                {role.description}
+
+                          {/* Date of Birth */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="text-xs font-semibold">
+                              Ngày sinh
+                            </Label>
+                            <DatePicker
+                              value={dateOfBirth}
+                              onChange={setDateOfBirth}
+                              disableFuture
+                              clearable
+                              invalid={!!fieldErrors.dateOfBirth}
+                              className="h-9 text-xs"
+                              disabled={isSubmitting}
+                            />
+                            {fieldErrors.dateOfBirth && (
+                              <span className="text-[11px] text-destructive">
+                                {fieldErrors.dateOfBirth}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* ID Card Number */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="text-xs font-semibold">
+                              Số CMND / CCCD
+                            </Label>
+                            <Input
+                              value={idCardNumber}
+                              onChange={(e) =>
+                                setIdCardNumber(e.target.value.trim())
+                              }
+                              placeholder="Đúng 9 hoặc 12 chữ số"
+                              maxLength={12}
+                              className={`font-mono text-xs h-9 ${
+                                fieldErrors.idCardNumber
+                                  ? 'border-destructive focus-visible:ring-destructive/30'
+                                  : ''
+                              }`}
+                              disabled={isSubmitting}
+                            />
+                            {fieldErrors.idCardNumber && (
+                              <span className="text-[11px] text-destructive">
+                                {fieldErrors.idCardNumber}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Avatar URL */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="text-xs font-semibold">
+                              Link ảnh đại diện (Avatar URL)
+                            </Label>
+                            <div className="relative">
+                              <ImageIcon className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2" />
+                              <Input
+                                value={avatarUrl}
+                                onChange={(e) => setAvatarUrl(e.target.value)}
+                                placeholder="https://.../avatar.jpg"
+                                className={`h-9 text-xs ps-8 ${
+                                  fieldErrors.avatarUrl
+                                    ? 'border-destructive focus-visible:ring-destructive/30'
+                                    : ''
+                                }`}
+                                disabled={isSubmitting}
+                              />
+                            </div>
+                            {fieldErrors.avatarUrl && (
+                              <span className="text-[11px] text-destructive">
+                                {fieldErrors.avatarUrl}
                               </span>
                             )}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
 
+                        {/* Address */}
+                        <div className="flex flex-col gap-1.5">
+                          <Label className="text-xs font-semibold">
+                            Địa chỉ thường trú / liên hệ
+                          </Label>
+                          <div className="relative">
+                            <MapPin className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2" />
+                            <Input
+                              value={address}
+                              onChange={(e) => setAddress(e.target.value)}
+                              placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành..."
+                              className={`h-9 text-xs ps-8 ${
+                                fieldErrors.address
+                                  ? 'border-destructive focus-visible:ring-destructive/30'
+                                  : ''
+                              }`}
+                              disabled={isSubmitting}
+                            />
+                          </div>
+                          {fieldErrors.address && (
+                            <span className="text-[11px] text-destructive">
+                              {fieldErrors.address}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Bank Information */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/50">
+                          {/* Bank Name */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="text-xs font-semibold">
+                              Tên ngân hàng
+                            </Label>
+                            <div className="relative">
+                              <Landmark className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2" />
+                              <Input
+                                value={bankName}
+                                onChange={(e) => setBankName(e.target.value)}
+                                placeholder="vd: Techcombank, Vietcombank..."
+                                className={`h-9 text-xs ps-8 ${
+                                  fieldErrors.bankName
+                                    ? 'border-destructive focus-visible:ring-destructive/30'
+                                    : ''
+                                }`}
+                                disabled={isSubmitting}
+                              />
+                            </div>
+                            {fieldErrors.bankName && (
+                              <span className="text-[11px] text-destructive">
+                                {fieldErrors.bankName}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Bank Account */}
+                          <div className="flex flex-col gap-1.5">
+                            <Label className="text-xs font-semibold">
+                              Số tài khoản ngân hàng
+                            </Label>
+                            <Input
+                              value={bankAccount}
+                              onChange={(e) => setBankAccount(e.target.value)}
+                              placeholder="Chỉ gồm chữ số (6-30 ký tự)"
+                              className={`font-mono text-xs h-9 ${
+                                fieldErrors.bankAccount
+                                  ? 'border-destructive focus-visible:ring-destructive/30'
+                                  : ''
+                              }`}
+                              disabled={isSubmitting}
+                            />
+                            {fieldErrors.bankAccount && (
+                              <span className="text-[11px] text-destructive">
+                                {fieldErrors.bankAccount}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              }
+              {
+                <>
+                  {/* Roles Selection */}
+                  <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-muted/20 border border-border">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold uppercase tracking-wider">
+                        Phân quyền vai trò ban đầu
+                      </Label>
+                      <span className="text-[11px] text-muted-foreground">
+                        {selectedRoleIds.length} role(s) selected
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Khuyến nghị phân quyền vai trò ngay tại thời điểm này. Các
+                      tài khoản chưa được gán vai trò sẽ hiển thị thanh điều
+                      hướng trống khi đăng nhập vào hệ thống.
+                    </p>
+
+                    {isLoadingRoles ? (
+                      <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+                        <Loader2 className="size-4 animate-spin" /> Loading
+                        roles...
+                      </div>
+                    ) : roles.length === 0 ? (
+                      <div className="text-xs text-muted-foreground italic py-1">
+                        Hệ thống không tìm thấy vai trò nào.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        {roles.map((role) => {
+                          const isSelected = selectedRoleIds.includes(role.id);
+                          return (
+                            <div
+                              key={role.id}
+                              onClick={() => toggleRole(role.id)}
+                              className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                                isSelected
+                                  ? 'bg-primary/10 border-primary text-foreground'
+                                  : 'bg-background hover:bg-muted/50 border-border text-muted-foreground'
+                              }`}
+                            >
+                              <div
+                                className={`size-4 rounded flex items-center justify-center border shrink-0 mt-0.5 ${
+                                  isSelected
+                                    ? 'bg-primary border-primary text-primary-foreground'
+                                    : 'border-input bg-background'
+                                }`}
+                              >
+                                {isSelected && <Check className="size-3" />}
+                              </div>
+                              <div className="flex flex-col">
+                                <span className="font-medium text-foreground">
+                                  {formatRoleName(role.name)}
+                                </span>
+                                {role.description && (
+                                  <span className="text-[10px] text-muted-foreground line-clamp-1">
+                                    {role.description}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </>
+              }
               {/* Empty roles warning alert before submission */}
               {confirmEmptyRoles && (
                 <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex flex-col gap-2">
                   <div className="flex items-center gap-2 font-semibold">
                     <AlertTriangle className="size-4 text-amber-500 shrink-0" />
-                   Nhân viên này chưa được gán vai trò nào!
+                    Nhân viên này chưa được gán vai trò nào!
                   </div>
                   <p>
-                    Tài khoản chưa được gán vai trò vẫn có thể đăng nhập vào hệ thống, 
-                    nhưng sẽ không hiển thị danh mục chức năng và không thể thực hiện bất kỳ nghiệp vụ nào. 
-                    Bạn có chắc chắn muốn tạo tài khoản này mà không gán bất kỳ vai trò nào không?
+                    Tài khoản chưa được gán vai trò vẫn có thể đăng nhập vào hệ
+                    thống, nhưng sẽ không hiển thị danh mục chức năng và không
+                    thể thực hiện bất kỳ nghiệp vụ nào. Bạn có chắc chắn muốn
+                    tạo tài khoản này mà không gán bất kỳ vai trò nào không?
                   </p>
                   <div className="flex justify-end gap-2 pt-1">
                     <Button

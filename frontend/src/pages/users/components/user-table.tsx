@@ -108,19 +108,14 @@ function formatRelativeTime(dateString?: string | null): string {
 
 export function UserTable() {
   const navigate = useNavigate();
-  const {
-    user: currentUser,
-    profile: currentProfile,
-    can,
-    isAdmin,
-  } = useAuth();
+  const { user: currentUser, profile: currentProfile, isAdmin } = useAuth();
   const currentUserId = currentUser?.id || currentProfile?.id;
 
   // Permission checks
-  const canCreate = can('users:create') || isAdmin;
-  const canUpdate = can('users:update');
-  const canAssignRoles = can('roles:assign');
-  const canDelete = can('users:delete');
+  const canCreate = isAdmin;
+  const canUpdate = isAdmin;
+  const canAssignRoles = isAdmin;
+  const canDelete = isAdmin;
 
   // Dialog States
   const [createOpen, setCreateOpen] = useState(false);
@@ -624,7 +619,7 @@ export function UserTable() {
 
                   {canUpdate && (
                     <DropdownMenuItem onClick={() => setEditUser(user)}>
-                      <Edit className="size-4 mr-2" /> Edit Profile
+                      <Edit className="size-4 mr-2" /> Cập nhật tài khoản
                     </DropdownMenuItem>
                   )}
 
@@ -792,7 +787,6 @@ export function UserTable() {
                 />
                 Refresh
               </Button>
-
               {canCreate && (
                 <Button
                   variant="primary"

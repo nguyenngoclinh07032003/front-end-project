@@ -28,7 +28,6 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
 }
-
 const fields = [
   {
     name: 'username',
@@ -58,7 +57,6 @@ const fields = [
     autoComplete: 'street-address',
   },
 ] as const;
-
 export function AccountCreateDialog({ open, onOpenChange, onSuccess }: Props) {
   const [errorMsg, setErrorMsg] = useState('');
   const createAccount = useCreateInternalAccount();
@@ -81,7 +79,6 @@ export function AccountCreateDialog({ open, onOpenChange, onSuccess }: Props) {
       role: 'TECHNICIAN',
     },
   });
-
   const handleOpenChange = (next: boolean) => {
     if (isSubmitting) return;
     if (!next) {
@@ -90,7 +87,6 @@ export function AccountCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     }
     onOpenChange(next);
   };
-
   const onSubmit = async (values: InternalAccountForm) => {
     setErrorMsg('');
     try {
@@ -106,7 +102,7 @@ export function AccountCreateDialog({ open, onOpenChange, onSuccess }: Props) {
       );
       if (isAxiosError(error)) {
         const issues: unknown = error.response?.data?.errors;
-        if (Array.isArray(issues)) {
+        if (Array.isArray(issues))
           for (const issue of issues) {
             if (
               issue &&
@@ -121,11 +117,9 @@ export function AccountCreateDialog({ open, onOpenChange, onSuccess }: Props) {
               });
             }
           }
-        }
       }
     }
   };
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">

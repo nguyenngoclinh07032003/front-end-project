@@ -63,11 +63,17 @@ export const MENU_SIDEBAR: MenuConfig = [
 
   {
     key: 'hd_manage',
-    heading: 'Quản lý & Phân Quyền',
+    heading: 'Chức năng & Phân Quyền',
+  },
+  {
+    key: 'service_catalog',
+    title: 'Danh mục Dịch vụ',
+    icon: 'lucide:Wrench',
+    path: '/services',
   },
   {
     key: 'user_accounts',
-    title: 'Tài khoản người dùng',
+    title: 'Quản lý tài khoản',
     icon: 'lucide:UserRoundCog',
     path: '/accounts',
   },

@@ -10,23 +10,23 @@ import { AccountUserTable } from './components/account-user-table';
 
 export function AccountsPage() {
   const { can, isAdmin } = useAuth();
-  const canView = can('user.read.all') || can('users:view') || isAdmin;
+  const canViewAccounts = isAdmin || can('user.read.all');
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>
         <ToolbarHeading>
           <ToolbarPageTitle text="Tài khoản người dùng" />
           <ToolbarDescription>
-            Danh sách tài khoản, thông tin liên hệ, vai trò và trạng thái truy
-            cập.
+            Xem danh sách, chi tiết tài khoản; tạo, cập nhật và khóa/mở khóa tài
+            khoản.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>
-      {canView ? (
+      {canViewAccounts ? (
         <AccountUserTable />
       ) : (
         <p role="alert" className="text-sm text-destructive">
-          Bạn không có quyền xem tài khoản người dùng.
+          Bạn chưa có quyền xem danh sách tài khoản (user.read.all).
         </p>
       )}
     </Container>

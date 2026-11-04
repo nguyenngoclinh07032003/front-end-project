@@ -29,6 +29,7 @@ import { SalaryConfigPage } from '@/pages/salaries';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
 import { AccountsPage } from '@/pages/users/accounts-page';
+import { ServicesPage } from '@/pages/services/services-page';
 import { Navigate, Route, Routes } from 'react-router';
 
 export function AppRoutingSetup() {
@@ -129,6 +130,8 @@ export function AppRoutingSetup() {
             {/* USERS & COLLABORATORS MANAGEMENT (NHÂN SỰ) */}
             <Route path="/users" element={<UsersPage />} />
             <Route path="/accounts" element={<AccountsPage />} />
+            <Route path="/services" element={<ServicesPage />} />
+            <Route path="/services/manage" element={<Navigate to="/services" replace />} />
             <Route
               path="/users/list"
               element={<Navigate to="/users" replace />}
