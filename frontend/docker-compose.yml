@@ -1,0 +1,51 @@
+name: hrmss-frontend
+
+services:
+  hrmss-frontend:
+    image: ${HRMSS_FRONTEND_IMAGE:-hrmss-frontend:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-alpine}
+        STATIC_SERVER_IMAGE: ${STATIC_SERVER_IMAGE:-ghcr.io/nginx/nginx-unprivileged:stable-alpine}
+        VITE_API_URL: ${VITE_API_URL:?Set VITE_API_URL in .env.production}
+        VITE_APP_NAME: ${VITE_APP_NAME:-HRMSS}
+        VITE_APP_VERSION: ${VITE_APP_VERSION:-9.5.0}
+        VITE_MENU_API_ENABLED: ${VITE_MENU_API_ENABLED:-false}
+    restart: unless-stopped
+    expose:
+      - "8080"
+    networks:
+      web:
+        aliases:
+          - hrmss-frontend-web
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: ${FRONTEND_MEMORY_LIMIT:-256m}
+    cpus: ${FRONTEND_CPU_LIMIT:-1.0}
+    stop_signal: SIGQUIT
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 3 -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  web:
+    external: true
+    name: web

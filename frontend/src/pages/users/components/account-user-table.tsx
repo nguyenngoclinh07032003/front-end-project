@@ -17,7 +17,6 @@ import {
   Phone,
   RefreshCw,
   Search,
-  ShieldCheck,
   Trash2,
   UnlockKeyhole,
   UserCircle,
@@ -56,7 +55,6 @@ import { formatRoleName, UserListItem } from '../types';
 import { UserDeleteDialog } from './user-delete-dialog';
 import { UserDetailsDialog } from './user-details-dialog';
 import { UserResetPasswordDialog } from './user-reset-password-dialog';
-import { UserRolesDialog } from './user-roles-dialog';
 import { UserStatusDialog } from './user-status-dialog';
 import { UserTableSkeleton } from './user-table-skeleton';
 
@@ -91,12 +89,10 @@ export function AccountUserTable() {
   // Permission checks
   const canCreate = isAdmin;
   const canChangeStatus = isAdmin;
-  const canAssignRoles = isAdmin;
   const canDelete = isAdmin;
 
   // Dialog States
   const [statusUser, setStatusUser] = useState<UserListItem | null>(null);
-  const [rolesUser, setRolesUser] = useState<UserListItem | null>(null);
   const [resetPasswordUser, setResetPasswordUser] =
     useState<UserListItem | null>(null);
   const [deleteUser, setDeleteUser] = useState<UserListItem | null>(null);
@@ -301,31 +297,15 @@ export function AccountUserTable() {
 
           if (roles.length === 0) {
             return (
-              <button
-                type="button"
-                onClick={() => canAssignRoles && setRolesUser(user)}
-                disabled={!canAssignRoles}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 ${
-                  canAssignRoles ? 'hover:bg-amber-500/20 cursor-pointer' : ''
-                }`}
-                title={
-                  canAssignRoles ? 'Click to assign roles' : 'No roles assigned'
-                }
-              >
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                 <AlertTriangle className="size-3 text-amber-500 shrink-0" />
                 No roles assigned
-              </button>
+              </span>
             );
           }
 
           return (
-            <div
-              className={`flex flex-wrap gap-1 py-1 ${
-                canAssignRoles ? 'cursor-pointer' : ''
-              }`}
-              onClick={() => canAssignRoles && setRolesUser(user)}
-              title={canAssignRoles ? 'Click to manage roles' : undefined}
-            >
+            <div className="flex flex-wrap gap-1 py-1">
               {roles.map((r) => (
                 <Badge
                   key={r.id}
@@ -459,11 +439,6 @@ export function AccountUserTable() {
                     </DropdownMenuItem>
                   )}
 
-                  {canAssignRoles && (
-                    <DropdownMenuItem onClick={() => setRolesUser(user)}>
-                      <ShieldCheck className="size-4 mr-2" /> Assign Roles
-                    </DropdownMenuItem>
-                  )}
 
                   {canCreate && !isSelf && (
                     <DropdownMenuItem
@@ -505,7 +480,6 @@ export function AccountUserTable() {
     [
       currentUserId,
       canChangeStatus,
-      canAssignRoles,
       canCreate,
       canDelete,
       navigate,
@@ -713,11 +687,6 @@ export function AccountUserTable() {
         isSelf={statusUser?.id === currentUserId}
       />
 
-      <UserRolesDialog
-        user={rolesUser}
-        open={Boolean(rolesUser)}
-        onOpenChange={(open) => !open && setRolesUser(null)}
-      />
 
       <UserResetPasswordDialog
         user={resetPasswordUser}
@@ -737,13 +706,9 @@ export function AccountUserTable() {
         user={detailsUser}
         open={Boolean(detailsUser)}
         onOpenChange={(open) => !open && setDetailsUser(null)}
-        onAssignRoles={() => {
-          if (detailsUser) setRolesUser(detailsUser);
-        }}
         onResetPassword={() => {
           if (detailsUser) setResetPasswordUser(detailsUser);
         }}
-        canAssignRoles={canAssignRoles}
         canCreate={canCreate}
         isSelf={detailsUser?.id === currentUserId}
       />

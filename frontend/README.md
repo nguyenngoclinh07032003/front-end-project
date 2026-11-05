@@ -1,78 +1,55 @@
-### Prerequisites
+# HRMSS Frontend
 
-- Node.js 16.x or higher
-- Npm or Yarn
-- Tailwind CSS 4.x
-- React 19.x
-- A Supabase account and project
+Frontend SPA của HRMSS dùng React 19, TypeScript, Vite 7 và Tailwind CSS 4.
+Ứng dụng gọi backend HRMSS qua Axios; backend/database không nằm trong repository này.
 
-### Installation
+## Phát triển
 
-To set up the project dependencies, including those required for React 19, use the `--force` flag to resolve any dependency conflicts:
+Dùng Node.js 24 và npm. Cài theo lockfile, giữ cấu hình `.npmrc`:
 
 ```bash
-npm install --force
+npm ci
+cp .env.example .env
 ```
 
-### Environment Setup
-
-1. Make sure your `.env` file is configured with Supabase credentials:
-
-```
-
-VITE_SUPABASE_URL=https://your-project-url.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
-VITE_SUPABASE_SERVICE_ROLE_KEY=your-service-role-key-for-admin-functions
-
-```
-
-### Creating a Demo User
-
-For testing purposes, you can create a demo user with:
-
-```bash
-npm run create-demo-user
-```
-
-This will create a user with the following credentials:
-
-- Email: demo@kt.com
-- Password: demo123
-
-### Login Features
-
-The login implementation includes:
-
-- Email/Password authentication
-- Google OAuth integration
-- Password reset flow
-- Error handling
-- Token management
-- Protected routes
-
-### Setting Up the Demo Layout
-
-Follow the [Metronic Vite Documentation](https://docs.keenthemes.com/metronic-vite/guides/layouts) to configure and use the demo layout of your choice.
-
-### Development
-
-Start the development server:
+Điền `VITE_API_URL` bằng URL backend thực tế, gồm prefix API nếu có, rồi chạy:
 
 ```bash
 npm run dev
 ```
 
-Visit `http://localhost:5173/auth/signin` to test the login functionality.
+Vite dev server cấu hình cổng 5174. `VITE_APP_NAME`, `VITE_APP_VERSION` và
+`VITE_MENU_API_ENABLED` là cấu hình công khai của browser. Không đặt secret
+trong biến có tiền tố `VITE_`.
 
-### Testing Login
+## Build
 
-You can test login using:
+```bash
+npm run build
+```
 
-1. The demo account credentials
-2. Register a new account (when implemented)
-3. Google Sign-in (requires proper OAuth setup in Supabase)
+Lệnh này kiểm tra TypeScript project references rồi build ra `dist/`.
+`npm run preview` chỉ dùng kiểm tra build ở máy phát triển, không dùng để serve production.
 
-### Reporting Issues
+## Production: Docker + Caddy infrastructure sẵn có
 
-If you encounter any issues or have suggestions for improvement, please contact us at [support@keenthemes.com](mailto:support@keenthemes.com).
-Include a detailed description of the issue or suggestion, and we will work to address it in the next stable release.
+Xem [hướng dẫn và phân tích triển khai](docs/DEPLOYMENT.md).
+
+- Multi-stage Dockerfile: Node build → Nginx static server non-root.
+- Compose: `docker-compose.yml`, project `hrmss-frontend`.
+- Chỉ cổng nội bộ 8080, external network `web`, alias `hrmss-frontend-web`.
+- Caddy đang có trong `infra` xử lý HTTPS và reverse proxy.
+- Health endpoint: `/healthz`.
+- File mẫu production: `.env.production.example`.
+- Site block để merge vào Caddy: `docker/caddy-site.Caddyfile.example`.
+
+Sau khi cấu hình `.env.production` và kiểm tra network `web` đã tồn tại:
+
+```bash
+npm run docker:config
+npm run docker:deploy
+```
+
+Không tạo thêm Caddy, không publish port frontend, không chạy migration hay
+script tạo tài khoản khi start container. Các script Supabase/demo cũ chỉ là
+tiện ích của template, không thuộc luồng triển khai HRMSS.

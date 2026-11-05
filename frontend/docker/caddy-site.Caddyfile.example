@@ -1,0 +1,7 @@
+# Example site block to MERGE into the existing infra/Caddyfile.
+# Replace frontend.example.com with the confirmed frontend domain.
+# Do not replace infra/Caddyfile or start another Caddy service.
+frontend.example.com {
+    encode zstd gzip
+    reverse_proxy hrmss-frontend-web:8080
+}
