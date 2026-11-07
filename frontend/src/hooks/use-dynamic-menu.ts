@@ -85,8 +85,10 @@ export function useDynamicMenu(endpoint: string = '/menu') {
     return sanitizeMenuItems(
       rawItems.filter(
         (item) =>
-          canViewAccounts ||
-          (item.path !== '/accounts' && item.key !== 'user_accounts'),
+          item.key !== 'attendance' &&
+          item.title !== 'Chấm công' &&
+          (canViewAccounts ||
+            (item.path !== '/accounts' && item.key !== 'user_accounts')),
       ),
     );
   }, [query.data, menuApiEnabled, canViewAccounts]);

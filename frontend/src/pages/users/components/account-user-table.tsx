@@ -50,8 +50,10 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { AccountFilterParams } from '../api/accounts-response';
+import { accountsApi } from '../api/accounts.api';
 import { useAccounts } from '../api/accounts.queries';
 import { formatRoleName, UserListItem } from '../types';
+import { UserBulkActions, useUserBulkSelection } from './user-bulk-actions';
 import { UserDeleteDialog } from './user-delete-dialog';
 import { UserDetailsDialog } from './user-details-dialog';
 import { UserResetPasswordDialog } from './user-reset-password-dialog';
@@ -183,7 +185,7 @@ export function AccountUserTable() {
     'font-semibold text-muted-foreground text-[11px] uppercase tracking-wide select-none';
 
   // Define Columns
-  const columns = useMemo<ColumnDef<UserListItem>[]>(
+  const baseColumns = useMemo<ColumnDef<UserListItem>[]>(
     () => [
       {
         id: 'full_name',
@@ -439,7 +441,6 @@ export function AccountUserTable() {
                     </DropdownMenuItem>
                   )}
 
-
                   {canCreate && !isSelf && (
                     <DropdownMenuItem
                       onClick={() => setResetPasswordUser(user)}
@@ -477,15 +478,24 @@ export function AccountUserTable() {
         },
       },
     ],
-    [
-      currentUserId,
-      canChangeStatus,
-      canCreate,
-      canDelete,
-      navigate,
-    ],
+    [currentUserId, canChangeStatus, canCreate, canDelete, navigate],
   );
 
+  const bulkFilters = { ...queryParams, page: undefined, limit: undefined };
+  const bulkScope = JSON.stringify({
+    filters: bulkFilters,
+    userId: currentUserId,
+    enabled: canChangeStatus,
+  });
+  const bulkSelection = useUserBulkSelection(
+    bulkScope,
+    currentUserId,
+    canChangeStatus,
+    isTableLoading,
+  );
+  const columns = canChangeStatus
+    ? [bulkSelection.column, ...baseColumns]
+    : baseColumns;
   const table = useReactTable({
     columns,
     data: items,
@@ -664,6 +674,17 @@ export function AccountUserTable() {
           </div>
         )}
         {/* DataGrid Table */}
+        {canChangeStatus && (
+          <UserBulkActions
+            selection={bulkSelection}
+            fetchPage={(page) =>
+              accountsApi.list({ ...queryParams, page, limit: 100 })
+            }
+            total={meta?.total ?? 0}
+            loading={isTableLoading}
+            currentUserId={currentUserId}
+          />
+        )}
         <CardTable>
           <ScrollArea>
             <DataGridTable />
@@ -686,7 +707,6 @@ export function AccountUserTable() {
         onOpenChange={(open) => !open && setStatusUser(null)}
         isSelf={statusUser?.id === currentUserId}
       />
-
 
       <UserResetPasswordDialog
         user={resetPasswordUser}

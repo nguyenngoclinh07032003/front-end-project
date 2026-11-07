@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { parseApiError } from '@/lib/api-error';
+import { queryKeys } from '@/lib/query-keys';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { updateServiceStatuses } from './api/service-bulk';
+import type { ServiceItem } from './api/services-response';
+import { servicesApi } from './api/services.api';
+
+export function ServiceBulkDialog({
+  items,
+  active,
+  onClose,
+  onComplete,
+}: {
+  items: ServiceItem[];
+  active: boolean;
+  onClose: () => void;
+  onComplete: (ids: string[]) => void;
+}) {
+  const client = useQueryClient();
+  const [pending, setPending] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [result, setResult] =
+    useState<Awaited<ReturnType<typeof updateServiceStatuses>>>();
+  async function run() {
+    setPending(true);
+    try {
+      const outcome = await updateServiceStatuses(
+        items,
+        active,
+        servicesApi.status,
+        setProgress,
+      );
+      setResult(outcome);
+      onComplete(outcome.succeeded);
+      await client.invalidateQueries({ queryKey: queryKeys.services.all });
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !pending) onClose();
+      }}
+    >
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        showCloseButton={!pending}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {active ? 'Bật cung cấp' : 'Ngừng cung cấp'} hàng loạt
+          </DialogTitle>
+          <DialogDescription>
+            Xác nhận {active ? 'bật' : 'ngừng cung cấp'} {items.length} dịch vụ
+            đã chọn. Trạng thái nhóm dịch vụ không thay đổi.
+          </DialogDescription>
+        </DialogHeader>
+        {pending && (
+          <p role="status" className="text-sm">
+            Đang xử lý {progress}/{items.length}…
+          </p>
+        )}
+        {result && (
+          <div role="status" className="space-y-3 text-sm">
+            <p>
+              Thành công: {result.succeeded.length}. Thất bại:{' '}
+              {result.failed.length}.
+            </p>
+            {result.failed.length > 0 && (
+              <ul className="max-h-60 list-disc space-y-2 overflow-auto ps-5 text-destructive">
+                {result.failed.map(({ item, error }) => (
+                  <li key={item.service_id}>
+                    {item.service_name}: {parseApiError(error).message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        <DialogFooter className="mt-5">
+          <Button variant="outline" disabled={pending} onClick={onClose}>
+            {result ? 'Đóng' : 'Hủy'}
+          </Button>
+          {!result && (
+            <Button disabled={pending} onClick={() => void run()}>
+              {pending ? 'Đang xử lý…' : 'Xác nhận'}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

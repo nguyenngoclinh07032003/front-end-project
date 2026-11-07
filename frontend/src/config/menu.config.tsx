@@ -95,28 +95,6 @@ export const MENU_SIDEBAR: MenuConfig = [
     ],
   },
   {
-    key: 'attendance',
-    title: 'Chấm công',
-    icon: 'keen:duotone:calendar-tick',
-    children: [
-      {
-        key: 'att_board',
-        title: 'Bảng chấm công',
-        path: '/attendance',
-      },
-      {
-        key: 'att_shifts',
-        title: 'Ca làm việc',
-        path: '/shifts',
-      },
-      {
-        key: 'att_violations',
-        title: 'Vi phạm',
-        path: '/violations',
-      },
-    ],
-  },
-  {
     key: 'hd_system',
     heading: 'Hệ thống',
   },

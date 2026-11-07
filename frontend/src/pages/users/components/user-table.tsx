@@ -52,6 +52,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePositions, useRoleOptions, useUsers } from '../api';
+import { usersApi } from '../api/users.api';
 import {
   EmploymentStatus,
   formatRoleName,
@@ -59,6 +60,11 @@ import {
   UserListItem,
   UserSortBy,
 } from '../types';
+import {
+  isEmployee,
+  UserBulkActions,
+  useUserBulkSelection,
+} from './user-bulk-actions';
 import { UserCreateDialog } from './user-create-dialog';
 import { UserDeleteDialog } from './user-delete-dialog';
 import { UserDetailsDialog } from './user-details-dialog';
@@ -273,7 +279,7 @@ export function UserTable() {
     'font-bold text-foreground text-xs uppercase tracking-wider select-none';
 
   // Define Columns
-  const columns = useMemo<ColumnDef<UserListItem>[]>(
+  const baseColumns = useMemo<ColumnDef<UserListItem>[]>(
     () => [
       {
         id: 'full_name',
@@ -687,6 +693,21 @@ export function UserTable() {
     ],
   );
 
+  const bulkFilters = { ...queryParams, page: undefined, limit: undefined };
+  const bulkScope = JSON.stringify({
+    filters: bulkFilters,
+    userId: currentUserId,
+    enabled: canUpdate,
+  });
+  const bulkSelection = useUserBulkSelection(
+    bulkScope,
+    currentUserId,
+    canUpdate,
+    isTableLoading,
+  );
+  const columns = canUpdate
+    ? [bulkSelection.column, ...baseColumns]
+    : baseColumns;
   const table = useReactTable({
     columns,
     data: items,
@@ -913,6 +934,18 @@ export function UserTable() {
         </div>
 
         {/* DataGrid Table */}
+        {canUpdate && (
+          <UserBulkActions
+            selection={bulkSelection}
+            fetchPage={(page) =>
+              usersApi.list({ ...queryParams, page, limit: 100 })
+            }
+            total={meta?.total ?? 0}
+            loading={isTableLoading}
+            currentUserId={currentUserId}
+            accept={isEmployee}
+          />
+        )}
         <CardTable>
           <ScrollArea>
             <DataGridTable />

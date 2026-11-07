@@ -23,6 +23,7 @@ const createResourceKeys = <TRoot extends string>(root: TRoot) => ({
 
 export const queryKeys = {
   services: createResourceKeys('services'),
+  serviceCategories: createResourceKeys('service-categories'),
   accounts: createResourceKeys('accounts'),
   users: {
     ...createResourceKeys('users'),
