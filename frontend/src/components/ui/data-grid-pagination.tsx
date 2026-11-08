@@ -25,7 +25,7 @@ function DataGridPagination(props: DataGridPaginationProps) {
   const defaultProps: Partial<DataGridPaginationProps> = {
     sizes: [10, 20, 50, 100],
     sizesLabel: 'Show',
-    sizesDescription: 'Rows per page',
+    sizesDescription: 'Số dòng trên mỗi trang',
     sizesSkeleton: <Skeleton className="h-8 w-44" />,
     moreLimit: 5,
     more: false,

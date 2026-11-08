@@ -6,12 +6,15 @@ export function useServices(
   admin = false,
   page = 1,
   filters: { search?: string; category_id?: string } = {},
+  pageSize = 10,
 ) {
   return useQuery({
-    queryKey: queryKeys.services.list({ admin, page, ...filters }),
+    queryKey: queryKeys.services.list(
+      admin ? { admin, page, limit: pageSize, ...filters } : { admin: false },
+    ),
     queryFn: async ({ signal }) =>
       admin
-        ? servicesApi.adminList(page, filters, signal)
+        ? servicesApi.adminList(page, { ...filters, limit: pageSize }, signal)
         : servicesApi.list(signal).then((items) => ({
             items,
             pagination: {

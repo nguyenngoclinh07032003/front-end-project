@@ -61,10 +61,12 @@ const currency = new Intl.NumberFormat('vi-VN', {
 });
 
 export function ServicesPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, hasRole } = useAuth();
+  const managementAllowed = isAdmin || hasRole('MANAGER');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selected, setSelected] = useState<Map<string, ServiceItem>>(new Map());
   const [selectingAll, setSelectingAll] = useState(false);
   const [bulk, setBulk] = useState<{ items: ServiceItem[]; active: boolean }>();
@@ -101,11 +103,16 @@ export function ServicesPage() {
   const [showCategories, setShowCategories] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
-  const services = useServices(isAdmin, page, {
-    search: search.trim() || undefined,
-    category_id: category === 'all' ? undefined : category,
-  });
-  const categoryQuery = useServiceCategories(isAdmin);
+  const services = useServices(
+    managementAllowed,
+    page,
+    {
+      search: search.trim() || undefined,
+      category_id: category === 'all' ? undefined : category,
+    },
+    pageSize,
+  );
+  const categoryQuery = useServiceCategories(managementAllowed);
   async function editService(item: ServiceItem) {
     setDetailLoading(true);
     setDetailError('');
@@ -135,7 +142,7 @@ export function ServicesPage() {
   const filtered = useMemo(
     () =>
       (services.data?.items ?? []).filter((item) => {
-        if (isAdmin) return true;
+        if (managementAllowed) return true;
         const matchesCategory =
           category === 'all' || String(item.category_id) === category;
         const term = search.trim().toLocaleLowerCase('vi');
@@ -149,9 +156,18 @@ export function ServicesPage() {
             ].some((value) => value.toLocaleLowerCase('vi').includes(term)))
         );
       }),
-    [services.data, category, search, isAdmin],
+    [services.data, category, search, managementAllowed],
   );
-  const managementAllowed = isAdmin;
+
+  const total = managementAllowed
+    ? (services.data?.pagination.total ?? 0)
+    : filtered.length;
+  const totalPages = managementAllowed
+    ? Math.max(1, services.data?.pagination.totalPages ?? 1)
+    : Math.max(1, Math.ceil(total / pageSize));
+  const visibleItems = managementAllowed
+    ? filtered
+    : filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
@@ -163,7 +179,7 @@ export function ServicesPage() {
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>
-      {(detailError || (isAdmin && categoryQuery.error)) && (
+      {(detailError || (managementAllowed && categoryQuery.error)) && (
         <p role="alert" className="text-sm text-destructive">
           {detailError || parseApiError(categoryQuery.error).message}
         </p>
@@ -200,7 +216,7 @@ export function ServicesPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tất cả nhóm dịch vụ</SelectItem>
-                {(isAdmin
+                {(managementAllowed
                   ? (categoryQuery.data ?? []).map((item) => [
                       String(item.category_id),
                       item.category_name,
@@ -343,7 +359,7 @@ export function ServicesPage() {
                   ].map((label) => (
                     <TableHead
                       key={label}
-                      className="h-10 text-xs font-normal uppercase tracking-wider text-accent-foreground"
+                      className={`h-10 text-xs font-normal uppercase tracking-wider text-accent-foreground${label === 'Thao tác' ? ' text-center' : ''}`}
                     >
                       {label}
                     </TableHead>
@@ -370,7 +386,7 @@ export function ServicesPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filtered.map((item) => (
+                  visibleItems.map((item) => (
                     <TableRow
                       key={item.service_id}
                       data-state={
@@ -417,7 +433,7 @@ export function ServicesPage() {
                             ? 'Chưa có thông tin'
                             : item.is_active
                               ? item.category_is_active === false
-                                ? 'Nhóm đã ngừng cung cấp'
+                                ? 'Nhóm dịch vụ đã ngừng cung cấp'
                                 : 'Đang cung cấp'
                               : 'Ngừng cung cấp'}
                         </Badge>
@@ -430,7 +446,7 @@ export function ServicesPage() {
                         )}
                       </TableCell>
                       {managementAllowed && (
-                        <TableCell>
+                        <TableCell className="text-center">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button
@@ -483,8 +499,39 @@ export function ServicesPage() {
             </Table>
             {!services.isPending && (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">
-                {services.data?.pagination.total ?? filtered.length} dịch vụ
-                {isAdmin && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span>{total} dịch vụ</span>
+                  <label
+                    htmlFor="services-page-size"
+                    className="text-xs font-medium sm:text-sm"
+                  >
+                    Số dòng trên mỗi trang
+                  </label>
+                  <Select
+                    value={String(pageSize)}
+                    disabled={services.isFetching || selectingAll}
+                    onValueChange={(value) => {
+                      setPageSize(Number(value));
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger
+                      id="services-page-size"
+                      className="h-8 w-fit min-w-[70px] text-xs font-semibold"
+                      size="sm"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent side="top">
+                      {[10, 20, 50, 100].map((size) => (
+                        <SelectItem key={size} value={String(size)}>
+                          {size}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {
                   <div className="flex items-center gap-3">
                     <Button
                       size="sm"
@@ -495,25 +542,18 @@ export function ServicesPage() {
                       Trước
                     </Button>
                     <span>
-                      Trang {page} /{' '}
-                      {Math.max(
-                        1,
-                        services.data?.pagination.totalPages ?? page,
-                      )}
+                      Trang {page} / {totalPages}
                     </span>
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={
-                        services.isFetching ||
-                        page >= (services.data?.pagination.totalPages ?? page)
-                      }
+                      disabled={services.isFetching || page >= totalPages}
                       onClick={() => setPage((p) => p + 1)}
                     >
                       Sau
                     </Button>
                   </div>
-                )}
+                }
               </div>
             )}
           </>

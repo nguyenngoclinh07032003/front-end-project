@@ -9,8 +9,8 @@ import { Container } from '@/components/common/container';
 import { AccountUserTable } from './components/account-user-table';
 
 export function AccountsPage() {
-  const { can, isAdmin } = useAuth();
-  const canViewAccounts = isAdmin || can('user.read.all');
+  const { isAdmin } = useAuth();
+  const canViewAccounts = isAdmin;
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>
@@ -26,7 +26,7 @@ export function AccountsPage() {
         <AccountUserTable />
       ) : (
         <p role="alert" className="text-sm text-destructive">
-          Bạn chưa có quyền xem danh sách tài khoản (user.read.all).
+          Chỉ Admin được truy cập Quản lý tài khoản.
         </p>
       )}
     </Container>

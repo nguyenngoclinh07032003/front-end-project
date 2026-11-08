@@ -24,7 +24,7 @@ export const servicesApi = {
     parseServiceCatalog(await api.get<unknown>('/services', { signal })),
   adminList: async (
     page: number,
-    filters: { search?: string; category_id?: string },
+    filters: { search?: string; category_id?: string; limit?: number },
     signal?: AbortSignal,
   ) =>
     adminServicesSchema.parse(
@@ -34,8 +34,9 @@ export const servicesApi = {
       }),
     ).data,
   detail: async (id: string | number) =>
-    serviceDetailSchema.parse(await api.get<unknown>('/admin/services/' + id))
-      .data.service,
+    serviceDetailSchema.parse(
+      await api.get<unknown>('/admin/services/' + id),
+    ).data.service,
   save: (body: ServiceInput, id?: string | number) =>
     id === undefined
       ? api.post('/admin/services', {
@@ -70,5 +71,7 @@ export const servicesApi = {
         })
       : api.patch('/admin/service-categories/' + id, body),
   categoryStatus: (id: string | number, is_active: boolean) =>
-    api.patch('/admin/service-categories/' + id + '/status', { is_active }),
+    api.patch('/admin/service-categories/' + id + '/status', {
+      is_active,
+    }),
 };

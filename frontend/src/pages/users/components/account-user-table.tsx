@@ -24,13 +24,11 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { parseApiError } from '@/lib/api-error';
-import { useMinDelay } from '@/hooks/use-min-delay';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardFooter, CardTable } from '@/components/ui/card';
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
 import { DataGridTable } from '@/components/ui/data-grid-table';
 import {
   DropdownMenu,
@@ -103,7 +101,7 @@ export function AccountUserTable() {
   // TanStack Table Pagination & Sorting
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
-    pageSize: 20,
+    pageSize: 10,
   });
 
   const [sorting, setSorting] = useState<SortingState>([
@@ -166,23 +164,15 @@ export function AccountUserTable() {
   const { data, error, isLoading, refetch, isFetching } =
     useAccounts(queryParams);
 
-  // Minimum duration skeleton handling (initial: 800ms, search/filter: 650ms)
-  const { showInitialSkeleton, isTableLoading } = useMinDelay({
-    isLoading,
-    isFetching,
-    hasData: !!data,
-    triggerKey: queryParams,
-    options: {
-      initialDelay: 800,
-      subsequentDelay: 650,
-    },
-  });
+  // Keep existing rows visible while another page is fetched.
+  const showInitialSkeleton = isLoading && !data;
+  const isTableLoading = showInitialSkeleton;
 
   const items = data?.items || [];
   const meta = data?.meta;
 
   const headerClass =
-    'font-semibold text-muted-foreground text-[11px] uppercase tracking-wide select-none';
+    'font-normal text-accent-foreground text-xs uppercase tracking-wider select-none';
 
   // Define Columns
   const baseColumns = useMemo<ColumnDef<UserListItem>[]>(
@@ -265,29 +255,6 @@ export function AccountUserTable() {
           headerClassName: 'min-w-[160px]',
           cellClassName: 'min-w-[160px]',
           skeleton: <Skeleton className="h-4 w-24 rounded" />,
-        },
-      },
-      {
-        id: 'department',
-        accessorFn: (row) => row.department,
-        header: ({ column }) => (
-          <DataGridColumnHeader
-            title="Phòng ban / Nhóm"
-            column={column}
-            className={headerClass}
-          />
-        ),
-        cell: ({ row }) => (
-          <span className="rounded bg-muted px-2 py-1 text-[11px]">
-            {row.original.department || 'Chưa phân công'}
-          </span>
-        ),
-        enableSorting: false,
-        size: 180,
-        meta: {
-          headerClassName: 'min-w-[180px]',
-          cellClassName: 'min-w-[180px]',
-          skeleton: <Skeleton className="h-4 w-32 rounded" />,
         },
       },
       {
@@ -491,7 +458,7 @@ export function AccountUserTable() {
     bulkScope,
     currentUserId,
     canChangeStatus,
-    isTableLoading,
+    isFetching,
   );
   const columns = canChangeStatus
     ? [bulkSelection.column, ...baseColumns]
@@ -534,25 +501,22 @@ export function AccountUserTable() {
         headerBackground: true,
       }}
       tableClassNames={{
-        headerRow:
-          'font-bold text-foreground text-xs uppercase tracking-wider bg-muted',
+        headerRow: 'text-xs uppercase tracking-wider bg-muted',
+        bodyRow: '[&>td]:p-4',
       }}
     >
-      <Card className="border border-border shadow-xs overflow-hidden">
-        {/* Card Header with 2 balanced, full-width rows */}
-        <div className="p-5 border-b border-border flex flex-col gap-3.5 bg-card w-full">
-          {/* Row 1: Search (Left) and Main Actions (Right) */}
-          <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {/* Search Input */}
-            <div className="relative w-full sm:w-80">
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative">
               {isTableLoading || searchInputValue !== debouncedSearch ? (
                 <Loader2 className="size-4 text-primary animate-spin absolute start-3 top-1/2 -translate-y-1/2" />
               ) : (
                 <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
               )}
               <Input
-                placeholder="Search by name, username, email, code..."
-                className="ps-9 h-9 text-xs bg-background w-full"
+                placeholder="Tìm họ tên, tên đăng nhập, email…"
+                className="w-72 max-w-full ps-9"
                 value={searchInputValue}
                 onChange={(e) => setSearchInputValue(e.target.value)}
                 onKeyDown={(e) => {
@@ -578,30 +542,9 @@ export function AccountUserTable() {
                 </Button>
               )}
             </div>
-
-            {/* Actions Toolbar */}
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 text-xs gap-1.5 px-3"
-                onClick={() => refetch()}
-                disabled={isTableLoading}
-                title="Refresh list"
-              >
-                <RefreshCw
-                  className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`}
-                />
-                Refresh
-              </Button>
-            </div>
-          </div>
-
-          {/* Row 2: Filter Controls (Left) and Total Counter (Right) */}
-          <div className="w-full flex flex-wrap items-center justify-between gap-2.5 pt-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               {/* IsActive Login Filter */}
-              <div className="w-36 sm:w-40">
+              <div className="w-44">
                 <Select
                   value={isActiveFilter}
                   onValueChange={(val) => {
@@ -609,25 +552,25 @@ export function AccountUserTable() {
                     setPagination((p) => ({ ...p, pageIndex: 0 }));
                   }}
                 >
-                  <SelectTrigger className="h-8.5 text-xs bg-background">
-                    <SelectValue placeholder="Login access" />
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Trạng thái" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Access</SelectItem>
-                    <SelectItem value="active">Active (Allowed)</SelectItem>
-                    <SelectItem value="inactive">Locked (Disabled)</SelectItem>
+                    <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                    <SelectItem value="active">Đang hoạt động</SelectItem>
+                    <SelectItem value="inactive">Đã khóa</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               {/* Role Filter */}
-              <div className="w-40 sm:w-44">
+              <div className="w-48">
                 <Select value={roleFilter} onValueChange={handleRoleChange}>
-                  <SelectTrigger className="h-8.5 text-xs bg-background">
-                    <SelectValue placeholder="Filter by role" />
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Vai trò" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Roles</SelectItem>
+                    <SelectItem value="all">Tất cả vai trò</SelectItem>
                     {availableRoles.map((r) => (
                       <SelectItem key={r.id} value={String(r.id)}>
                         {formatRoleName(r.name)}
@@ -646,23 +589,19 @@ export function AccountUserTable() {
                   className="h-8.5 text-xs text-muted-foreground hover:text-foreground gap-1 px-2.5"
                 >
                   <X className="size-3.5" />
-                  Clear Filters
+                  Xóa bộ lọc
                 </Button>
               )}
             </div>
-
-            {/* Total Record Counter Badge */}
-            <div className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-              <span>Total:</span>
-              <Badge
-                variant="secondary"
-                size="xs"
-                className="font-semibold text-foreground"
-              >
-                {meta?.total ?? items.length} tài khoản
-              </Badge>
-            </div>
           </div>
+          <Button
+            variant="outline"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+          >
+            <RefreshCw className="size-4" />
+            Làm mới
+          </Button>
         </div>
 
         {error && (
@@ -681,7 +620,7 @@ export function AccountUserTable() {
               accountsApi.list({ ...queryParams, page, limit: 100 })
             }
             total={meta?.total ?? 0}
-            loading={isTableLoading}
+            loading={isFetching}
             currentUserId={currentUserId}
           />
         )}
@@ -694,8 +633,60 @@ export function AccountUserTable() {
 
         {/* Pagination Footer */}
         {meta && meta.total > 0 && (
-          <CardFooter className="py-3 px-6 border-t border-border">
-            <DataGridPagination sizes={[10, 20, 50, 100]} />
+          <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>{meta.total} tài khoản</span>
+              <label
+                htmlFor="accounts-page-size"
+                className="text-xs font-medium sm:text-sm"
+              >
+                Số dòng trên mỗi trang
+              </label>
+              <Select
+                value={String(pagination.pageSize)}
+                disabled={isFetching}
+                onValueChange={(value) =>
+                  setPagination({ pageIndex: 0, pageSize: Number(value) })
+                }
+              >
+                <SelectTrigger
+                  id="accounts-page-size"
+                  className="h-8 w-fit min-w-[70px] text-xs font-semibold"
+                  size="sm"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent side="top">
+                  {[10, 20, 50, 100].map((size) => (
+                    <SelectItem key={size} value={String(size)}>
+                      {size}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isFetching || !table.getCanPreviousPage()}
+                onClick={() => table.previousPage()}
+              >
+                Trước
+              </Button>
+              <span>
+                Trang {pagination.pageIndex + 1} /{' '}
+                {Math.max(1, meta.totalPages)}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isFetching || !table.getCanNextPage()}
+                onClick={() => table.nextPage()}
+              >
+                Sau
+              </Button>
+            </div>
           </CardFooter>
         )}
       </Card>

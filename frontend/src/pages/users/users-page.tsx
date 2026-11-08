@@ -12,7 +12,8 @@ import { UserTable } from './components/user-table';
 
 export function UsersPage() {
   const { can, isAdmin, hasRole } = useAuth();
-  const canViewUsers = can('users:view') || hasRole('admin') || isAdmin;
+  const canViewUsers =
+    isAdmin || hasRole('MANAGER') || can('user.read.all') || can('users:view');
 
   if (!canViewUsers) {
     return (

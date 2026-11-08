@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
 import { MENU_SIDEBAR } from '@/config/menu.config';
 import { MenuConfig } from '@/config/types';
+import { filterMenuByAccess } from '@/lib/menu-access';
 import { queryKeys } from '@/lib/query-keys';
 import { useApiQuery } from './use-api-query';
 
@@ -57,8 +58,8 @@ function sanitizeMenuItems(items: MenuConfig): MenuConfig {
  * Fallback: If backend endpoint is not yet available, falls back to MENU_SIDEBAR automatically.
  */
 export function useDynamicMenu(endpoint: string = '/menu') {
-  const { user, isAdmin, can } = useAuth();
-  const canViewAccounts = isAdmin || can('user.read.all');
+  const { user, isAdmin, hasRole, can } = useAuth();
+  const isManager = hasRole('MANAGER');
   const userId = user?.id ?? 'guest';
   const menuApiEnabled = import.meta.env.VITE_MENU_API_ENABLED === 'true';
 
@@ -82,16 +83,15 @@ export function useDynamicMenu(endpoint: string = '/menu') {
       query.data.length > 0
         ? query.data
         : MENU_SIDEBAR;
-    return sanitizeMenuItems(
-      rawItems.filter(
-        (item) =>
-          item.key !== 'attendance' &&
-          item.title !== 'Chấm công' &&
-          (canViewAccounts ||
-            (item.path !== '/accounts' && item.key !== 'user_accounts')),
+    return filterMenuByAccess(
+      sanitizeMenuItems(
+        rawItems.filter(
+          (item) => item.key !== 'attendance' && item.title !== 'Chấm công',
+        ),
       ),
+      { isAdmin, isManager, can },
     );
-  }, [query.data, menuApiEnabled, canViewAccounts]);
+  }, [query.data, menuApiEnabled, isAdmin, isManager, can]);
 
   return {
     ...query,

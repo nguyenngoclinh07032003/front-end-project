@@ -1,0 +1,58 @@
+import type { MenuConfig, MenuItem } from '@/config/types';
+
+interface MenuAccess {
+  isAdmin: boolean;
+  isManager: boolean;
+  can: (permission: string) => boolean;
+}
+function canView(item: MenuItem, access: MenuAccess): boolean {
+  const { isAdmin, isManager, can } = access;
+  const path = item.path?.split(/[?#]/)[0].replace(/\/$/, '') || item.path;
+  if (path === '/accounts' || item.key === 'user_accounts')
+    return isAdmin;
+  if (
+    path === '/users' ||
+    path === '/users/list' ||
+    item.key === 'hr_employees'
+  )
+    return isAdmin || isManager || can('user.read.all') || can('users:view');
+  if (path === '/roles' || item.key === 'hr_roles')
+    return isAdmin || can('role.read');
+  if (path === '/settings/menus' || item.key === 'sys_menus')
+    return isAdmin || can('menus:manage');
+  const permission = (item as MenuItem & { permission?: string | null })
+    .permission;
+  return !permission || isAdmin || can(permission);
+}
+export function filterMenuByAccess(
+  items: MenuConfig,
+  access: MenuAccess,
+): MenuConfig {
+  const visible: MenuConfig = [];
+  for (const item of items) {
+    if (!canView(item, access)) continue;
+    if (item.children) {
+      const children = filterMenuByAccess(item.children, access);
+      if (children.length === 0 && !item.path) continue;
+      visible.push({ ...item, children });
+    } else visible.push({ ...item });
+  }
+  return visible.filter((item, index) => {
+    if (item.heading) {
+      for (let next = index + 1; next < visible.length; next++) {
+        if (visible[next].heading) return false;
+        if (!visible[next].separator) return true;
+      }
+      return false;
+    }
+    if (item.separator)
+      return (
+        index > 0 &&
+        index < visible.length - 1 &&
+        !visible[index - 1].heading &&
+        !visible[index - 1].separator &&
+        !visible[index + 1].heading
+      );
+    return true;
+  });
+}

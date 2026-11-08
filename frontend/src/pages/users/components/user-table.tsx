@@ -9,13 +9,13 @@ import {
 } from '@tanstack/react-table';
 import {
   AlertTriangle,
-  Briefcase,
   Edit,
   Eye,
   KeyRound,
   Loader2,
   Mail,
   MoreHorizontal,
+  Phone,
   Power,
   RefreshCw,
   Search,
@@ -26,13 +26,11 @@ import {
   X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { useMinDelay } from '@/hooks/use-min-delay';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardFooter, CardTable } from '@/components/ui/card';
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
 import { DataGridTable } from '@/components/ui/data-grid-table';
 import {
   DropdownMenu,
@@ -51,7 +49,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { usePositions, useRoleOptions, useUsers } from '../api';
+import { useRoleOptions, useUsers } from '../api';
 import { usersApi } from '../api/users.api';
 import {
   EmploymentStatus,
@@ -73,21 +71,6 @@ import { UserResetPasswordDialog } from './user-reset-password-dialog';
 import { UserRolesDialog } from './user-roles-dialog';
 import { UserStatusDialog } from './user-status-dialog';
 import { UserTableSkeleton } from './user-table-skeleton';
-
-function formatDate(dateString?: string | null): string {
-  if (!dateString) return '-';
-  try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return dateString;
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }).format(d);
-  } catch {
-    return dateString;
-  }
-}
 
 function formatRelativeTime(dateString?: string | null): string {
   if (!dateString) return 'Never';
@@ -136,7 +119,7 @@ export function UserTable() {
   // TanStack Table Pagination & Sorting
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
-    pageSize: 20,
+    pageSize: 10,
   });
 
   const [sorting, setSorting] = useState<SortingState>([
@@ -164,22 +147,11 @@ export function UserTable() {
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [unassignedOnly, setUnassignedOnly] = useState<boolean>(false);
 
-  // Shared caches: roles for the filter dropdown, positions for name mapping
+  // Shared role options for the filter dropdown
   const { data: roleOptions = [] } = useRoleOptions();
   const availableRoles = roleOptions.filter(
     (role) => role.name?.trim().toUpperCase() !== 'CUSTOMER',
   );
-  const { data: availablePositions = [] } = usePositions();
-
-  const positionMap = useMemo(() => {
-    const map = new Map<number | string, string>();
-    for (const p of availablePositions) {
-      map.set(p.id, p.name);
-      map.set(String(p.id), p.name);
-    }
-    return map;
-  }, [availablePositions]);
-
   // When unassignedOnly is activated, clear roleFilter (submitting both causes 400)
   const handleToggleUnassigned = () => {
     setUnassignedOnly((prev) => {
@@ -251,17 +223,8 @@ export function UserTable() {
 
   const { data, isLoading, refetch, isFetching } = useUsers(queryParams);
 
-  // Minimum duration skeleton handling (initial: 800ms, search/filter: 650ms)
-  const { showInitialSkeleton, isTableLoading } = useMinDelay({
-    isLoading,
-    isFetching,
-    hasData: !!data,
-    triggerKey: queryParams,
-    options: {
-      initialDelay: 800,
-      subsequentDelay: 650,
-    },
-  });
+  const showInitialSkeleton = isLoading && !data;
+  const isTableLoading = showInitialSkeleton;
 
   const items = useMemo(
     () =>
@@ -276,7 +239,7 @@ export function UserTable() {
   const meta = data?.meta;
 
   const headerClass =
-    'font-bold text-foreground text-xs uppercase tracking-wider select-none';
+    'font-normal text-accent-foreground text-xs uppercase tracking-wider select-none';
 
   // Define Columns
   const baseColumns = useMemo<ColumnDef<UserListItem>[]>(
@@ -286,7 +249,7 @@ export function UserTable() {
         accessorFn: (row) => row.fullName,
         header: ({ column }) => (
           <DataGridColumnHeader
-            title="Employee"
+            title="Nhân viên"
             column={column}
             className={headerClass}
           />
@@ -344,11 +307,29 @@ export function UserTable() {
         },
       },
       {
-        id: 'department',
-        accessorFn: (row) => row.department,
+        id: 'phone',
+        accessorFn: (row) => row.phone ?? row.profile?.phone,
+        header: () => <span className={headerClass}>Số điện thoại</span>,
+        cell: ({ row }) => (
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs">
+            <Phone className="size-3 text-muted-foreground" />
+            {row.original.phone || row.original.profile?.phone || '—'}
+          </span>
+        ),
+        enableSorting: false,
+        size: 160,
+        meta: {
+          headerClassName: 'min-w-[160px]',
+          cellClassName: 'min-w-[160px]',
+          skeleton: <Skeleton className="h-4 w-24 rounded" />,
+        },
+      },
+      {
+        id: 'email',
+        accessorFn: (row) => row.email,
         header: ({ column }) => (
           <DataGridColumnHeader
-            title="Email & Department"
+            title="Email"
             column={column}
             className={headerClass}
           />
@@ -365,13 +346,10 @@ export function UserTable() {
                 <Mail className="size-3 text-muted-foreground shrink-0" />
                 <span className="truncate">{user.email}</span>
               </a>
-              <span className="text-[11px] text-muted-foreground truncate">
-                {user.department || 'Unassigned'}
-              </span>
             </div>
           );
         },
-        enableSorting: true,
+        enableSorting: false,
         size: 180,
         meta: {
           headerClassName: 'min-w-[180px]',
@@ -380,45 +358,8 @@ export function UserTable() {
         },
       },
       {
-        id: 'position',
-        header: () => <span className={headerClass}>Position</span>,
-        cell: ({ row }) => {
-          const user = row.original;
-          const posName =
-            user.position?.name ||
-            (user.positionId ? positionMap.get(user.positionId) : null);
-
-          if (!posName) {
-            return (
-              <span className="text-muted-foreground/40 text-xs italic">—</span>
-            );
-          }
-
-          return (
-            <div className="flex items-center gap-1.5 py-1">
-              <Badge
-                variant="outline"
-                size="sm"
-                className="font-medium text-xs text-foreground bg-muted/40 border-border/80 truncate max-w-[170px]"
-                title={posName}
-              >
-                <Briefcase className="size-3 text-primary shrink-0 mr-1" />
-                <span className="truncate">{posName}</span>
-              </Badge>
-            </div>
-          );
-        },
-        enableSorting: false,
-        size: 160,
-        meta: {
-          headerClassName: 'min-w-[160px]',
-          cellClassName: 'min-w-[160px]',
-          skeleton: <Skeleton className="h-5 w-24 rounded" />,
-        },
-      },
-      {
         id: 'roles',
-        header: () => <span className={headerClass}>Roles</span>,
+        header: () => <span className={headerClass}>Vai trò</span>,
         cell: ({ row }) => {
           const user = row.original;
           const roles = user.roles || [];
@@ -472,44 +413,8 @@ export function UserTable() {
         },
       },
       {
-        id: 'employmentStatus',
-        header: () => <span className={headerClass}>Employment</span>,
-        cell: ({ row }) => {
-          const status = row.original.employmentStatus;
-          if (status === 'active') {
-            return (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                Active
-              </span>
-            );
-          }
-          if (status === 'on_leave') {
-            return (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">
-                <span className="size-1.5 rounded-full bg-amber-500" />
-                On Leave
-              </span>
-            );
-          }
-          return (
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-destructive/10 text-destructive border border-destructive/20 whitespace-nowrap">
-              <span className="size-1.5 rounded-full bg-destructive" />
-              Terminated
-            </span>
-          );
-        },
-        enableSorting: false,
-        size: 130,
-        meta: {
-          headerClassName: 'w-[130px] min-w-[120px]',
-          cellClassName: 'w-[130px] min-w-[120px]',
-          skeleton: <Skeleton className="h-5 w-20 rounded-full" />,
-        },
-      },
-      {
         id: 'isActive',
-        header: () => <span className={headerClass}>Login Access</span>,
+        header: () => <span className={headerClass}>Trạng thái</span>,
         cell: ({ row }) => {
           const user = row.original;
           const active = Boolean(user.isActive);
@@ -547,34 +452,11 @@ export function UserTable() {
         },
       },
       {
-        id: 'hire_date',
-        accessorFn: (row) => row.hireDate,
-        header: ({ column }) => (
-          <DataGridColumnHeader
-            title="Hire Date"
-            column={column}
-            className={headerClass}
-          />
-        ),
-        cell: (info) => (
-          <span className="text-xs font-mono text-muted-foreground whitespace-nowrap">
-            {formatDate(info.getValue() as string)}
-          </span>
-        ),
-        enableSorting: true,
-        size: 110,
-        meta: {
-          headerClassName: 'w-[110px] min-w-[100px]',
-          cellClassName: 'w-[110px] min-w-[100px]',
-          skeleton: <Skeleton className="h-4 w-16 rounded" />,
-        },
-      },
-      {
         id: 'last_login_at',
         accessorFn: (row) => row.lastLoginAt,
         header: ({ column }) => (
           <DataGridColumnHeader
-            title="Last Login"
+            title="Đăng Nhập Gần Nhất"
             column={column}
             className={headerClass}
           />
@@ -594,7 +476,7 @@ export function UserTable() {
       },
       {
         id: 'actions',
-        header: () => <span className="sr-only">Actions</span>,
+        header: () => <span className={headerClass}>Thao tác</span>,
         cell: ({ row }) => {
           const user = row.original;
           const isSelf = user.id === currentUserId;
@@ -670,10 +552,10 @@ export function UserTable() {
           );
         },
         enableSorting: false,
-        size: 45,
+        size: 100,
         meta: {
-          headerClassName: 'w-[45px] min-w-[40px] max-w-[50px] text-center',
-          cellClassName: 'w-[45px] min-w-[40px] max-w-[50px] text-center',
+          headerClassName: 'w-[100px] min-w-[100px] text-center',
+          cellClassName: 'w-[100px] min-w-[100px] text-center',
           skeleton: (
             <div className="flex justify-center">
               <Skeleton className="size-6 rounded" />
@@ -682,15 +564,7 @@ export function UserTable() {
         },
       },
     ],
-    [
-      currentUserId,
-      canUpdate,
-      canAssignRoles,
-      canCreate,
-      canDelete,
-      positionMap,
-      navigate,
-    ],
+    [currentUserId, canUpdate, canAssignRoles, canCreate, canDelete, navigate],
   );
 
   const bulkFilters = { ...queryParams, page: undefined, limit: undefined };
@@ -703,7 +577,7 @@ export function UserTable() {
     bulkScope,
     currentUserId,
     canUpdate,
-    isTableLoading,
+    isFetching,
   );
   const columns = canUpdate
     ? [bulkSelection.column, ...baseColumns]
@@ -748,17 +622,14 @@ export function UserTable() {
         headerBackground: true,
       }}
       tableClassNames={{
-        headerRow:
-          'font-bold text-foreground text-xs uppercase tracking-wider bg-muted',
+        headerRow: 'text-xs uppercase tracking-wider bg-muted',
+        bodyRow: '[&>td]:p-4',
       }}
     >
-      <Card className="border border-border shadow-xs overflow-hidden">
-        {/* Card Header with 2 balanced, full-width rows */}
-        <div className="p-5 border-b border-border flex flex-col gap-3.5 bg-card w-full">
-          {/* Row 1: Search (Left) and Main Actions (Right) */}
-          <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {/* Search Input */}
-            <div className="relative w-full sm:w-80">
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative">
               {isTableLoading || searchInputValue !== debouncedSearch ? (
                 <Loader2 className="size-4 text-primary animate-spin absolute start-3 top-1/2 -translate-y-1/2" />
               ) : (
@@ -766,7 +637,7 @@ export function UserTable() {
               )}
               <Input
                 placeholder="Tìm kiếm theo họ tên, tên đăng nhập, email, mã nhân viên..."
-                className="ps-9 h-9 text-xs bg-background w-full"
+                className="w-72 max-w-full ps-9"
                 value={searchInputValue}
                 onChange={(e) => setSearchInputValue(e.target.value)}
                 onKeyDown={(e) => {
@@ -792,42 +663,9 @@ export function UserTable() {
                 </Button>
               )}
             </div>
-
-            {/* Actions Toolbar */}
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 text-xs gap-1.5 px-3"
-                onClick={() => refetch()}
-                disabled={isTableLoading}
-                title="Refresh list"
-              >
-                <RefreshCw
-                  className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`}
-                />
-                Refresh
-              </Button>
-              {canCreate && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  className="h-9 text-xs gap-1.5 px-3.5 font-semibold"
-                  onClick={() => setCreateOpen(true)}
-                  title="Thêm tài khoản mới"
-                >
-                  <UserPlus className="size-3.5" />
-                  Thêm tài khoản mới
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Row 2: Filter Controls (Left) and Total Counter (Right) */}
-          <div className="w-full flex flex-wrap items-center justify-between gap-2.5 pt-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               {/* Employment Status Filter */}
-              <div className="w-36 sm:w-40">
+              <div className="w-44">
                 <Select
                   value={employmentStatusFilter}
                   onValueChange={(val) => {
@@ -835,20 +673,22 @@ export function UserTable() {
                     setPagination((p) => ({ ...p, pageIndex: 0 }));
                   }}
                 >
-                  <SelectTrigger className="h-8.5 text-xs bg-background">
-                    <SelectValue placeholder="Employment status" />
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Trạng thái làm việc" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Employment</SelectItem>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="on_leave">On Leave</SelectItem>
-                    <SelectItem value="terminated">Terminated</SelectItem>
+                    <SelectItem value="all">
+                      Tất cả trạng thái làm việc
+                    </SelectItem>
+                    <SelectItem value="active">Đang làm việc</SelectItem>
+                    <SelectItem value="on_leave">Nghỉ phép</SelectItem>
+                    <SelectItem value="terminated">Đã nghỉ việc</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               {/* IsActive Login Filter */}
-              <div className="w-36 sm:w-40">
+              <div className="w-44">
                 <Select
                   value={isActiveFilter}
                   onValueChange={(val) => {
@@ -856,29 +696,31 @@ export function UserTable() {
                     setPagination((p) => ({ ...p, pageIndex: 0 }));
                   }}
                 >
-                  <SelectTrigger className="h-8.5 text-xs bg-background">
-                    <SelectValue placeholder="Login access" />
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Trạng thái tài khoản" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Access</SelectItem>
-                    <SelectItem value="active">Active (Allowed)</SelectItem>
-                    <SelectItem value="inactive">Locked (Disabled)</SelectItem>
+                    <SelectItem value="all">
+                      Tất cả trạng thái tài khoản
+                    </SelectItem>
+                    <SelectItem value="active">Đang hoạt động</SelectItem>
+                    <SelectItem value="inactive">Đã khóa</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               {/* Role Filter */}
-              <div className="w-40 sm:w-44">
+              <div className="w-48">
                 <Select
                   value={roleFilter}
                   onValueChange={handleRoleChange}
                   disabled={unassignedOnly}
                 >
-                  <SelectTrigger className="h-8.5 text-xs bg-background">
-                    <SelectValue placeholder="Filter by role" />
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Vai trò" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Roles</SelectItem>
+                    <SelectItem value="all">Tất cả vai trò</SelectItem>
                     {availableRoles.map((r) => (
                       <SelectItem key={r.id} value={String(r.id)}>
                         {formatRoleName(r.name)}
@@ -902,7 +744,7 @@ export function UserTable() {
                 title="Filter accounts with no roles assigned"
               >
                 <AlertTriangle className="size-3.5" />
-                Unassigned Roles
+                Chưa gán vai trò
               </Button>
 
               {/* Reset Filters */}
@@ -914,22 +756,31 @@ export function UserTable() {
                   className="h-8.5 text-xs text-muted-foreground hover:text-foreground gap-1 px-2.5"
                 >
                   <X className="size-3.5" />
-                  Clear Filters
+                  Xóa bộ lọc
                 </Button>
               )}
             </div>
-
-            {/* Total Record Counter Badge */}
-            <div className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-              <span>Total:</span>
-              <Badge
-                variant="secondary"
-                size="xs"
-                className="font-semibold text-foreground"
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              title="Làm mới"
+            >
+              <RefreshCw className="size-4" />
+              Làm mới
+            </Button>
+            {canCreate && (
+              <Button
+                variant="primary"
+                onClick={() => setCreateOpen(true)}
+                title="Thêm tài khoản mới"
               >
-                {meta?.total ?? items.length} employees
-              </Badge>
-            </div>
+                <UserPlus className="size-4" />
+                Thêm tài khoản mới
+              </Button>
+            )}
           </div>
         </div>
 
@@ -941,7 +792,7 @@ export function UserTable() {
               usersApi.list({ ...queryParams, page, limit: 100 })
             }
             total={meta?.total ?? 0}
-            loading={isTableLoading}
+            loading={isFetching}
             currentUserId={currentUserId}
             accept={isEmployee}
           />
@@ -955,8 +806,60 @@ export function UserTable() {
 
         {/* Pagination Footer */}
         {meta && meta.total > 0 && (
-          <CardFooter className="py-3 px-6 border-t border-border">
-            <DataGridPagination sizes={[10, 20, 50, 100]} />
+          <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>{meta.total} nhân viên</span>
+              <label
+                htmlFor="employees-page-size"
+                className="text-xs font-medium sm:text-sm"
+              >
+                Số dòng trên mỗi trang
+              </label>
+              <Select
+                value={String(pagination.pageSize)}
+                disabled={isFetching}
+                onValueChange={(value) =>
+                  setPagination({ pageIndex: 0, pageSize: Number(value) })
+                }
+              >
+                <SelectTrigger
+                  id="employees-page-size"
+                  className="h-8 w-fit min-w-[70px] text-xs font-semibold"
+                  size="sm"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent side="top">
+                  {[10, 20, 50, 100].map((size) => (
+                    <SelectItem key={size} value={String(size)}>
+                      {size}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isFetching || !table.getCanPreviousPage()}
+                onClick={() => table.previousPage()}
+              >
+                Trước
+              </Button>
+              <span>
+                Trang {pagination.pageIndex + 1} /{' '}
+                {Math.max(1, meta.totalPages)}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isFetching || !table.getCanNextPage()}
+                onClick={() => table.nextPage()}
+              >
+                Sau
+              </Button>
+            </div>
           </CardFooter>
         )}
       </Card>

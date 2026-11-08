@@ -51,6 +51,7 @@ export interface UserListItem {
   id: number;
   username: string;
   email: string;
+  phone?: string | null;
   emailVerified?: boolean;
   mustChangePassword?: boolean;
   fullName: string;
