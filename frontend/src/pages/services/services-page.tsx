@@ -49,7 +49,6 @@ import { useServiceCategories, useServices } from './api/services.queries';
 import { ServiceBulkDialog } from './service-bulk-dialog';
 import { ServiceDetailsDialog } from './service-details-dialog';
 import {
-  CategoryManager,
   ServiceEditor,
   StatusDialog,
   type ServiceAction,
@@ -100,7 +99,6 @@ export function ServicesPage() {
   }
   const [action, setAction] = useState<ServiceAction>();
   const [detailId, setDetailId] = useState<string | number>();
-  const [showCategories, setShowCategories] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const services = useServices(
@@ -173,9 +171,9 @@ export function ServicesPage() {
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>
         <ToolbarHeading>
-          <ToolbarPageTitle text="Danh mục Dịch vụ" />
+          <ToolbarPageTitle text="Dịch vụ" />
           <ToolbarDescription>
-            Xem danh mục dịch vụ, nhóm dịch vụ và giá cơ bản.
+            Xem danh mục dịch vụ, loại dịch vụ và giá cơ bản.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>
@@ -211,11 +209,11 @@ export function ServicesPage() {
                 setPage(1);
               }}
             >
-              <SelectTrigger aria-label="Nhóm dịch vụ" className="w-64">
-                <SelectValue placeholder="Tất cả nhóm dịch vụ" />
+              <SelectTrigger aria-label="Loại dịch vụ" className="w-64">
+                <SelectValue placeholder="Tất cả loại dịch vụ" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tất cả nhóm dịch vụ</SelectItem>
+                <SelectItem value="all">Tất cả loại dịch vụ</SelectItem>
                 {(managementAllowed
                   ? (categoryQuery.data ?? []).map((item) => [
                       String(item.category_id),
@@ -231,11 +229,6 @@ export function ServicesPage() {
             </Select>
           </div>
           <div className="flex flex-wrap gap-2">
-            {managementAllowed && (
-              <Button variant="outline" onClick={() => setShowCategories(true)}>
-                Quản lý nhóm dịch vụ
-              </Button>
-            )}
             <Button
               variant="outline"
               onClick={() => void services.refetch()}
@@ -352,7 +345,7 @@ export function ServicesPage() {
                   )}
                   {[
                     'Dịch vụ',
-                    'Nhóm dịch vụ',
+                    'Loại dịch vụ',
                     'Giá cơ bản',
                     'Trạng thái',
                     ...(managementAllowed ? ['Thao tác'] : []),
@@ -433,7 +426,7 @@ export function ServicesPage() {
                             ? 'Chưa có thông tin'
                             : item.is_active
                               ? item.category_is_active === false
-                                ? 'Nhóm dịch vụ đã ngừng cung cấp'
+                                ? 'Loại dịch vụ đã ngừng cung cấp'
                                 : 'Đang cung cấp'
                               : 'Ngừng cung cấp'}
                         </Badge>
@@ -441,7 +434,7 @@ export function ServicesPage() {
                           <p className="mt-1 text-xs text-muted-foreground">
                             {item.is_active
                               ? 'Dịch vụ vẫn bật, đang ẩn khỏi danh mục công khai.'
-                              : 'Nhóm dịch vụ cũng đã ngừng cung cấp.'}
+                              : 'Loại dịch vụ cũng đã ngừng cung cấp.'}
                           </p>
                         )}
                       </TableCell>
@@ -588,9 +581,6 @@ export function ServicesPage() {
       )}
       {managementAllowed && action?.kind === 'status' && (
         <StatusDialog action={action} onClose={() => setAction(undefined)} />
-      )}
-      {managementAllowed && showCategories && (
-        <CategoryManager onClose={() => setShowCategories(false)} />
       )}
     </Container>
   );

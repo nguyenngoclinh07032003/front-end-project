@@ -69,7 +69,14 @@ export const MENU_SIDEBAR: MenuConfig = [
     key: 'service_catalog',
     title: 'Danh mục Dịch vụ',
     icon: 'lucide:Wrench',
-    path: '/services',
+    children: [
+      { key: 'services', title: 'Dịch vụ', path: '/services' },
+      {
+        key: 'service_categories',
+        title: 'Loại dịch vụ',
+        path: '/service-categories',
+      },
+    ],
   },
   {
     key: 'user_accounts',
@@ -104,7 +111,6 @@ export const MENU_SIDEBAR: MenuConfig = [
     path: '/settings/menus',
     icon: 'keen:duotone:element-plus',
   },
-
 ];
 
 export const MENU_SIDEBAR_CUSTOM: MenuConfig = [

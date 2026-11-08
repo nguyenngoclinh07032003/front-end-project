@@ -3,9 +3,15 @@ import { OnboardingGuard } from '@/auth/components/onboarding-guard';
 import { RequireAuth } from '@/auth/require-auth';
 import { ErrorRouting } from '@/errors/error-routing';
 import { Demo1Layout } from '@/layouts/demo1/layout';
-import { AttendancePage, MyAttendancePage } from '@/pages/attendance_record/attendance';
+import {
+  AttendancePage,
+  MyAttendancePage,
+} from '@/pages/attendance_record/attendance';
 import { ShiftsPage } from '@/pages/attendance_record/shifts';
-import { ViolationsPage, MyViolationsPage } from '@/pages/attendance_record/violations';
+import {
+  MyViolationsPage,
+  ViolationsPage,
+} from '@/pages/attendance_record/violations';
 import { ShopCustomersPage } from '@/pages/customers';
 import { Dashboards } from '@/pages/dashboards';
 import {
@@ -21,10 +27,11 @@ import {
 } from '@/pages/product-management';
 import { RolesPage } from '@/pages/roles';
 import { SalaryConfigPage } from '@/pages/salaries';
+import { ServiceCategoriesPage } from '@/pages/services/service-categories-page';
+import { ServicesPage } from '@/pages/services/services-page';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
 import { AccountsPage } from '@/pages/users/accounts-page';
-import { ServicesPage } from '@/pages/services/services-page';
 import { Navigate, Route, Routes } from 'react-router';
 
 export function AppRoutingSetup() {
@@ -94,7 +101,14 @@ export function AppRoutingSetup() {
             <Route path="/users" element={<UsersPage />} />
             <Route path="/accounts" element={<AccountsPage />} />
             <Route path="/services" element={<ServicesPage />} />
-            <Route path="/services/manage" element={<Navigate to="/services" replace />} />
+            <Route
+              path="/service-categories"
+              element={<ServiceCategoriesPage />}
+            />
+            <Route
+              path="/services/manage"
+              element={<Navigate to="/services" replace />}
+            />
             <Route
               path="/users/list"
               element={<Navigate to="/users" replace />}

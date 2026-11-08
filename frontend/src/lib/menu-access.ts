@@ -8,8 +8,9 @@ interface MenuAccess {
 function canView(item: MenuItem, access: MenuAccess): boolean {
   const { isAdmin, isManager, can } = access;
   const path = item.path?.split(/[?#]/)[0].replace(/\/$/, '') || item.path;
-  if (path === '/accounts' || item.key === 'user_accounts')
-    return isAdmin;
+  if (path === '/service-categories' || item.key === 'service_categories')
+    return isAdmin || isManager;
+  if (path === '/accounts' || item.key === 'user_accounts') return isAdmin;
   if (
     path === '/users' ||
     path === '/users/list' ||

@@ -34,9 +34,8 @@ export const servicesApi = {
       }),
     ).data,
   detail: async (id: string | number) =>
-    serviceDetailSchema.parse(
-      await api.get<unknown>('/admin/services/' + id),
-    ).data.service,
+    serviceDetailSchema.parse(await api.get<unknown>('/admin/services/' + id))
+      .data.service,
   save: (body: ServiceInput, id?: string | number) =>
     id === undefined
       ? api.post('/admin/services', {

@@ -25,6 +25,8 @@ export function useServices(
             },
           })),
     staleTime: 60_000,
+    refetchInterval: admin ? false : 15_000,
+    refetchOnWindowFocus: admin ? true : 'always',
     retry: false,
     meta: { handleErrorLocally: true },
   });

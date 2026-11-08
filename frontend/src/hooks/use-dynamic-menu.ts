@@ -15,6 +15,22 @@ import { useApiQuery } from './use-api-query';
  */
 function sanitizeMenuItems(items: MenuConfig): MenuConfig {
   return items.map((group) => {
+    if (group.path === '/services' && !group.children?.length) {
+      return {
+        ...group,
+        key: 'service_catalog',
+        title: 'Danh mục Dịch vụ',
+        path: undefined,
+        children: [
+          { ...group, key: 'services', title: 'Dịch vụ' },
+          {
+            key: 'service_categories',
+            title: 'Loại dịch vụ',
+            path: '/service-categories',
+          },
+        ],
+      };
+    }
     if (!group.children || group.children.length === 0) return group;
 
     const seenPaths = new Set<string>();

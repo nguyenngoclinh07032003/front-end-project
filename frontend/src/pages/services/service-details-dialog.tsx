@@ -73,7 +73,7 @@ export function ServiceDetailsDialog({
                 </dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Nhóm dịch vụ</dt>
+                <dt className="text-muted-foreground">Loại dịch vụ</dt>
                 <dd className="mt-1 break-words">{item.category_name}</dd>
               </div>
               <div>
@@ -88,8 +88,8 @@ export function ServiceDetailsDialog({
                   {item.is_active ? 'Đang cung cấp' : 'Ngừng cung cấp'}
                   {item.category_is_active === false && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Nhóm đã ngừng cung cấp. Dịch vụ đang ẩn khỏi danh mục công
-                      khai.
+                      Loại dịch vụ đã ngừng cung cấp. Dịch vụ đang ẩn khỏi danh
+                      mục công khai.
                     </p>
                   )}
                 </dd>

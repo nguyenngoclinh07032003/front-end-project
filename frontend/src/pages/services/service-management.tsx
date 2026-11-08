@@ -19,7 +19,6 @@ import {
   type CategoryInput,
   type ServiceInput,
 } from './api/services.api';
-import { useServiceCategories } from './api/services.queries';
 
 type Editor =
   | { kind: 'service'; item?: ServiceItem }
@@ -112,7 +111,7 @@ export function ServiceEditor({
       <DialogContent className="sm:max-w-lg" showCloseButton={!save.isPending}>
         <DialogHeader>
           <DialogTitle>
-            {item ? 'Sửa' : 'Thêm'} {categoryMode ? 'nhóm dịch vụ' : 'dịch vụ'}
+            {item ? 'Sửa' : 'Thêm'} {categoryMode ? 'loại dịch vụ' : 'dịch vụ'}
           </DialogTitle>
           <DialogDescription>
             Nhập thông tin và lưu lên máy chủ.
@@ -121,7 +120,7 @@ export function ServiceEditor({
         <form onSubmit={submit} className="space-y-4">
           <fieldset disabled={save.isPending} className="space-y-4">
             <label className="block space-y-2 text-sm">
-              <span>{categoryMode ? 'Tên nhóm dịch vụ' : 'Tên dịch vụ'} *</span>
+              <span>{categoryMode ? 'Tên loại dịch vụ' : 'Tên dịch vụ'} *</span>
               <Input
                 required
                 value={name}
@@ -132,14 +131,14 @@ export function ServiceEditor({
             {!categoryMode && (
               <>
                 <label className="block space-y-2 text-sm">
-                  <span>Nhóm dịch vụ *</span>
+                  <span>Loại dịch vụ *</span>
                   <select
                     required
                     className="h-10 w-full rounded-md border border-input bg-background px-3"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                   >
-                    <option value="">Chọn nhóm dịch vụ</option>
+                    <option value="">Chọn loại dịch vụ</option>
                     {categories.map((c) => (
                       <option
                         key={c.category_id}
@@ -276,148 +275,5 @@ export function StatusDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-export function CategoryManager({ onClose }: { onClose: () => void }) {
-  const categories = useServiceCategories(true);
-  const [action, setAction] = useState<ServiceAction>();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
-  async function edit(item: ServiceCategory) {
-    setError('');
-    setLoading(true);
-    try {
-      setAction({
-        kind: 'category',
-        item: await servicesApi.categoryDetail(item.category_id),
-      });
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  }
-  return (
-    <>
-      <Dialog
-        open
-        onOpenChange={(open) => {
-          if (!open && !action && !loading) onClose();
-        }}
-      >
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>Quản lý nhóm dịch vụ</DialogTitle>
-            <DialogDescription>
-              Thêm, sửa và bật/tắt nhóm dịch vụ.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="mb-4 flex flex-wrap gap-2">
-            <Input
-              aria-label="Tìm nhóm dịch vụ"
-              placeholder="Tìm nhóm dịch vụ…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="flex-1"
-            />
-            <Button
-              disabled={loading}
-              onClick={() => setAction({ kind: 'category' })}
-            >
-              Thêm nhóm dịch vụ
-            </Button>
-            <Button
-              variant="outline"
-              disabled={categories.isFetching}
-              onClick={() => void categories.refetch()}
-            >
-              Làm mới
-            </Button>
-          </div>
-          {(categories.error || error) && (
-            <p role="alert" className="mb-3 text-sm text-destructive">
-              {error || errorMessage(categories.error)}
-            </p>
-          )}
-          <div className="max-h-[55vh] overflow-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted text-left">
-                <tr>
-                  <th className="p-3">Nhóm dịch vụ</th>
-                  <th className="p-3">Trạng thái</th>
-                  <th className="p-3">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {categories.isPending ? (
-                  <tr>
-                    <td colSpan={3} className="p-4 text-center">
-                      Đang tải…
-                    </td>
-                  </tr>
-                ) : (
-                  categories.data
-                    ?.filter((c) =>
-                      c.category_name
-                        .toLocaleLowerCase('vi')
-                        .includes(search.toLocaleLowerCase('vi')),
-                    )
-                    .map((c) => (
-                      <tr className="border-b" key={c.category_id}>
-                        <td className="p-3">{c.category_name}</td>
-                        <td className="p-3">
-                          {c.is_active ? 'Đang cung cấp' : 'Đã ngừng'}
-                        </td>
-                        <td className="p-3">
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={loading}
-                              onClick={() => void edit(c)}
-                            >
-                              Sửa
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={loading}
-                              onClick={() =>
-                                setAction({
-                                  kind: 'status',
-                                  item: c,
-                                  category: true,
-                                })
-                              }
-                            >
-                              {c.is_active ? 'Ngừng cung cấp' : 'Bật lại'}
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                )}
-              </tbody>
-            </table>
-            {!categories.isPending &&
-              !categories.error &&
-              categories.data?.length === 0 && (
-                <p className="p-4 text-center">Chưa có nhóm dịch vụ.</p>
-              )}
-          </div>
-        </DialogContent>
-      </Dialog>
-      {action?.kind === 'category' && (
-        <ServiceEditor
-          action={action}
-          categories={categories.data ?? []}
-          onClose={() => setAction(undefined)}
-        />
-      )}{' '}
-      {action?.kind === 'status' && (
-        <StatusDialog action={action} onClose={() => setAction(undefined)} />
-      )}
-    </>
   );
 }

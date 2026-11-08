@@ -64,7 +64,7 @@ export function ServiceBulkDialog({
           </DialogTitle>
           <DialogDescription>
             Xác nhận {active ? 'bật' : 'ngừng cung cấp'} {items.length} dịch vụ
-            đã chọn. Trạng thái nhóm dịch vụ không thay đổi.
+            đã chọn. Trạng thái loại dịch vụ không thay đổi.
           </DialogDescription>
         </DialogHeader>
         {pending && (

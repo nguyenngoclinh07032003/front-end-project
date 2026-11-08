@@ -35,7 +35,13 @@ export function parseServiceCatalog(response: unknown): ServiceItem[] {
   const parsed = catalogSchema.safeParse(response);
   if (!parsed.success)
     throw new Error('Dữ liệu danh mục dịch vụ không đúng định dạng.');
-  return parsed.data.data.items;
+  // The public catalog only includes active services in active categories.
+  // Its compact response omits these flags; retain explicit flags if provided.
+  return parsed.data.data.items.map((item) => ({
+    ...item,
+    is_active: item.is_active ?? true,
+    category_is_active: item.category_is_active ?? true,
+  }));
 }
 
 export const categorySchema = z.object({
