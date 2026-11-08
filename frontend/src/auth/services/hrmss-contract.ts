@@ -54,7 +54,10 @@ export interface HrmssToken {
   expires_in?: number;
 }
 
-export type HrmssLogin = HrmssToken & (HrmssUser | { user: HrmssUser });
+export type HrmssLogin = HrmssToken &
+  (HrmssUser | { user: HrmssUser } | { account: HrmssUser }) & {
+    permissions?: string[];
+  };
 
 export function normalizeRoles(user: HrmssUser): string[] {
   const role = typeof user.role === 'string' ? user.role : user.role?.role_code;
@@ -73,8 +76,10 @@ export function normalizeUser(user: HrmssUser): AuthUser {
   if (
     !user ||
     user.user_id == null ||
+    (typeof user.user_id !== 'string' && typeof user.user_id !== 'number') ||
     String(user.user_id).trim() === '' ||
-    !Number.isSafeInteger(Number(user.user_id))
+    !Number.isSafeInteger(Number(user.user_id)) ||
+    Number(user.user_id) <= 0
   ) {
     throw new Error('Backend không trả về user_id hợp lệ.');
   }
@@ -87,13 +92,17 @@ export function normalizeUser(user: HrmssUser): AuthUser {
 }
 
 export function normalizeLogin(data: HrmssLogin): LoginResponse {
-  const identity = 'user' in data ? data.user : data;
+  const token = normalizeToken(data);
+  const identity =
+    'account' in data ? data.account : 'user' in data ? data.user : data;
   const user = normalizeUser(identity);
   return {
-    ...normalizeToken(data),
+    ...token,
     user,
     roles: normalizeRoles(identity),
-    permissions: [],
+    permissions: Array.isArray(data.permissions)
+      ? data.permissions.filter((permission) => typeof permission === 'string')
+      : [],
   };
 }
 

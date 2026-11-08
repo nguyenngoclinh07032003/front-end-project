@@ -16,6 +16,7 @@ import { api, apiClient, refreshTokensSingleFlight } from '@/lib/axios.config';
 import {
   normalizeLogin,
   normalizeMe,
+  normalizeToken,
   type ApiEnvelope,
   type HrmssLogin,
   type HrmssMe,
@@ -38,7 +39,33 @@ export const authService = {
       '/auth/login',
       payload,
     );
-    const response = normalizeLogin(envelope.data);
+    const token = normalizeToken(envelope.data);
+    let response: LoginResponse;
+    try {
+      response = normalizeLogin(envelope.data);
+    } catch {
+      // Some deployments return only a token or an incomplete account at login.
+      // Resolve the authenticated identity from /auth/me instead of guessing an ID.
+      tokenStore.setAccessToken(token.accessToken);
+      try {
+        const meEnvelope = await api.get<ApiEnvelope<HrmssMe>>('/auth/me');
+        const me = normalizeMe(meEnvelope.data);
+        response = {
+          ...token,
+          user: {
+            id: me.id,
+            username: me.username,
+            fullName: me.fullName,
+            email: me.email,
+          },
+          roles: me.roles,
+          permissions: me.permissions,
+        };
+      } catch (error) {
+        tokenStore.clear();
+        throw error;
+      }
+    }
     tokenStore.setAccessToken(response.accessToken);
     return response;
   },
