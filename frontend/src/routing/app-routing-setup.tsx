@@ -27,7 +27,6 @@ import {
 } from '@/pages/product-management';
 import { RolesPage } from '@/pages/roles';
 import { SalaryConfigPage } from '@/pages/salaries';
-import { ServiceCategoriesPage } from '@/pages/services/service-categories-page';
 import { ServicesPage } from '@/pages/services/services-page';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
@@ -103,7 +102,7 @@ export function AppRoutingSetup() {
             <Route path="/services" element={<ServicesPage />} />
             <Route
               path="/service-categories"
-              element={<ServiceCategoriesPage />}
+              element={<Navigate to="/services?tab=categories" replace />}
             />
             <Route
               path="/services/manage"

@@ -1,3 +1,4 @@
+import { useAuth } from '@/auth/context/auth-context';
 import { useMutation } from '@tanstack/react-query';
 import { LOCAL_ERROR_META, useInvalidate } from '@/hooks/use-invalidate';
 import { queryKeys } from '@/lib/query-keys';
@@ -39,11 +40,9 @@ export function useUpdateUserProfile() {
 }
 
 export function useChangePassword() {
-  const invalidate = useInvalidate();
+  const { changePassword } = useAuth();
   return useMutation({
-    mutationFn: (data: ChangePasswordPayload) => profileApi.changePassword(data),
-    // Server revokes every other session
-    onSuccess: () => invalidate(queryKeys.auth.sessions()),
+    mutationFn: (data: ChangePasswordPayload) => changePassword(data.currentPassword, data.newPassword),
     meta: LOCAL_ERROR_META,
   });
 }

@@ -1,13 +1,7 @@
 import { useMemo, useState } from 'react';
-import { useAuth } from '@/auth/context/auth-context';
-import {
-  Toolbar,
-  ToolbarDescription,
-  ToolbarHeading,
-  ToolbarPageTitle,
-} from '@/partials/common/toolbar';
 import {
   Ban,
+  Eye,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -41,43 +35,22 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Container } from '@/components/common/container';
-import type { ServiceCategory } from './api/services-response';
-import { servicesApi } from './api/services.api';
-import { useServiceCategories } from './api/services.queries';
-import { CategoryBulkDialog } from './category-bulk-dialog';
+import type { ServiceCategory } from '../api/services-response';
+import { servicesApi } from '../api/services.api';
+import { useServiceCategories } from '../api/services.queries';
+import { CategoryBulkDialog } from '../category-bulk-dialog';
+import { CategoryDetailsDialog } from '../category-details-dialog';
+import { CategoryIcon } from '../category-icon';
 import {
   ServiceEditor,
   StatusDialog,
   type ServiceAction,
-} from './service-management';
+} from '../service-management';
 
-export function ServiceCategoriesPage() {
-  const { isAdmin, hasRole } = useAuth();
-  const allowed = isAdmin || hasRole('MANAGER');
-  return (
-    <Container width="fluid" className="flex flex-col gap-5 py-5">
-      <Toolbar>
-        <ToolbarHeading>
-          <ToolbarPageTitle text="Loại dịch vụ" />
-          <ToolbarDescription>
-            Quản lý các loại dịch vụ và trạng thái cung cấp.
-          </ToolbarDescription>
-        </ToolbarHeading>
-      </Toolbar>
-      {allowed ? (
-        <CategoriesTable />
-      ) : (
-        <p role="alert" className="text-sm text-destructive">
-          Bạn chưa có quyền quản lý loại dịch vụ.
-        </p>
-      )}
-    </Container>
-  );
-}
-function CategoriesTable() {
+export function ServiceCategoriesTab() {
   const categories = useServiceCategories(true);
   const [search, setSearch] = useState('');
+  const [detailId, setDetailId] = useState<string | number>();
   const [status, setStatus] = useState('all');
   const [selected, setSelected] = useState<Map<string, ServiceCategory>>(
     new Map(),
@@ -327,7 +300,13 @@ function CategoriesTable() {
                     />
                   </TableCell>
                   <TableCell className="font-medium">
-                    {item.category_name}
+                    <div className="flex items-center gap-3">
+                      <CategoryIcon
+                        name={item.type_icon || item.icon}
+                        color={item.color_icon}
+                      />
+                      <span>{item.category_name}</span>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge
@@ -350,6 +329,12 @@ function CategoriesTable() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onClick={() => setDetailId(item.category_id)}
+                        >
+                          <Eye className="size-3.5" />
+                          Xem chi tiết
+                        </DropdownMenuItem>
                         <DropdownMenuItem
                           disabled={loading}
                           onClick={() => void edit(item)}
@@ -440,6 +425,12 @@ function CategoriesTable() {
               return next;
             })
           }
+        />
+      )}
+      {detailId !== undefined && (
+        <CategoryDetailsDialog
+          id={detailId}
+          onClose={() => setDetailId(undefined)}
         />
       )}
       {action?.kind === 'category' && (

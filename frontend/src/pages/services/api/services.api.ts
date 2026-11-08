@@ -8,6 +8,8 @@ import {
 } from './services-response';
 
 export interface CategoryInput {
+  type_icon?: string | null;
+  color_icon?: string | null;
   category_name: string;
   description: string | null;
   is_active: boolean;

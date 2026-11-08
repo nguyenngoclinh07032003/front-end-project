@@ -66,10 +66,10 @@ export const profileApi = {
 
   /**
    * POST /auth/change-password
-   * Changes password (204 No Content, all other sessions revoked)
+   * Changes password (HTTP 200; all sessions revoked).
    */
   changePassword: async (data: ChangePasswordPayload): Promise<void> => {
-    await apiClient.post('/auth/change-password', data);
+    await apiClient.post('/auth/change-password', {current_password:data.currentPassword,new_password:data.newPassword,confirm_password:data.newPassword});
   },
 
   /**

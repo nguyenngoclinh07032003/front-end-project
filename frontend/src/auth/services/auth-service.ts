@@ -149,7 +149,7 @@ export const authService = {
 
   /**
    * POST /auth/change-password
-   * Body: { currentPassword, newPassword (min 12 chars) }
+   * Body: current_password, new_password, confirm_password (8–64 characters).
    */
   async changePassword(data: ChangePasswordRequest): Promise<void> {
     await apiClient.post('/auth/change-password', {

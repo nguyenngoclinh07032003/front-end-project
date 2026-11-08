@@ -40,7 +40,7 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   '/customers': { title: 'Khách hàng', category: 'Khách hàng' },
 
   // Nhân sự (HR)
-  '/services': { title: 'Dịch vụ', category: 'Danh mục Dịch vụ' },
+  '/services': { title: 'Danh mục Dịch vụ', category: 'Quản lý' },
   '/service-categories': {
     title: 'Loại dịch vụ',
     category: 'Danh mục Dịch vụ',

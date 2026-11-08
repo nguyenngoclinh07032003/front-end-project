@@ -19,6 +19,7 @@ import {
   type CategoryInput,
   type ServiceInput,
 } from './api/services.api';
+import { CategoryIcon, CategoryIconButton } from './category-icon';
 
 type Editor =
   | { kind: 'service'; item?: ServiceItem }
@@ -64,6 +65,14 @@ export function ServiceEditor({
   const [category, setCategory] = useState(
     item && 'category_id' in item ? String(item.category_id) : '',
   );
+  const [selectedIcon, setSelectedIcon] = useState(
+    action.kind === 'category'
+      ? action.item?.type_icon || action.item?.icon || ''
+      : '',
+  );
+  const [iconColor, setIconColor] = useState<string | null>(
+    action.kind === 'category' ? (action.item?.color_icon ?? null) : null,
+  );
   const [active, setActive] = useState(item?.is_active ?? true);
   const client = useQueryClient();
   const save = useMutation({
@@ -72,6 +81,8 @@ export function ServiceEditor({
         return servicesApi.saveCategory(
           {
             category_name: name.trim(),
+            color_icon: iconColor,
+            type_icon: selectedIcon || null,
             description: description.trim() || null,
             is_active: active,
           } satisfies CategoryInput,
@@ -108,7 +119,10 @@ export function ServiceEditor({
         if (!open && !save.isPending) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-lg" showCloseButton={!save.isPending}>
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        showCloseButton={!save.isPending}
+      >
         <DialogHeader>
           <DialogTitle>
             {item ? 'Sửa' : 'Thêm'} {categoryMode ? 'loại dịch vụ' : 'dịch vụ'}
@@ -128,6 +142,75 @@ export function ServiceEditor({
                 pattern=".*\S.*"
               />
             </label>
+            {categoryMode && (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <span className="block text-sm">Icon loại dịch vụ</span>
+                  <CategoryIconButton
+                    value={selectedIcon}
+                    onChange={setSelectedIcon}
+                    color={iconColor}
+                    disabled={save.isPending}
+                  />
+                </div>
+                <label htmlFor="category-icon-color" className="block text-sm">
+                  Màu icon
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    id="category-icon-color"
+                    type="color"
+                    value={
+                      iconColor && /^#[0-9a-f]{6}$/i.test(iconColor)
+                        ? iconColor
+                        : '#2563eb'
+                    }
+                    onChange={(event) => setIconColor(event.target.value)}
+                    className="h-9 w-12 cursor-pointer rounded border border-input bg-background p-1"
+                  />
+                  {[
+                    '#2563eb',
+                    '#16a34a',
+                    '#0891b2',
+                    '#7c3aed',
+                    '#db2777',
+                    '#ea580c',
+                    '#dc2626',
+                    '#475569',
+                  ].map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-label={`Chọn màu ${color}`}
+                      aria-pressed={iconColor?.toLowerCase() === color}
+                      onClick={() => setIconColor(color)}
+                      className={`size-7 rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 ${iconColor?.toLowerCase() === color ? 'border-foreground' : 'border-transparent'}`}
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="font-mono">
+                    {iconColor || 'Màu mặc định'}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={save.isPending || iconColor === null}
+                    onClick={() => setIconColor(null)}
+                  >
+                    Dùng màu mặc định
+                  </Button>
+                </div>
+                <div className="flex items-center gap-3 rounded-lg border bg-muted/20 p-3">
+                  <CategoryIcon name={selectedIcon} color={iconColor} />
+                  <span className="text-sm font-medium">
+                    {name.trim() || 'Xem trước loại dịch vụ'}
+                  </span>
+                </div>
+              </div>
+            )}
             {!categoryMode && (
               <>
                 <label className="block space-y-2 text-sm">

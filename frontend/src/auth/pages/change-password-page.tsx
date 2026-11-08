@@ -1,15 +1,11 @@
 import { useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  AlertCircle,
-  Check,
-  Eye,
-  EyeOff,
-  LoaderCircleIcon,
-} from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, LoaderCircleIcon } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
+import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,19 +18,30 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import {
-  ChangePasswordSchemaType,
   getChangePasswordSchema,
+  type ChangePasswordSchemaType,
 } from '../forms/change-password-schema';
 
+const fields = [
+  {
+    name: 'currentPassword',
+    label: 'Mật khẩu hiện tại',
+    autocomplete: 'current-password',
+  },
+  { name: 'newPassword', label: 'Mật khẩu mới', autocomplete: 'new-password' },
+  {
+    name: 'confirmPassword',
+    label: 'Xác nhận mật khẩu mới',
+    autocomplete: 'new-password',
+  },
+] as const;
 export function ChangePasswordPage() {
-  const { changePassword } = useAuth();
-  const [currentPasswordVisible, setCurrentPasswordVisible] = useState(false);
-  const [newPasswordVisible, setNewPasswordVisible] = useState(false);
-  const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
+  const { changePassword, isAuthenticated, loading } = useAuth();
+  const navigate = useNavigate();
+  const [visible, setVisible] = useState<
+    Partial<Record<keyof ChangePasswordSchemaType, boolean>>
+  >({});
+  const [error, setError] = useState('');
   const form = useForm<ChangePasswordSchemaType>({
     resolver: zodResolver(getChangePasswordSchema()),
     defaultValues: {
@@ -43,62 +50,66 @@ export function ChangePasswordPage() {
       confirmPassword: '',
     },
   });
-
-  async function onSubmit(values: ChangePasswordSchemaType) {
+  const pending = form.formState.isSubmitting;
+  async function submit(values: ChangePasswordSchemaType) {
+    setError('');
     try {
-      setIsProcessing(true);
-      setError(null);
-      setSuccessMessage(null);
-
       await changePassword(values.currentPassword, values.newPassword);
-
-      // When successful, other sessions are revoked
-      setSuccessMessage(
-        'Password changed successfully. All other sessions have been logged out.',
-      );
       form.reset();
-    } catch (err: any) {
-      console.error('Change password error:', err);
-
-      const status = err?.response?.status;
-      const msg = err?.response?.data?.message;
-
-      if (status === 401) {
-        setError('Current password is incorrect.');
-      } else if (status === 403) {
-        setError('New password must be different from current password.');
-      } else if (status === 400 && Array.isArray(msg)) {
-        setError(msg.join(', '));
-      } else {
-        setError(
-          msg ||
-            err?.message ||
-            'An error occurred while changing password. Please try again.',
-        );
+      toast.success('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
+      navigate('/auth/signin', { replace: true });
+    } catch (e) {
+      const parsed = parseApiError(e);
+      setError(parsed.message);
+      const errors: unknown = parsed.errors;
+      if (Array.isArray(errors)) {
+        const mapping: Record<string, keyof ChangePasswordSchemaType> = {
+          current_password: 'currentPassword',
+          new_password: 'newPassword',
+          confirm_password: 'confirmPassword',
+        };
+        for (const entry of errors) {
+          if (
+            entry &&
+            typeof entry === 'object' &&
+            'field' in entry &&
+            'message' in entry
+          ) {
+            const name = mapping[String(entry.field)];
+            if (name) form.setError(name, { message: String(entry.message) });
+          }
+        }
       }
-    } finally {
-      setIsProcessing(false);
     }
   }
-
+  if (loading)
+    return (
+      <p className="py-6 text-center text-sm text-muted-foreground">
+        Đang kiểm tra phiên đăng nhập…
+      </p>
+    );
+  if (!isAuthenticated)
+    return (
+      <Navigate to="/auth/signin?next=%2Fauth%2Fchange-password" replace />
+    );
   return (
-    <div className="max-w-md mx-auto w-full">
+    <div className="mx-auto w-full max-w-md">
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-          <div className="text-center space-y-1 pb-2">
+        <form onSubmit={form.handleSubmit(submit)} className="space-y-5">
+          <div className="space-y-1 pb-2 text-center">
             <h1 className="text-2xl font-semibold tracking-tight">
-              Change Password
+              Đổi mật khẩu
             </h1>
             <p className="text-sm text-muted-foreground">
-              New password must be at least 12 characters
+              Mật khẩu mới từ 8 đến 64 ký tự và khác mật khẩu hiện tại. Sau khi
+              đổi, bạn cần đăng nhập lại.
             </p>
           </div>
-
           {error && (
             <Alert
               variant="destructive"
               appearance="light"
-              onClose={() => setError(null)}
+              onClose={() => setError('')}
             >
               <AlertIcon>
                 <AlertCircle />
@@ -106,143 +117,66 @@ export function ChangePasswordPage() {
               <AlertTitle>{error}</AlertTitle>
             </Alert>
           )}
-
-          {successMessage && (
-            <Alert
-              appearance="light"
-              className="border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200"
-              onClose={() => setSuccessMessage(null)}
-            >
-              <AlertIcon>
-                <Check className="text-green-600 dark:text-green-400" />
-              </AlertIcon>
-              <AlertTitle>{successMessage}</AlertTitle>
-            </Alert>
-          )}
-
-          <FormField
-            control={form.control}
-            name="currentPassword"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Current Password</FormLabel>
-                <div className="relative">
-                  <FormControl>
-                    <Input
-                      placeholder="Enter current password"
-                      type={currentPasswordVisible ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      {...field}
-                    />
-                  </FormControl>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    mode="icon"
-                    onClick={() =>
-                      setCurrentPasswordVisible(!currentPasswordVisible)
-                    }
-                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                  >
-                    {currentPasswordVisible ? (
-                      <EyeOff className="text-muted-foreground" />
-                    ) : (
-                      <Eye className="text-muted-foreground" />
-                    )}
-                  </Button>
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="newPassword"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>New Password (minimum 12 characters)</FormLabel>
-                <div className="relative">
-                  <FormControl>
-                    <Input
-                      placeholder="Enter new password"
-                      type={newPasswordVisible ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      {...field}
-                    />
-                  </FormControl>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    mode="icon"
-                    onClick={() => setNewPasswordVisible(!newPasswordVisible)}
-                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                  >
-                    {newPasswordVisible ? (
-                      <EyeOff className="text-muted-foreground" />
-                    ) : (
-                      <Eye className="text-muted-foreground" />
-                    )}
-                  </Button>
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="confirmPassword"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Confirm New Password</FormLabel>
-                <div className="relative">
-                  <FormControl>
-                    <Input
-                      placeholder="Confirm your new password"
-                      type={confirmPasswordVisible ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      {...field}
-                    />
-                  </FormControl>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    mode="icon"
-                    onClick={() =>
-                      setConfirmPasswordVisible(!confirmPasswordVisible)
-                    }
-                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                  >
-                    {confirmPasswordVisible ? (
-                      <EyeOff className="text-muted-foreground" />
-                    ) : (
-                      <Eye className="text-muted-foreground" />
-                    )}
-                  </Button>
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <Button type="submit" className="w-full" disabled={isProcessing}>
-            {isProcessing ? (
-              <span className="flex items-center gap-2">
-                <LoaderCircleIcon className="h-4 w-4 animate-spin" />{' '}
-                Updating...
-              </span>
+          {fields.map(({ name, label, autocomplete }) => (
+            <FormField
+              key={name}
+              control={form.control}
+              name={name}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{label}</FormLabel>
+                  <div className="relative">
+                    <FormControl>
+                      <Input
+                        {...field}
+                        disabled={pending}
+                        type={visible[name] ? 'text' : 'password'}
+                        autoComplete={autocomplete}
+                        placeholder={label}
+                        className="pe-11"
+                        maxLength={64}
+                      />
+                    </FormControl>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      mode="icon"
+                      disabled={pending}
+                      aria-label={`${visible[name] ? 'Ẩn' : 'Hiện'} ${label.toLowerCase()}`}
+                      aria-pressed={!!visible[name]}
+                      onClick={() =>
+                        setVisible((previous) => ({
+                          ...previous,
+                          [name]: !previous[name],
+                        }))
+                      }
+                      className="absolute end-0 top-0 h-full px-3 hover:bg-transparent"
+                    >
+                      {visible[name] ? (
+                        <EyeOff className="text-muted-foreground" />
+                      ) : (
+                        <Eye className="text-muted-foreground" />
+                      )}
+                    </Button>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ))}
+          <Button type="submit" className="w-full" disabled={pending}>
+            {pending ? (
+              <>
+                <LoaderCircleIcon className="size-4 animate-spin" />
+                Đang cập nhật…
+              </>
             ) : (
-              'Update Password'
+              'Đổi mật khẩu'
             )}
           </Button>
-
           <div className="text-center text-sm">
-            <Link
-              to="/"
-              className="text-muted-foreground hover:text-primary transition-colors"
-            >
-              Back to Dashboard
+            <Link to="/" className="text-muted-foreground hover:text-primary">
+              Quay về bảng điều khiển
             </Link>
           </div>
         </form>

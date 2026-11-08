@@ -50,7 +50,7 @@ export function ChangePasswordDialog({
         newPassword: values.newPassword,
       });
 
-      toast.success('Đổi mật khẩu thành công! Các thiết bị khác đã được đăng xuất.');
+      toast.success('Đổi mật khẩu thành công! Vui lòng đăng nhập lại.');
       form.reset();
       onOpenChange(false);
     } catch (err: any) {
@@ -101,7 +101,7 @@ export function ChangePasswordDialog({
             Lưu ý quan trọng
           </AlertTitle>
           <AlertDescription className="text-xs text-amber-700 dark:text-amber-400">
-            Mọi phiên đăng nhập trên các thiết bị khác sẽ bị huỷ sau khi bạn đổi mật khẩu. Phiên hiện tại trên trình duyệt này vẫn được duy trì.
+            Mọi phiên đăng nhập sẽ bị huỷ sau khi đổi mật khẩu. Bạn cần đăng nhập lại.
           </AlertDescription>
         </Alert>
 
@@ -130,7 +130,7 @@ export function ChangePasswordDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="newPassword">Mật khẩu mới (tối thiểu 12 ký tự)</Label>
+            <Label htmlFor="newPassword">Mật khẩu mới (8–64 ký tự)</Label>
             <Input
               id="newPassword"
               type="password"

@@ -47,6 +47,9 @@ export function parseServiceCatalog(response: unknown): ServiceItem[] {
 export const categorySchema = z.object({
   category_id: serviceSchema.shape.category_id,
   category_name: z.string(),
+  type_icon: z.string().nullable().optional().default(null),
+  icon: z.string().nullable().optional().default(null),
+  color_icon: z.string().nullable().optional().default(null),
   description: z.string().nullable().optional().default(null),
   is_active: z.boolean(),
 });

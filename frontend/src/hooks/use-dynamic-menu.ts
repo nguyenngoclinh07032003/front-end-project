@@ -14,52 +14,54 @@ import { useApiQuery } from './use-api-query';
  * 2. Filters out temporary split rows (attendance_all, violations_all).
  */
 function sanitizeMenuItems(items: MenuConfig): MenuConfig {
-  return items.map((group) => {
-    if (group.path === '/services' && !group.children?.length) {
-      return {
-        ...group,
-        key: 'service_catalog',
-        title: 'Danh mục Dịch vụ',
-        path: undefined,
-        children: [
-          { ...group, key: 'services', title: 'Dịch vụ' },
-          {
-            key: 'service_categories',
-            title: 'Loại dịch vụ',
-            path: '/service-categories',
-          },
-        ],
-      };
-    }
-    if (!group.children || group.children.length === 0) return group;
+  return items
+    .filter(
+      (item) =>
+        item.path !== '/service-categories' &&
+        item.key !== 'service_categories',
+    )
+    .map((group) => {
+      if (group.key === 'service_catalog' || group.path === '/services') {
+        return {
+          ...group,
+          key: 'service_catalog',
+          title: 'Danh mục Dịch vụ',
+          path: '/services',
+          children: undefined,
+        };
+      }
+      if (!group.children || group.children.length === 0) return group;
 
-    const seenPaths = new Set<string>();
-    const cleanedChildren = group.children
-      .filter((child) => {
-        // Exclude redundant split rows from database
-        if (child.key === 'attendance_all' || child.key === 'violations_all') {
-          return false;
-        }
-        return true;
-      })
-      .map((child) => {
-        if (child.path === '/attendance/me') {
-          return { ...child, path: '/attendance', title: 'Bảng chấm công' };
-        }
-        if (child.path === '/violations/me') {
-          return { ...child, path: '/violations', title: 'Vi phạm' };
-        }
-        return child;
-      })
-      .filter((child) => {
-        if (!child.path) return true;
-        if (seenPaths.has(child.path)) return false;
-        seenPaths.add(child.path);
-        return true;
-      });
+      const seenPaths = new Set<string>();
+      const cleanedChildren = group.children
+        .filter((child) => {
+          // Exclude redundant split rows from database
+          if (
+            child.key === 'attendance_all' ||
+            child.key === 'violations_all'
+          ) {
+            return false;
+          }
+          return true;
+        })
+        .map((child) => {
+          if (child.path === '/attendance/me') {
+            return { ...child, path: '/attendance', title: 'Bảng chấm công' };
+          }
+          if (child.path === '/violations/me') {
+            return { ...child, path: '/violations', title: 'Vi phạm' };
+          }
+          return child;
+        })
+        .filter((child) => {
+          if (!child.path) return true;
+          if (seenPaths.has(child.path)) return false;
+          seenPaths.add(child.path);
+          return true;
+        });
 
-    return { ...group, children: cleanedChildren };
-  });
+      return { ...group, children: cleanedChildren };
+    });
 }
 
 /**

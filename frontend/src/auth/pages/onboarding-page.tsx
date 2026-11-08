@@ -40,7 +40,7 @@ interface OnboardingPageProps {
 }
 
 export function OnboardingPage({ isModal = false }: OnboardingPageProps) {
-  const { profile, loading, refreshProfile, logout } = useAuth();
+  const { profile, loading, refreshProfile, logout, changePassword } = useAuth();
   const navigate = useNavigate();
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -270,19 +270,12 @@ export function OnboardingPage({ isModal = false }: OnboardingPageProps) {
     setPasswordError(null);
 
     try {
-      await authService.changePassword({
-        currentPassword: values.currentPassword,
-        newPassword: values.newPassword,
-      });
+      await changePassword(values.currentPassword, values.newPassword);
 
-      toast.success('Đổi mật khẩu thành công!');
+      toast.success('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
       passwordForm.reset();
 
-      // Refetch GET /users/me to clear mustChangePassword flag
-      await refreshProfile();
-
-      // Navigate to dashboard
-      navigate('/', { replace: true });
+      navigate('/auth/signin', { replace: true });
     } catch (err: any) {
       const status = err?.response?.status;
       const data = err?.response?.data;
@@ -683,7 +676,7 @@ export function OnboardingPage({ isModal = false }: OnboardingPageProps) {
                 Thiết lập mật khẩu cá nhân mới
               </CardTitle>
               <CardDescription className="text-xs">
-                Mật khẩu hiện tại do Quản trị viên cấp chỉ có hiệu lực tạm thời. Vui lòng đặt mật khẩu mới với tối thiểu 12 ký tự để hoàn tất.
+                Mật khẩu hiện tại do Quản trị viên cấp chỉ có hiệu lực tạm thời. Vui lòng đặt mật khẩu mới với 8–64 ký tự để hoàn tất.
               </CardDescription>
             </CardHeader>
 
@@ -729,7 +722,7 @@ export function OnboardingPage({ isModal = false }: OnboardingPageProps) {
                 {/* New Password */}
                 <div className="space-y-1.5">
                   <Label htmlFor="newPassword" className="text-xs font-semibold">
-                    Mật khẩu mới (Tối thiểu 12 ký tự) <span className="text-destructive">*</span>
+                    Mật khẩu mới (8–64 ký tự) <span className="text-destructive">*</span>
                   </Label>
                   <div className="relative">
                     <Input

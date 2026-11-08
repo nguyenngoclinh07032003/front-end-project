@@ -217,21 +217,25 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   };
 
+  const clearSession = () => {
+    delete apiClient.defaults.headers.common.Authorization;
+    tokenStore.clear();
+    queryClient.clear();
+    setIsAuthenticated(false);
+    setUser(undefined);
+    setProfile(null);
+    setRoles([]);
+    setPermissions([]);
+    try {
+      localStorage.removeItem('accessToken');
+    } catch {}
+  };
+
   const logout = async () => {
     try {
       await authService.logout();
     } finally {
-      delete apiClient.defaults.headers.common.Authorization;
-      tokenStore.clear();
-      queryClient.clear();
-      setIsAuthenticated(false);
-      setUser(undefined);
-      setProfile(null);
-      setRoles([]);
-      setPermissions([]);
-      try {
-        localStorage.removeItem('accessToken');
-      } catch {}
+      clearSession();
     }
   };
 
@@ -251,7 +255,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     newPassword: string,
   ) => {
     await authService.changePassword({ currentPassword, newPassword });
-    // Keep current session alive as noted in PROMPT_FRONTEND.md
+    // Backend revokes all sessions and clears the refresh cookie on success.
+    clearSession();
   };
 
   const refreshSession = async () => {

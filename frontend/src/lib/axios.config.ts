@@ -159,6 +159,11 @@ apiClient.interceptors.response.use(
       if (status === 401 && originalRequest) {
         const requestUrl = originalRequest.url || '';
 
+        // A wrong current password also returns 401; let the form display it.
+        if (requestUrl.includes('/auth/change-password')) {
+          return Promise.reject(error);
+        }
+
         // If 401 happens on refresh or login endpoint, DO NOT retry to avoid infinite loop
         if (
           requestUrl.includes('/auth/refresh') ||
