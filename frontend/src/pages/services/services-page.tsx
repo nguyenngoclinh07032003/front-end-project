@@ -1,4 +1,4 @@
-import { useAuth } from '@/auth/context/auth-context';
+import { usePermission } from '@/hooks/use-permission';
 import {
   Toolbar,
   ToolbarDescription,
@@ -12,8 +12,7 @@ import { ServiceCategoriesTab } from './components/service-categories-tab';
 import { ServicesTab } from './components/services-tab';
 
 export function ServicesPage() {
-  const { isAdmin, hasRole } = useAuth();
-  const canManageCategories = isAdmin || hasRole('MANAGER');
+  const { canManageCategories } = usePermission();
   const [params, setParams] = useSearchParams();
   const tab =
     params.get('tab') === 'categories' && canManageCategories

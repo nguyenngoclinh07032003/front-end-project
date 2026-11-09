@@ -138,6 +138,7 @@ export interface UserFilterParams {
   search?: string;
   isActive?: boolean;
   employmentStatus?: EmploymentStatus;
+  type?: 'staff' | 'customer' | 'all';
   roleId?: number;
   unassigned?: boolean;
 }

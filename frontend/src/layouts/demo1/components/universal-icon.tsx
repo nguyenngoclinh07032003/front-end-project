@@ -58,16 +58,28 @@ export function UniversalIcon({
         return <i className={cn(iconClasses, className)} />;
       }
 
-      // E. Lucide Icon -> "lucide:LayoutGrid"
+      // E. Lucide Icon -> "lucide:LayoutGrid" or "lucide:layout-grid"
       if (provider === 'lucide') {
         const name = parts[1];
-        const LucideComp = (LucideIcons as Record<string, any>)[name];
+        const toPascal = (n: string) =>
+          n.replace(/(^|-)([a-z0-9])/g, (_m, _s, ch: string) =>
+            ch.toUpperCase(),
+          );
+        const LucideComp =
+          (LucideIcons as Record<string, any>)[name] ??
+          (LucideIcons as Record<string, any>)[toPascal(name)];
         if (LucideComp) return <LucideComp className={className} />;
       }
     }
 
-    // 3. Fallback direct match in Lucide
-    const DefaultLucide = (LucideIcons as Record<string, any>)[icon];
+    // 3. Fallback direct match in Lucide (handles kebab-case e.g. "briefcase-business")
+    const toPascal = (name: string) =>
+      name.replace(/(^|-)([a-z0-9])/g, (_m, _s, ch: string) =>
+        ch.toUpperCase(),
+      );
+    const DefaultLucide =
+      (LucideIcons as Record<string, any>)[icon] ??
+      (LucideIcons as Record<string, any>)[toPascal(icon)];
     if (DefaultLucide) {
       return <DefaultLucide className={className} />;
     }

@@ -1,9 +1,11 @@
 import {
-  normalizeToken,
   type ApiEnvelope,
-  type HrmssToken,
 } from '@/auth/services/hrmss-contract';
 import { tokenStore } from '@/auth/services/token-store';
+import { queryClient } from '@/providers/query-client';
+import { queryKeys } from '@/lib/query-keys';
+import { LoginDataSchema } from '@/schemas/auth.schemas';
+import type { z } from 'zod';
 import axios, {
   type AxiosError,
   type AxiosInstance,
@@ -11,6 +13,8 @@ import axios, {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios';
+
+export type { ApiEnvelope };
 
 /**
  * Base API URL configured from environment variable or default backend port 3000
@@ -95,7 +99,7 @@ export const refreshTokensSingleFlight = (): Promise<string> => {
   if (!refreshingPromise) {
     refreshingPromise = (async () => {
       try {
-        const response = await axios.post<ApiEnvelope<HrmssToken>>(
+        const response = await axios.post<ApiEnvelope<z.input<typeof LoginDataSchema>>>(
           `${API_URL}/auth/refresh`,
           {},
           {
@@ -107,7 +111,8 @@ export const refreshTokensSingleFlight = (): Promise<string> => {
           },
         );
 
-        const { accessToken, expiresIn } = normalizeToken(response.data.data);
+        const { access_token: accessToken, expires_in: expiresIn } =
+          LoginDataSchema.parse(response.data.data);
         tokenStore.setAccessToken(accessToken);
 
         if (onRefreshSuccessCallback) {
@@ -195,6 +200,8 @@ apiClient.interceptors.response.use(
         console.warn(
           'API Error (403): Insufficient permissions or account restricted.',
         );
+        void queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.menus.all });
       }
 
       // Handle 429 Rate Limit
@@ -228,4 +235,24 @@ export const api = {
       .then((res: AxiosResponse<T>) => res.data),
   delete: <T = any>(url: string, config?: AxiosRequestConfig) =>
     apiClient.delete<T>(url, config).then((res: AxiosResponse<T>) => res.data),
+};
+
+/** Gọi API HRMSS và trả về `data` bên trong envelope. Dùng cho MỌI endpoint HRMSS. */
+export const hrmss = {
+  get: <T>(url: string, config?: AxiosRequestConfig) =>
+    apiClient.get<ApiEnvelope<T>>(url, config).then((res) => res.data.data),
+  post: <T>(url: string, body?: unknown, config?: AxiosRequestConfig) =>
+    apiClient
+      .post<ApiEnvelope<T>>(url, body, config)
+      .then((res) => res.data.data),
+  put: <T>(url: string, body?: unknown, config?: AxiosRequestConfig) =>
+    apiClient
+      .put<ApiEnvelope<T>>(url, body, config)
+      .then((res) => res.data.data),
+  patch: <T>(url: string, body?: unknown, config?: AxiosRequestConfig) =>
+    apiClient
+      .patch<ApiEnvelope<T>>(url, body, config)
+      .then((res) => res.data.data),
+  delete: <T>(url: string, config?: AxiosRequestConfig) =>
+    apiClient.delete<ApiEnvelope<T>>(url, config).then((res) => res.data.data),
 };

@@ -7,6 +7,8 @@ import {
   ToolbarDescription,
 } from '@/partials/common/toolbar';
 import { useAuth } from '@/auth/context/auth-context';
+import { usePermission } from '@/hooks/use-permission';
+import { PERMISSIONS } from '@/config/permissions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Lock } from 'lucide-react';
 import { toast } from 'sonner';
@@ -26,13 +28,14 @@ import { RoleDeleteDialog } from './components/role-delete-dialog';
 import { useMinDelay } from '@/hooks/use-min-delay';
 
 export function RolesPage() {
-  const { can, isAdmin, roles: userRoles, refreshProfile } = useAuth();
+  const { can, roles: userRoles, refreshProfile } = useAuth();
+  const { canEditPermissionMatrix } = usePermission();
 
-  const canView = can('role.read') || isAdmin;
-  const canManage = can('role.permission.manage') || isAdmin;
+  const canView = can(PERMISSIONS.ROLE_READ);
+  const canManage = canEditPermissionMatrix;
 
   // Selected active role
-  const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
+  const [selectedRoleId, setSelectedRoleId] = useState<any>(null);
 
   // Dialog states
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -99,27 +102,37 @@ export function RolesPage() {
 
     try {
       // Cache update + roles/menus invalidation are handled by the mutation hook
-      await updatePermissions.mutateAsync({ id: selectedRoleId, permissionIds });
+      await updatePermissions.mutateAsync({
+        roleId: String(selectedRoleId),
+        permissionIds: permissionIds.map(String),
+      });
 
       // If logged in user holds this role, refresh profile permissions
-      if (userRoles.includes(roleDetail.name)) {
+      const roleName = (roleDetail as any).role_name || (roleDetail as any).name;
+      const roleCode = (roleDetail as any).role_code || (roleDetail as any).code;
+      if (userRoles.includes(roleName) || userRoles.includes(roleCode)) {
         await refreshProfile();
       }
 
       toast.success(
-        `Permissions updated successfully for "${roleDetail.name}"!`,
+        `Đã cập nhật phân quyền cho vai trò "${roleName}"!`,
       );
     } catch (e) {
       const { code: serverCode, message } = parseApiError(
         e,
-        'An error occurred while updating permissions.',
+        'Có lỗi xảy ra khi cập nhật phân quyền.',
       );
       if (serverCode === 'ROLE_SELF_LOCKOUT') {
         toast.error(
-          'Cannot remove roles:manage permission from your own role to prevent system lockout.',
+          'Không thể gỡ quyền role.permission.manage khỏi vai trò của chính bạn.',
         );
-      } else if (serverCode === 'ROLE_IS_SYSTEM') {
-        toast.error('System roles cannot be modified.');
+      } else if (serverCode === 'PERMISSION_ESCALATION') {
+        toast.error('Không thể cấp quyền mà chính bạn không có.');
+      } else if (
+        serverCode === 'ROLE_PERMISSIONS_LOCKED' ||
+        serverCode === 'ROLE_IS_SYSTEM'
+      ) {
+        toast.error('Ma trận quyền của vai trò này đã bị khóa.');
       } else {
         toast.error(message);
       }
@@ -137,7 +150,7 @@ export function RolesPage() {
   };
 
   // Handler: After role creation, select the new role
-  const handleCreateSuccess = (newRoleId: number) => {
+  const handleCreateSuccess = (newRoleId: string | number) => {
     setSelectedRoleId(newRoleId);
   };
 
@@ -192,7 +205,7 @@ export function RolesPage() {
           {/* Left Column: Role List (4 cols on lg, 3 cols on xl) */}
           <div className="col-span-12 lg:col-span-4 xl:col-span-3 h-full min-h-0">
             <RoleList
-              roles={roles}
+              roles={roles as any}
               selectedRoleId={selectedRoleId}
               onSelectRole={setSelectedRoleId}
               onAddRole={() => setCreateDialogOpen(true)}
@@ -204,8 +217,8 @@ export function RolesPage() {
           {/* Right Column: Permission Matrix (8 cols on lg, 9 cols on xl) */}
           <div className="col-span-12 lg:col-span-8 xl:col-span-9 h-full min-h-0">
             <PermissionMatrix
-              roleDetail={roleDetail}
-              allPermissions={allPermissions}
+              roleDetail={roleDetail as any}
+              allPermissions={allPermissions as any}
               currentUserRoles={userRoles}
               canManage={canManage}
               isLoading={isMatrixLoading}
@@ -222,20 +235,20 @@ export function RolesPage() {
       <RoleCreateDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
-        allPermissions={allPermissions}
+        allPermissions={allPermissions as any}
         onSuccess={handleCreateSuccess}
       />
 
       <RoleEditDialog
         open={editDialogOpen}
         onOpenChange={setEditDialogOpen}
-        role={roleDetail}
+        role={roleDetail as any}
       />
 
       <RoleDeleteDialog
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
-        role={roleDetail}
+        role={roleDetail as any}
         onSuccess={handleDeleteSuccess}
       />
     </Container>

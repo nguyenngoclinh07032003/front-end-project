@@ -1,4 +1,4 @@
-import { useAuth } from '@/auth/context/auth-context';
+import { usePermission } from '@/hooks/use-permission';
 import {
   Toolbar,
   ToolbarDescription,
@@ -11,11 +11,9 @@ import { Container } from '@/components/common/container';
 import { UserTable } from './components/user-table';
 
 export function UsersPage() {
-  const { can, isAdmin, hasRole } = useAuth();
-  const canViewUsers =
-    isAdmin || hasRole('MANAGER') || can('user.read.all') || can('users:view');
+  const { canReadEmployees } = usePermission();
 
-  if (!canViewUsers) {
+  if (!canReadEmployees) {
     return (
       <Container width="fluid" className="flex flex-col gap-5 py-5">
         <Toolbar>

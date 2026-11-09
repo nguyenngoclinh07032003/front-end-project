@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
+import { usePermission } from '@/hooks/use-permission';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -21,11 +22,9 @@ import {
   Search,
   ShieldCheck,
   Trash2,
-  UserCircle,
   UserPlus,
   X,
 } from 'lucide-react';
-import { useNavigate } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardFooter, CardTable } from '@/components/ui/card';
@@ -96,15 +95,15 @@ function formatRelativeTime(dateString?: string | null): string {
 }
 
 export function UserTable() {
-  const navigate = useNavigate();
-  const { user: currentUser, profile: currentProfile, isAdmin } = useAuth();
-  const currentUserId = currentUser?.id || currentProfile?.id;
+  const { user: currentUser } = useAuth();
+  const currentUserId = currentUser?.id != null ? Number(currentUser.id) : undefined;
 
-  // Permission checks
-  const canCreate = isAdmin;
-  const canUpdate = isAdmin;
-  const canAssignRoles = isAdmin;
-  const canDelete = isAdmin;
+  const {
+    canCreateUser: canCreate,
+    canUnlockOrEditUser: canUpdate,
+    canAssignRole: canAssignRoles,
+    canDeleteAccount: canDelete,
+  } = usePermission();
 
   // Dialog States
   const [createOpen, setCreateOpen] = useState(false);
@@ -242,7 +241,7 @@ export function UserTable() {
     'font-normal text-accent-foreground text-xs uppercase tracking-wider select-none';
 
   // Define Columns
-  const baseColumns = useMemo<ColumnDef<UserListItem>[]>(
+  const baseColumns = useMemo<ColumnDef<any>[]>(
     () => [
       {
         id: 'full_name',
@@ -391,7 +390,7 @@ export function UserTable() {
               onClick={() => canAssignRoles && setRolesUser(user)}
               title={canAssignRoles ? 'Click to manage roles' : undefined}
             >
-              {roles.map((r) => (
+              {roles.map((r: any) => (
                 <Badge
                   key={r.id}
                   variant="secondary"
@@ -494,13 +493,6 @@ export function UserTable() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuItem
-                    onClick={() => navigate(`/users/${user.id}/profile`)}
-                  >
-                    <UserCircle className="size-4 mr-2 text-primary" /> Trang hồ
-                    sơ
-                  </DropdownMenuItem>
-
                   <DropdownMenuItem onClick={() => setDetailsUser(user)}>
                     <Eye className="size-4 mr-2" /> View Details
                   </DropdownMenuItem>
@@ -517,13 +509,13 @@ export function UserTable() {
                       disabled={isSelf}
                     >
                       <Power className="size-4 mr-2" />
-                      {user.isActive ? 'Lock Account' : 'Activate Account'}
+                      {user.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
                     </DropdownMenuItem>
                   )}
 
                   {canAssignRoles && (
                     <DropdownMenuItem onClick={() => setRolesUser(user)}>
-                      <ShieldCheck className="size-4 mr-2" /> Assign Roles
+                      <ShieldCheck className="size-4 mr-2" /> Gán vai trò
                     </DropdownMenuItem>
                   )}
 
@@ -531,7 +523,7 @@ export function UserTable() {
                     <DropdownMenuItem
                       onClick={() => setResetPasswordUser(user)}
                     >
-                      <KeyRound className="size-4 mr-2" /> Reset Password
+                      <KeyRound className="size-4 mr-2" /> Đặt lại mật khẩu
                     </DropdownMenuItem>
                   )}
 
@@ -542,7 +534,7 @@ export function UserTable() {
                         onClick={() => setDeleteUser(user)}
                         className="text-destructive focus:text-destructive"
                       >
-                        <Trash2 className="size-4 mr-2" /> Delete Account
+                        <Trash2 className="size-4 mr-2" /> Xoá vĩnh viễn
                       </DropdownMenuItem>
                     </>
                   )}
@@ -564,7 +556,7 @@ export function UserTable() {
         },
       },
     ],
-    [currentUserId, canUpdate, canAssignRoles, canCreate, canDelete, navigate],
+    [currentUserId, canUpdate, canAssignRoles, canCreate, canDelete],
   );
 
   const bulkFilters = { ...queryParams, page: undefined, limit: undefined };
@@ -582,7 +574,7 @@ export function UserTable() {
   const columns = canUpdate
     ? [bulkSelection.column, ...baseColumns]
     : baseColumns;
-  const table = useReactTable({
+  const table = useReactTable<any>({
     columns,
     data: items,
     pageCount: meta?.totalPages || -1,

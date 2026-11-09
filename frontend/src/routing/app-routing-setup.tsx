@@ -1,6 +1,8 @@
 import { AuthRouting } from '@/auth/auth-routing';
 import { OnboardingGuard } from '@/auth/components/onboarding-guard';
 import { RequireAuth } from '@/auth/require-auth';
+import { RequirePermission } from '@/auth/components/require-permission';
+import { PERMISSIONS } from '@/config/permissions';
 import { ErrorRouting } from '@/errors/error-routing';
 import { Demo1Layout } from '@/layouts/demo1/layout';
 import {
@@ -13,6 +15,7 @@ import {
   ViolationsPage,
 } from '@/pages/attendance_record/violations';
 import { ShopCustomersPage } from '@/pages/customers';
+import { AdminCustomersPage } from '@/pages/customers/admin-customers-page';
 import { Dashboards } from '@/pages/dashboards';
 import {
   InventoryIdentitiesPage,
@@ -30,7 +33,6 @@ import { SalaryConfigPage } from '@/pages/salaries';
 import { ServicesPage } from '@/pages/services/services-page';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
-import { AccountsPage } from '@/pages/users/accounts-page';
 import { Navigate, Route, Routes } from 'react-router';
 
 export function AppRoutingSetup() {
@@ -92,30 +94,82 @@ export function AppRoutingSetup() {
               path="/inventory/sales/*"
               element={<Navigate to="/product-management" replace />}
             />
-            {/* SHOP CUSTOMERS (KHÁCH HÀNG) */}
+            {/* HRMSS ADMIN ROUTES */}
+            <Route
+              path="/admin/employees"
+              element={
+                <RequirePermission code={PERMISSIONS.USER_READ_ALL}>
+                  <UsersPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/admin/customers"
+              element={
+                <RequirePermission code={PERMISSIONS.ACCOUNT_READ}>
+                  <AdminCustomersPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/admin/services"
+              element={
+                <RequirePermission code={PERMISSIONS.SERVICE_MANAGE}>
+                  <ServicesPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/admin/service-categories"
+              element={
+                <RequirePermission code={PERMISSIONS.CATEGORY_MANAGE}>
+                  <Navigate to="/admin/services?tab=categories" replace />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/admin/roles"
+              element={
+                <RequirePermission code={PERMISSIONS.ROLE_READ}>
+                  <RolesPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/admin/menus"
+              element={
+                <RequirePermission code={PERMISSIONS.MENU_MANAGE}>
+                  <MenuPage />
+                </RequirePermission>
+              }
+            />
+
+            {/* SHOP CUSTOMERS (KHÁCH HÀNG CỬA HÀNG) */}
             <Route path="/customers" element={<ShopCustomersPage />} />
-            {/* MENU MANAGEMENT PAGE */}
-            <Route path="/settings/menus" element={<MenuPage />} />
-            {/* USERS & COLLABORATORS MANAGEMENT (NHÂN SỰ) */}
-            <Route path="/users" element={<UsersPage />} />
-            <Route path="/accounts" element={<AccountsPage />} />
-            <Route path="/services" element={<ServicesPage />} />
+
+            {/* BACKWARD COMPATIBILITY REDIRECTS FOR LEGACY PATHS */}
+            <Route path="/settings/menus" element={<Navigate to="/admin/menus" replace />} />
+            <Route path="/users" element={<Navigate to="/admin/employees" replace />} />
+            <Route path="/accounts" element={<Navigate to="/admin/customers" replace />} />
+            <Route path="/services" element={<Navigate to="/admin/services" replace />} />
             <Route
               path="/service-categories"
-              element={<Navigate to="/services?tab=categories" replace />}
+              element={<Navigate to="/admin/service-categories" replace />}
             />
             <Route
               path="/services/manage"
-              element={<Navigate to="/services" replace />}
+              element={<Navigate to="/admin/services" replace />}
             />
             <Route
               path="/users/list"
-              element={<Navigate to="/users" replace />}
+              element={<Navigate to="/admin/employees" replace />}
             />
             <Route
               path="/users/new"
-              element={<Navigate to="/users" replace />}
+              element={<Navigate to="/admin/employees" replace />}
             />
+            <Route path="/roles" element={<Navigate to="/admin/roles" replace />} />
+
             {/* ATTENDANCE (CHẤM CÔNG & DUYỆT CA) */}
             <Route path="/attendance/me" element={<MyAttendancePage />} />
             <Route path="/attendance" element={<AttendancePage />} />
@@ -145,8 +199,6 @@ export function AppRoutingSetup() {
               path="/attendance/shifts"
               element={<Navigate to="/shifts" replace />}
             />
-            {/* ROLES & PERMISSIONS PAGE */}
-            <Route path="/roles" element={<RolesPage />} />
             {/* SALARIES CONFIG (CẤU HÌNH LƯƠNG) */}
             <Route path="/salaries/config" element={<SalaryConfigPage />} />
             <Route path="/salaries/config/" element={<SalaryConfigPage />} />

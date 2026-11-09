@@ -14,6 +14,8 @@ import {
 } from '@/components/ui/accordion-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UniversalIcon } from './universal-icon';
+import { Button } from '@/components/ui/button';
+import { AlertCircle, RefreshCw, ShieldAlert } from 'lucide-react';
 
 export function SidebarMenuSkeleton() {
   return (
@@ -70,7 +72,7 @@ export function SidebarMenuSkeleton() {
 }
 
 export function SidebarMenu({ items }: { items?: MenuConfig }) {
-  const { menuItems, isLoading } = useDynamicMenu();
+  const { menuItems, isLoading, isError, refetch } = useDynamicMenu();
   const { pathname } = useLocation();
   const { isActive } = useMenu(pathname);
 
@@ -79,7 +81,36 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
     return <SidebarMenuSkeleton />;
   }
 
+  // If menu fetch failed
+  if (!items && isError) {
+    return (
+      <div className="flex flex-col items-center justify-center p-4 text-center gap-2">
+        <AlertCircle className="size-6 text-destructive" />
+        <span className="text-xs text-muted-foreground">Không tải được menu</span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void refetch()}
+          className="h-7 text-xs flex items-center gap-1.5"
+        >
+          <RefreshCw className="size-3" />
+          Thử lại
+        </Button>
+      </div>
+    );
+  }
+
   const currentItems = items || menuItems;
+
+  // If empty menu (e.g. user has no permissions like TECHNICIAN/OFFICE_STAFF)
+  if (!items && currentItems.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center p-6 text-center gap-2 text-muted-foreground">
+        <ShieldAlert className="size-8 text-muted-foreground/60" />
+        <p className="text-xs font-medium">Bạn chưa được cấp quyền quản trị</p>
+      </div>
+    );
+  }
 
   const renderMenuItem = (item: MenuItem, index: number) => {
     // 1. Separator
@@ -125,9 +156,32 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
       );
     }
 
-    // 4. Leaf item (Link)
+    // 4. Leaf item (Link or External Link)
     const itemKey = item.key || item.path || `item-${index}`;
     const active = item.path ? isActive(item.path) : false;
+
+    if (item.isExternal && item.path) {
+      return (
+        <AccordionMenuItem key={itemKey} value={item.path} asChild>
+          <a
+            href={item.path}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full items-center gap-2"
+          >
+            {item.icon && (
+              <UniversalIcon icon={item.icon} className="size-4 shrink-0" />
+            )}
+            <span className="truncate">{item.title}</span>
+            {item.badge && (
+              <span className="ms-auto rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+                {item.badge}
+              </span>
+            )}
+          </a>
+        </AccordionMenuItem>
+      );
+    }
 
     return (
       <AccordionMenuItem key={itemKey} value={item.path || itemKey} asChild>

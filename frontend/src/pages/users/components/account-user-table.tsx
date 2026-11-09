@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { parseApiError } from '@/lib/api-error';
+import { usePermission } from '@/hooks/use-permission';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardFooter, CardTable } from '@/components/ui/card';
@@ -83,13 +84,13 @@ function formatRelativeTime(dateString?: string | null): string {
 
 export function AccountUserTable() {
   const navigate = useNavigate();
-  const { user: currentUser, profile: currentProfile, isAdmin } = useAuth();
+  const { user: currentUser, profile: currentProfile } = useAuth();
   const currentUserId = currentUser?.id || currentProfile?.id;
-
-  // Permission checks
-  const canCreate = isAdmin;
-  const canChangeStatus = isAdmin;
-  const canDelete = isAdmin;
+  const {
+    canCreateUser: canCreate,
+    canLockUser: canChangeStatus,
+    canDeleteAccount: canDelete,
+  } = usePermission();
 
   // Dialog States
   const [statusUser, setStatusUser] = useState<UserListItem | null>(null);
@@ -360,7 +361,9 @@ export function AccountUserTable() {
       },
       {
         id: 'actions',
-        header: () => <span className={headerClass}>Thao tác</span>,
+        header: () => (
+          <span className={`${headerClass} whitespace-nowrap`}>Thao tác</span>
+        ),
         cell: ({ row }) => {
           const user = row.original;
           const isSelf = user.id === currentUserId;
@@ -373,6 +376,7 @@ export function AccountUserTable() {
                     variant="ghost"
                     size="sm"
                     className="size-7 p-0 text-muted-foreground hover:text-foreground"
+                    aria-label={`Thao tác cho ${user.username}`}
                   >
                     <MoreHorizontal className="size-4" />
                   </Button>
@@ -423,7 +427,7 @@ export function AccountUserTable() {
                         onClick={() => setDeleteUser(user)}
                         className="text-destructive focus:text-destructive"
                       >
-                        <Trash2 className="size-4 mr-2" /> Delete Account
+                        <Trash2 className="size-4 mr-2" /> Xoá vĩnh viễn
                       </DropdownMenuItem>
                     </>
                   )}
@@ -433,10 +437,10 @@ export function AccountUserTable() {
           );
         },
         enableSorting: false,
-        size: 45,
+        size: 100,
         meta: {
-          headerClassName: 'w-[100px] min-w-[100px] text-right',
-          cellClassName: 'w-[45px] min-w-[40px] max-w-[50px] text-center',
+          headerClassName: 'w-[100px] min-w-[100px] text-center',
+          cellClassName: 'w-[100px] min-w-[100px] text-center',
           skeleton: (
             <div className="flex justify-center">
               <Skeleton className="size-6 rounded" />

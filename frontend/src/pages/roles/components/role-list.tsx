@@ -41,13 +41,13 @@ export function RoleList({
 }: Props) {
   const [searchTerm, setSearchTerm] = useState('');
 
-  const filteredRoles = roles.filter((role) => {
+  const filteredRoles = roles.filter((role: any) => {
     const term = searchTerm.toLowerCase().trim();
     if (!term) return true;
-    return (
-      role.name.toLowerCase().includes(term) ||
-      (role.description && role.description.toLowerCase().includes(term))
-    );
+    const name = (role.role_name || role.name || '').toLowerCase();
+    const code = (role.role_code || role.code || '').toLowerCase();
+    const desc = (role.description || '').toLowerCase();
+    return name.includes(term) || code.includes(term) || desc.includes(term);
   });
 
   return (
@@ -129,8 +129,13 @@ export function RoleList({
             )}
           </div>
         ) : (
-          filteredRoles.map((role) => {
-            const isSelected = role.id === selectedRoleId;
+          filteredRoles.map((role: any) => {
+            const isSelected = String(role.id) === String(selectedRoleId);
+            const roleName = role.role_name || formatRoleName(role.name || role.role_code);
+            const roleCode = role.role_code || role.name || role.code;
+            const isSystem = role.is_system ?? role.isSystem;
+            const userCount = role.user_count ?? role.userCount ?? 0;
+            const permCount = role.permission_count ?? role.permissionCount ?? (role.permission_ids?.length || 0);
 
             return (
               <div
@@ -145,14 +150,14 @@ export function RoleList({
                 <div className="flex items-start justify-between gap-1.5">
                   <div className="flex flex-col min-w-0">
                     <span className="font-semibold text-foreground text-xs leading-snug truncate">
-                      {formatRoleName(role.name)}
+                      {roleName}
                     </span>
                     <span className="font-mono text-[10px] text-muted-foreground truncate">
-                      @{role.name}
+                      @{roleCode}
                     </span>
                   </div>
 
-                  {role.isSystem && (
+                  {isSystem && (
                     <Badge
                       variant="primary"
                       appearance="light"
@@ -174,22 +179,22 @@ export function RoleList({
                 <div className="flex items-center gap-2 pt-0.5 text-[10px]">
                   <span
                     className="inline-flex items-center gap-1 text-muted-foreground"
-                    title={`${role.userCount} người dùng đang gắn vai trò này`}
+                    title={`${userCount} người dùng đang gắn vai trò này`}
                   >
                     <Users className="size-2.5" />
                     <strong className="text-foreground font-medium font-mono">
-                      {role.userCount}
+                      {userCount}
                     </strong>{' '}
                     người
                   </span>
                   <span className="text-muted-foreground/40">•</span>
                   <span
                     className="inline-flex items-center gap-1 text-muted-foreground"
-                    title={`${role.permissionCount} quyền được phân bổ`}
+                    title={`${permCount} quyền được phân bổ`}
                   >
                     <Key className="size-2.5" />
                     <strong className="text-foreground font-medium font-mono">
-                      {role.permissionCount}
+                      {permCount}
                     </strong>{' '}
                     quyền
                   </span>

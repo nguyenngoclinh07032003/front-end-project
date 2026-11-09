@@ -1,40 +1,20 @@
-import { z } from 'zod';
+import {
+  CreateRoleFormSchema,
+  UpdateRoleFormSchema,
+} from '@/schemas/role.schemas';
 
-export const createRoleSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, 'Role key must be between 2 and 50 characters')
-    .max(50, 'Role key must be between 2 and 50 characters')
-    .regex(
-      /^[a-z][a-z0-9_]*$/,
-      'Must start with a lowercase letter and contain only lowercase letters, numbers, and underscores',
-    ),
-  description: z
-    .string()
-    .trim()
-    .max(255, 'Description cannot exceed 255 characters')
-    .optional(),
-  permissionIds: z.array(z.number()),
-});
+export {
+  CreateRoleFormSchema,
+  UpdateRoleFormSchema,
+  RoleCodeSchema,
+  RoleSchema,
+  PermissionSchema,
+  type CreateRoleFormValues,
+  type UpdateRoleFormValues,
+  type Role,
+  type Permission,
+} from '@/schemas/role.schemas';
 
-export type CreateRoleFormValues = z.infer<typeof createRoleSchema>;
-
-export const updateRoleSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, 'Role key must be between 2 and 50 characters')
-    .max(50, 'Role key must be between 2 and 50 characters')
-    .regex(
-      /^[a-z][a-z0-9_]*$/,
-      'Must start with a lowercase letter and contain only lowercase letters, numbers, and underscores',
-    ),
-  description: z
-    .string()
-    .trim()
-    .max(255, 'Description cannot exceed 255 characters')
-    .optional(),
-});
-
-export type UpdateRoleFormValues = z.infer<typeof updateRoleSchema>;
+// Backward compatibility aliases
+export const createRoleSchema = CreateRoleFormSchema;
+export const updateRoleSchema = UpdateRoleFormSchema;

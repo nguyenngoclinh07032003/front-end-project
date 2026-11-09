@@ -1,20 +1,51 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LOCAL_ERROR_META, useInvalidate } from '@/hooks/use-invalidate';
 import { queryKeys } from '@/lib/query-keys';
-import type { CreateMenuItemDto, UpdateMenuItemDto } from '../types';
-import { menusApi, type MenuOrderItem } from './menus.api';
+import {
+  MenuAdminNode,
+  MenuAdminRow,
+  MenuFormValues,
+} from '@/schemas/menu.schemas';
+import { menusApi, type MenuOrderItem, type MenuPayload } from './menus.api';
 
-/*
- * Dependency map:
- * - menus.all → admin tree + sidebar (['menus','sidebar',...]) + permission options
- *
- * The menu page renders its own error toasts → LOCAL_ERROR_META.
- */
+/** Helper map: Form values -> Backend snake_case payload */
+export function toMenuPayload(form: MenuFormValues): MenuPayload {
+  return {
+    menu_key: form.menu_key,
+    type: form.type,
+    title: form.title,
+    path: form.path,
+    icon: form.icon,
+    permission_id: form.permission_id,
+    parent_id: form.parent_id,
+    sort_order: form.sort_order,
+    is_active: form.is_active,
+    is_external: form.is_external,
+    is_collapse: form.is_collapse,
+  };
+}
+
+/** Helper map: Backend node -> Form values */
+export function toMenuForm(row: MenuAdminNode | MenuAdminRow): MenuFormValues {
+  return {
+    menu_key: row.key,
+    type: row.type,
+    title: row.title,
+    path: row.path,
+    icon: row.icon,
+    permission_id: row.permissionId,
+    parent_id: row.parentId,
+    sort_order: row.sortOrder,
+    is_active: row.isActive,
+    is_external: row.isExternal,
+    is_collapse: row.isCollapse,
+  };
+}
 
 export function useCreateMenuItem() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (dto: CreateMenuItemDto) => menusApi.create(dto),
+    mutationFn: (dto: MenuPayload) => menusApi.create(dto),
     onSuccess: () => invalidate(queryKeys.menus.all),
     meta: LOCAL_ERROR_META,
   });
@@ -23,8 +54,13 @@ export function useCreateMenuItem() {
 export function useUpdateMenuItem() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, dto }: { id: number; dto: UpdateMenuItemDto | { isActive: boolean } }) =>
-      menusApi.update(id, dto),
+    mutationFn: ({
+      id,
+      dto,
+    }: {
+      id: string | number;
+      dto: MenuPayload;
+    }) => menusApi.update(id, dto),
     onSuccess: () => invalidate(queryKeys.menus.all),
     meta: LOCAL_ERROR_META,
   });
@@ -32,9 +68,12 @@ export function useUpdateMenuItem() {
 
 export function useReorderMenu() {
   const invalidate = useInvalidate();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (items: MenuOrderItem[]) => menusApi.reorder(items),
-    // onSettled: on a rejected drop the tree must snap back to server order
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: queryKeys.menus.list({ scope: 'admin' }) });
+    },
     onSettled: () => invalidate(queryKeys.menus.all),
     meta: LOCAL_ERROR_META,
   });
@@ -43,7 +82,7 @@ export function useReorderMenu() {
 export function useDeleteMenuItem() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (id: number) => menusApi.remove(id),
+    mutationFn: (id: string | number) => menusApi.remove(id),
     onSettled: () => invalidate(queryKeys.menus.all),
     meta: LOCAL_ERROR_META,
   });

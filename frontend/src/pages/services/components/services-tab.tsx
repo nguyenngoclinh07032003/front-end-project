@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useAuth } from '@/auth/context/auth-context';
+import { usePermission } from '@/hooks/use-permission';
 import {
   Ban,
   Eye,
@@ -53,8 +53,7 @@ const currency = new Intl.NumberFormat('vi-VN', {
 });
 
 export function ServicesTab() {
-  const { isAdmin, hasRole } = useAuth();
-  const managementAllowed = isAdmin || hasRole('MANAGER');
+  const { canManageServices: managementAllowed } = usePermission();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [page, setPage] = useState(1);

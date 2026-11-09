@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, Loader2, ShieldPlus, Sparkles } from 'lucide-react';
+import { AlertCircle, Loader2, ShieldPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
@@ -18,20 +18,17 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-  CreateRoleDto,
-  generateRoleKeyFromDescription,
-  MODULE_NAMES,
-  PERMISSION_METADATA,
-  PermissionItem,
-} from '../types';
-import { createRoleSchema, CreateRoleFormValues } from '../schemas';
+  CreateRoleFormSchema,
+  CreateRoleFormValues,
+} from '@/schemas/role.schemas';
+import { PermissionItem } from '../types';
 import { useCreateRole } from '../api';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   allPermissions: PermissionItem[];
-  onSuccess?: (newRoleId: number) => void;
+  onSuccess?: (newRoleId: number | string) => void;
 }
 
 export function RoleCreateDialog({
@@ -40,11 +37,11 @@ export function RoleCreateDialog({
   allPermissions,
   onSuccess,
 }: Props) {
-  const [isNameManuallyEdited, setIsNameManuallyEdited] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const createRole = useCreateRole();
 
   const {
+    register,
     handleSubmit,
     setValue,
     watch,
@@ -52,71 +49,62 @@ export function RoleCreateDialog({
     setError,
     formState: { errors, isSubmitting },
   } = useForm<CreateRoleFormValues>({
-    resolver: zodResolver(createRoleSchema) as any,
+    resolver: zodResolver(CreateRoleFormSchema) as any,
     defaultValues: {
-      name: '',
+      role_code: '',
+      role_name: '',
       description: '',
-      permissionIds: [],
+      permission_ids: [],
     },
   });
 
-  const watchedDescription = watch('description');
-  const watchedName = watch('name');
-  const selectedPermissionIds = watch('permissionIds') || [];
+  const selectedPermissionIds = watch('permission_ids') || [];
 
   const handleClose = (newOpen: boolean) => {
     if (!newOpen) {
       reset();
-      setIsNameManuallyEdited(false);
       setErrorMsg('');
     }
     onOpenChange(newOpen);
   };
 
-  const handleDescriptionChange = (val: string) => {
-    setValue('description', val);
-    if (!isNameManuallyEdited) {
-      const suggested = generateRoleKeyFromDescription(val);
-      setValue('name', suggested);
-    }
-  };
-
-  const togglePermission = (id: number) => {
-    const current = selectedPermissionIds;
-    const next = current.includes(id)
-      ? current.filter((item) => item !== id)
-      : [...current, id];
-    setValue('permissionIds', next);
+  const togglePermission = (id: string | number) => {
+    const idStr = String(id);
+    const next = selectedPermissionIds.includes(idStr)
+      ? selectedPermissionIds.filter((item) => item !== idStr)
+      : [...selectedPermissionIds, idStr];
+    setValue('permission_ids', next);
   };
 
   const onSubmit = async (values: CreateRoleFormValues) => {
     setErrorMsg('');
 
     try {
-      const payload: CreateRoleDto = {
-        name: values.name.trim(),
-        ...(values.description?.trim() ? { description: values.description.trim() } : {}),
-        ...(values.permissionIds && values.permissionIds.length > 0
-          ? { permissionIds: values.permissionIds }
-          : {}),
+      const payload: CreateRoleFormValues = {
+        role_code: values.role_code.trim().toUpperCase(),
+        role_name: values.role_name.trim(),
+        description: values.description?.trim() || null,
+        permission_ids: values.permission_ids || [],
       };
 
       const res = await createRole.mutateAsync(payload);
-      toast.success(`Role "${res.name}" created successfully!`);
+      toast.success(
+        `Đã tạo vai trò "${res.role_name || res.role_code}" thành công!`,
+      );
       onSuccess?.(res.id);
       handleClose(false);
     } catch (e) {
-      const { code: serverCode, status, message } = parseApiError(
-        e,
-        'An error occurred while creating the role.',
-      );
-      if (serverCode === 'DUPLICATE_RESOURCE' || status === 409) {
-        setError('name', { message: 'A role with this key already exists' });
-        setErrorMsg(
-          'Role key already in use. Please choose a different identifier.',
-        );
+      const parsed = parseApiError(e, 'Có lỗi xảy ra khi tạo vai trò.');
+      if (parsed.errors) {
+        Object.entries(parsed.errors).forEach(([field, message]) => {
+          setError(field as any, { message });
+        });
+      }
+      if (parsed.code === 'ROLE_CODE_EXISTS' || parsed.status === 409) {
+        setError('role_code', { message: 'Mã vai trò đã tồn tại.' });
+        setErrorMsg('Mã vai trò đã tồn tại. Vui lòng chọn mã khác.');
       } else {
-        setErrorMsg(message);
+        setErrorMsg(parsed.message);
       }
     }
   };
@@ -139,11 +127,14 @@ export function RoleCreateDialog({
             Tạo vai trò mới
           </DialogTitle>
           <DialogDescription>
-            Xác định một vai trò tùy chỉnh mới với cách đặt tên khóa rõ ràng cùng các quyền hạn ban đầu.
+            Định nghĩa vai trò mới và phân quyền hạn ban đầu.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col flex-1 overflow-hidden">
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="flex flex-col flex-1 overflow-hidden"
+        >
           <DialogBody className="space-y-4 p-6 overflow-y-auto flex-1 text-xs">
             {errorMsg && (
               <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-xs text-destructive">
@@ -152,111 +143,100 @@ export function RoleCreateDialog({
               </div>
             )}
 
-            {/* Description (Primary UI Input) */}
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-xs font-semibold">
-                Mô tả vai trò / Tiêu đề hiển thị *
-              </Label>
-              <Input
-                value={watchedDescription || ''}
-                onChange={(e) => handleDescriptionChange(e.target.value)}
-                placeholder="e.g. Quản lý kho, Kế toán trưởng"
-                className="h-9 text-xs"
-                disabled={isSubmitting}
-                autoFocus
-              />
-              <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                <Sparkles className="size-3 text-primary shrink-0" />
-                Hãy nhập mô tả bằng ngôn ngữ tự nhiên để tự động tạo khóa hệ thống hợp lệ bên dưới.
-              </span>
-            </div>
-
-            {/* Role Key (System Identifier) */}
-            <div className="flex flex-col gap-1.5 p-3.5 rounded-xl bg-muted/20 border border-border">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold uppercase tracking-wider">
-                  Khóa vai trò (Định danh hệ thống) <span className="text-destructive">*</span>
+            <div className="grid grid-cols-2 gap-4">
+              {/* Role Code */}
+              <div className="space-y-1.5">
+                <Label htmlFor="role_code" className="text-xs font-semibold">
+                  Mã vai trò <span className="text-destructive">*</span>
                 </Label>
-                <span className="text-[11px] text-muted-foreground font-mono">
-                  ^[a-z][a-z0-9_]*$
-                </span>
+                <Input
+                  id="role_code"
+                  {...register('role_code')}
+                  placeholder="VD: KE_TOAN, QUAN_KHO"
+                  className="font-mono uppercase text-xs"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Chữ in hoa, số, &quot;_&quot; (2-40 ký tự), bắt đầu bằng chữ.
+                </p>
+                {errors.role_code && (
+                  <p className="text-xs text-destructive">
+                    {errors.role_code.message}
+                  </p>
+                )}
               </div>
 
-              <Input
-                value={watchedName || ''}
-                onChange={(e) => {
-                  setValue('name', e.target.value.toLowerCase().replace(/\s+/g, '_'));
-                  setIsNameManuallyEdited(true);
-                }}
-                placeholder="e.g. quan_ly_kho"
-                className={`font-mono text-xs h-9 bg-background ${
-                  errors.name ? 'border-destructive focus-visible:ring-destructive/30' : ''
-                }`}
-                disabled={isSubmitting}
-              />
+              {/* Role Name */}
+              <div className="space-y-1.5">
+                <Label htmlFor="role_name" className="text-xs font-semibold">
+                  Tên hiển thị <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="role_name"
+                  {...register('role_name')}
+                  placeholder="VD: Kế toán, Quản lý kho"
+                  className="text-xs"
+                />
+                {errors.role_name && (
+                  <p className="text-xs text-destructive">
+                    {errors.role_name.message}
+                  </p>
+                )}
+              </div>
+            </div>
 
-              {errors.name ? (
-                <span className="text-[11px] text-destructive font-medium">
-                  {errors.name.message}
-                </span>
-              ) : (
-                <span className="text-[11px] text-muted-foreground">
-                  Định danh duy nhất, không thể thay đổi, được sử dụng trong các bước kiểm tra quyền và các điểm cuối API.
-                </span>
+            {/* Description */}
+            <div className="space-y-1.5">
+              <Label htmlFor="description" className="text-xs font-semibold">
+                Mô tả vai trò
+              </Label>
+              <Input
+                id="description"
+                {...register('description')}
+                placeholder="Mô tả trách nhiệm của vai trò..."
+                className="text-xs"
+              />
+              {errors.description && (
+                <p className="text-xs text-destructive">
+                  {errors.description.message}
+                </p>
               )}
             </div>
 
-            {/* Initial Permissions Selection */}
-            <div className="flex flex-col gap-2 pt-2">
+            {/* Permissions Selection */}
+            <div className="space-y-2 pt-2 border-t border-border">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold">
-                  Các quyền ban đầu ({selectedPermissionIds.length} mục đã chọn)
+                  Cấp quyền ban đầu ({selectedPermissionIds.length} đã chọn)
                 </Label>
-                <span className="text-[11px] text-muted-foreground">
-                  Bạn có thể tinh chỉnh quyền hạn bất cứ lúc nào trong ma trận.
-                </span>
               </div>
 
-              <div className="border border-border rounded-xl p-3 max-h-60 overflow-y-auto space-y-4 bg-muted/10">
-                {Object.keys(permissionsByModule).length === 0 ? (
-                  <p className="text-center text-muted-foreground text-xs py-4">
-                    Không tìm thấy quyền hạn.
-                  </p>
-                ) : (
-                  Object.entries(permissionsByModule).map(([mod, perms]) => (
-                    <div key={mod} className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-xs text-foreground uppercase tracking-wider">
-                          {MODULE_NAMES[mod] || mod}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground font-mono">
-                          {perms.filter((p) => selectedPermissionIds.includes(p.id)).length} /{' '}
-                          {perms.length}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="space-y-4 max-h-64 overflow-y-auto pr-2 border rounded-md p-3">
+                {Object.entries(permissionsByModule).map(
+                  ([moduleName, perms]) => (
+                    <div key={moduleName} className="space-y-1.5">
+                      <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                        {moduleName}
+                      </h4>
+                      <div className="grid grid-cols-2 gap-2">
                         {perms.map((p) => {
-                          const isChecked = selectedPermissionIds.includes(p.id);
-                          const meta = PERMISSION_METADATA[p.code];
+                          const pIdStr = String(p.id);
+                          const isChecked =
+                            selectedPermissionIds.includes(pIdStr);
                           return (
                             <label
-                              key={p.id}
-                              className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer select-none transition-colors ${
-                                isChecked
-                                  ? 'bg-primary/10 border-primary/40 text-primary font-medium'
-                                  : 'bg-background border-border hover:bg-muted/50 text-foreground'
-                              }`}
+                              key={pIdStr}
+                              className="flex items-start gap-2 p-1.5 rounded hover:bg-muted/50 cursor-pointer text-xs"
                             >
                               <Checkbox
                                 checked={isChecked}
-                                onCheckedChange={() => togglePermission(p.id)}
+                                onCheckedChange={() => togglePermission(pIdStr)}
                               />
-                              <div className="flex flex-col min-w-0">
-                                <span className="capitalize truncate leading-tight">
-                                  {meta?.title || p.action}
-                                </span>
-                                <span className="text-[9px] text-muted-foreground font-mono truncate">
+                              <div className="flex flex-col">
+                                <span className="font-medium text-foreground">
                                   {p.code}
+                                </span>
+                                <span className="text-[11px] text-muted-foreground">
+                                  {(p as any).description || (p as any).name || p.code}
                                 </span>
                               </div>
                             </label>
@@ -264,27 +244,29 @@ export function RoleCreateDialog({
                         })}
                       </div>
                     </div>
-                  ))
+                  ),
                 )}
               </div>
             </div>
           </DialogBody>
 
-          <DialogFooter className="p-4 border-t border-border flex gap-2">
+          <DialogFooter className="p-4 border-t border-border bg-muted/20">
             <Button
               type="button"
               variant="outline"
+              size="sm"
               onClick={() => handleClose(false)}
               disabled={isSubmitting}
             >
-              Huỷ
+              Hủy
             </Button>
             <Button
               type="submit"
+              size="sm"
               disabled={isSubmitting}
-              className="gap-1.5"
+              className="flex items-center gap-1.5"
             >
-              {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+              {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}
               Tạo vai trò
             </Button>
           </DialogFooter>

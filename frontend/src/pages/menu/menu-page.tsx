@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAuth } from '@/auth/context/auth-context';
+import { usePermission } from '@/hooks/use-permission';
 import {
   Toolbar,
   ToolbarActions,
@@ -34,27 +34,28 @@ import {
 } from './api';
 
 export function MenuPage() {
-  const { can, hasRole, isAdmin } = useAuth();
+  const { canManageMenu } = usePermission();
   const createMutation = useCreateMenuItem();
   const updateMutation = useUpdateMenuItem();
   const reorderMutation = useReorderMenu();
   const deleteMutation = useDeleteMenuItem();
 
-  const canManage = can('menus:manage') || hasRole('admin') || isAdmin;
+  const canManage = canManageMenu;
 
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<any>(null);
   const [isCreateMode, setIsCreateMode] = useState(false);
-  const [createParentId, setCreateParentId] = useState<number | null>(null);
-  const [deleteItem, setDeleteItem] = useState<AdminMenuItem | null>(null);
+  const [createParentId, setCreateParentId] = useState<any>(null);
+  const [deleteItem, setDeleteItem] = useState<any>(null);
 
   const {
-    data: menuTree = [] as AdminMenuItem[],
+    data: menuTree = [],
     isLoading: isTreeLoading,
     isFetching: isTreeFetching,
     refetch: refetchTree,
   } = useAdminMenuTree();
 
-  const { data: permissions = [], isLoading: isPermsLoading } = useMenuPermissionOptions();
+  const { data: permissions = [], isLoading: isPermsLoading } =
+    useMenuPermissionOptions();
 
   // Minimum duration skeleton handling (initial load: 800ms, refresh: 650ms)
   const { showInitialSkeleton, isTableLoading: isPageRefreshing } = useMinDelay({
@@ -67,23 +68,25 @@ export function MenuPage() {
     },
   });
 
-  const selectedItem = selectedId ? findItemInTree(menuTree, selectedId) : null;
+  const selectedItem = selectedId
+    ? findItemInTree(menuTree as any, selectedId)
+    : null;
 
   useEffect(() => {
     if (!selectedId && menuTree.length > 0 && !isCreateMode) {
-      setSelectedId(menuTree[0].id);
+      setSelectedId((menuTree[0] as any).id);
     }
   }, [menuTree, selectedId, isCreateMode]);
 
-  const handleSelectItem = (item: AdminMenuItem) => {
+  const handleSelectItem = (item: any) => {
     setSelectedId(item.id);
     setIsCreateMode(false);
   };
 
-  const handleOpenCreate = (targetParentId?: number | null) => {
+  const handleOpenCreate = (targetParentId?: any) => {
     setIsCreateMode(true);
     setCreateParentId(
-      targetParentId ?? (selectedItem ? selectedItem.parentId : null),
+      targetParentId ?? (selectedItem ? (selectedItem as any).parentId : null),
     );
   };
 
@@ -92,26 +95,67 @@ export function MenuPage() {
   };
 
   const handleSaveCreate = async (dto: CreateMenuItemDto) => {
-    const res = await createMutation.mutateAsync(dto);
-    toast.success('Menu item created successfully.');
+    const payload = {
+      menu_key: dto.key,
+      parent_id: dto.parentId != null ? String(dto.parentId) : null,
+      type: dto.type,
+      title: dto.title ?? null,
+      path: dto.path ?? null,
+      icon: dto.icon ?? null,
+      permission_id: dto.permissionId != null ? String(dto.permissionId) : null,
+      sort_order: dto.sortOrder,
+      is_active: dto.isActive ?? true,
+      is_external: dto.isExternal ?? false,
+      is_collapse: dto.isCollapse ?? false,
+      collapse_title: dto.collapseTitle ?? null,
+      expand_title: dto.expandTitle ?? null,
+    };
+    const res = await createMutation.mutateAsync(payload);
+    toast.success('Đã tạo mục menu thành công.');
     setIsCreateMode(false);
     if (res?.id) {
-      setSelectedId(res.id);
+      setSelectedId(res.id as any);
     }
   };
 
   const handleSaveUpdate = async (id: number, dto: UpdateMenuItemDto) => {
-    await updateMutation.mutateAsync({ id, dto });
-    toast.success('Menu item changes saved.');
+    const payload = {
+      parent_id:
+        dto.parentId !== undefined
+          ? dto.parentId != null
+            ? String(dto.parentId)
+            : null
+          : undefined,
+      type: dto.type,
+      title: dto.title,
+      path: dto.path,
+      icon: dto.icon,
+      permission_id:
+        dto.permissionId !== undefined
+          ? dto.permissionId != null
+            ? String(dto.permissionId)
+            : null
+          : undefined,
+      is_active: dto.isActive,
+      is_external: dto.isExternal,
+      is_collapse: dto.isCollapse,
+      collapse_title: dto.collapseTitle,
+      expand_title: dto.expandTitle,
+    };
+    await updateMutation.mutateAsync({ id, dto: payload });
+    toast.success('Đã lưu thay đổi mục menu.');
   };
 
   const handleToggleActive = async (item: AdminMenuItem) => {
     const nextActive = !item.isActive;
-    await updateMutation.mutateAsync({ id: item.id, dto: { isActive: nextActive } });
+    await updateMutation.mutateAsync({
+      id: item.id,
+      dto: { is_active: nextActive },
+    });
     toast.success(
       nextActive
-        ? `Enabled display for "${item.title || item.key}" in menu.`
-        : `Hidden "${item.title || item.key}" from menu.`,
+        ? `Đã bật hiển thị cho "${item.title || item.key}".`
+        : `Đã tắt hiển thị cho "${item.title || item.key}".`,
     );
   };
 
@@ -153,8 +197,8 @@ export function MenuPage() {
   };
 
   const handleSwitchToDeactivate = async (item: AdminMenuItem) => {
-    await updateMutation.mutateAsync({ id: item.id, dto: { isActive: false } });
-    toast.success(`Hidden "${item.title || item.key}" from menu.`);
+    await updateMutation.mutateAsync({ id: item.id, dto: { is_active: false } });
+    toast.success(`Đã ẩn "${item.title || item.key}" khỏi menu.`);
   };
 
   if (!canManage) {
@@ -230,11 +274,11 @@ export function MenuPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5">
             <MenuTree
-              items={menuTree}
-              selectedItem={selectedItem}
+              items={menuTree as any}
+              selectedItem={selectedItem as any}
               onSelect={handleSelectItem}
               onOpenCreate={handleOpenCreate}
-              onReorder={handleReorder}
+              onReorder={handleReorder as any}
               isReordering={isTreeFetching}
             />
           </div>
@@ -245,9 +289,9 @@ export function MenuPage() {
                   ? `create-${createParentId ?? 'root'}`
                   : `edit-${selectedId ?? 'none'}`
               }
-              item={selectedItem}
-              treeData={menuTree}
-              permissions={permissions}
+              item={selectedItem as any}
+              treeData={menuTree as any}
+              permissions={permissions as any}
               isCreateMode={isCreateMode}
               createParentId={createParentId}
               onSaveCreate={handleSaveCreate}
@@ -265,8 +309,8 @@ export function MenuPage() {
         item={deleteItem}
         open={Boolean(deleteItem)}
         onOpenChange={(open) => !open && setDeleteItem(null)}
-        onConfirmDelete={handleConfirmDelete}
-        onSwitchToDeactivate={handleSwitchToDeactivate}
+        onConfirmDelete={handleConfirmDelete as any}
+        onSwitchToDeactivate={handleSwitchToDeactivate as any}
       />
     </Container>
   );

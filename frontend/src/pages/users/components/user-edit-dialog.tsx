@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react';
-import { parseApiError } from '@/lib/api-error';
+import {
+  AlertCircle,
+  Building,
+  ChevronDown,
+  ChevronUp,
+  CreditCard,
+  Edit3,
+  Image as ImageIcon,
+  Info,
+  Landmark,
+  Loader2,
+  MapPin,
+  Phone,
+} from 'lucide-react';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Dialog,
   DialogBody,
@@ -14,6 +26,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -22,22 +36,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Edit3,
-  Loader2,
-  AlertCircle,
-  Info,
-  ChevronDown,
-  ChevronUp,
-  Phone,
-  CreditCard,
-  MapPin,
-  Building,
-  Landmark,
-  Image as ImageIcon,
-} from 'lucide-react';
-import { UpdateUserDto, UserListItem } from '../types';
+  usePositions,
+  useUpdateUser,
+  useUpdateUserStatus,
+  useUserDetail,
+} from '../api';
 import { updateUserSchema } from '../schemas';
-import { usePositions, useUpdateUser, useUserDetail } from '../api';
+import { EmploymentStatus, UpdateUserDto, UserListItem } from '../types';
 
 interface Props {
   user: UserListItem | null;
@@ -54,6 +59,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   const [department, setDepartment] = useState('');
   const [positionId, setPositionId] = useState<string>('');
   const [hireDate, setHireDate] = useState('');
+  const [employmentStatus, setEmploymentStatus] = useState<
+    EmploymentStatus | ''
+  >('');
 
   // Profile fields
   const [phone, setPhone] = useState('');
@@ -71,7 +79,8 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   const [detailedUser, setDetailedUser] = useState<UserListItem | null>(null);
 
   const updateMutation = useUpdateUser();
-  const isSubmitting = updateMutation.isPending;
+  const statusMutation = useUpdateUserStatus();
+  const isSubmitting = updateMutation.isPending || statusMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -111,6 +120,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     setEmail(data.email || '');
     setEmployeeCode(data.employeeCode || '');
     setDepartment(data.department || '');
+    setEmploymentStatus(data.employmentStatus || '');
     setPositionId(data.positionId ? String(data.positionId) : '');
     setHireDate(data.hireDate ? data.hireDate.substring(0, 10) : '');
 
@@ -122,14 +132,16 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     setPhone(profile?.phone || '');
     setAvatarUrl(profile?.avatarUrl || '');
     setIdCardNumber(profile?.idCardNumber || '');
-    setDateOfBirth(profile?.dateOfBirth ? profile.dateOfBirth.substring(0, 10) : '');
+    setDateOfBirth(
+      profile?.dateOfBirth ? profile.dateOfBirth.substring(0, 10) : '',
+    );
     setAddress(profile?.address || '');
     setBankAccount(profile?.bankAccount || '');
     setBankName(profile?.bankName || '');
   }, [open, user, detail, isDetailError, isFetchingDetail, filledForUserId]);
 
   const handleSubmit = async () => {
-    if (!user) return;
+    if (!user || isSubmitting || isLoadingDetail) return;
     setErrorMsg('');
     setFieldErrors({});
 
@@ -228,7 +240,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       hasChanges = true;
     }
 
-    const trimmedHireDate = hireDate.trim() ? hireDate.trim().substring(0, 10) : '';
+    const trimmedHireDate = hireDate.trim()
+      ? hireDate.trim().substring(0, 10)
+      : '';
     const origHireDate = detailedUser?.hireDate
       ? detailedUser.hireDate.substring(0, 10)
       : '';
@@ -280,14 +294,47 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       }
     }
 
-    if (!hasChanges) {
+    const statusChanged = Boolean(
+      employmentStatus && employmentStatus !== detailedUser?.employmentStatus,
+    );
+    if (!hasChanges && !statusChanged) {
       toast.info('No changes to save');
       onOpenChange(false);
       return;
     }
 
     try {
-      await updateMutation.mutateAsync({ id: user.id, dto: payload });
+      if (hasChanges) {
+        await updateMutation.mutateAsync({ id: user.id, dto: payload });
+        // Retain the saved baseline if the separate status request fails.
+        setDetailedUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...payload,
+                fullName: payload.fullName ?? prev.fullName,
+                profile: payload.profile
+                  ? { ...prev.profile, ...payload.profile }
+                  : prev.profile,
+              }
+            : prev,
+        );
+      }
+      if (statusChanged && employmentStatus) {
+        try {
+          await statusMutation.mutateAsync({
+            id: user.id,
+            dto: { employmentStatus },
+          });
+        } catch (err) {
+          setErrorMsg(
+            (hasChanges
+              ? 'Thông tin nhân viên đã lưu, nhưng trạng thái làm việc chưa cập nhật. '
+              : '') + parseApiError(err).message,
+          );
+          return;
+        }
+      }
       toast.success('Employee updated successfully!');
       onSuccess?.();
       onOpenChange(false);
@@ -306,7 +353,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
             errs.employeeCode = 'This employee code is already in use';
         }
         setFieldErrors(errs);
-        setErrorMsg('Duplicate information detected. Please check the highlighted fields.');
+        setErrorMsg(
+          'Duplicate information detected. Please check the highlighted fields.',
+        );
       } else {
         setErrorMsg(error.message);
       }
@@ -316,15 +365,24 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   if (!user) return null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!isSubmitting) onOpenChange(next);
+      }}
+    >
+      <DialogContent
+        showCloseButton={!isSubmitting}
+        className="max-w-2xl max-h-[90vh] flex flex-col p-0"
+      >
         <DialogHeader className="p-6 pb-2">
           <DialogTitle className="flex items-center gap-2">
             <Edit3 className="size-5 text-primary" />
             Edit Employee Details
           </DialogTitle>
           <DialogDescription>
-            Update job information and employee profile. Only changed fields will be submitted.
+            Update job information and employee profile. Only changed fields
+            will be submitted.
           </DialogDescription>
         </DialogHeader>
 
@@ -420,7 +478,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
 
                   {/* Employee Code */}
                   <div className="flex flex-col gap-1">
-                    <Label className="text-xs font-semibold">Employee Code</Label>
+                    <Label className="text-xs font-semibold">
+                      Employee Code
+                    </Label>
                     <Input
                       value={employeeCode}
                       onChange={(e) => {
@@ -489,6 +549,33 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                     </Select>
                   </div>
 
+                  <div className="flex flex-col gap-1">
+                    <Label className="text-xs font-semibold">
+                      Trạng thái làm việc
+                    </Label>
+                    <Select
+                      value={employmentStatus}
+                      onValueChange={(value) =>
+                        setEmploymentStatus(value as EmploymentStatus)
+                      }
+                      disabled={isSubmitting || !detailedUser?.employmentStatus}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Chưa có dữ liệu trạng thái" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="active">Đang làm việc</SelectItem>
+                        <SelectItem value="on_leave">Nghỉ phép</SelectItem>
+                        <SelectItem value="terminated">Đã nghỉ việc</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {employmentStatus === 'terminated' && (
+                      <p className="text-xs text-destructive">
+                        Chọn đã nghỉ việc có thể làm tài khoản bị chặn đăng nhập
+                        theo quy tắc backend.
+                      </p>
+                    )}
+                  </div>
                   {/* Hire Date */}
                   <div className="flex flex-col gap-1 sm:col-span-2">
                     <Label className="text-xs font-semibold">Hire Date</Label>
@@ -545,7 +632,10 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                           onChange={(e) => {
                             setPhone(e.target.value);
                             if (fieldErrors.phone) {
-                              setFieldErrors((prev) => ({ ...prev, phone: '' }));
+                              setFieldErrors((prev) => ({
+                                ...prev,
+                                phone: '',
+                              }));
                             }
                           }}
                           placeholder="e.g. 09... or +84..."

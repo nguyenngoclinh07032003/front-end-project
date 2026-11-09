@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
+import { PERMISSIONS } from '@/config/permissions';
 import { parseApiError } from '@/lib/api-error';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useMinDelay } from '@/hooks/use-min-delay';
@@ -43,10 +44,10 @@ interface PositionsPanelProps {
 export function PositionsPanel({
   onFilterUsersByPosition,
 }: PositionsPanelProps) {
-  const { can, isAdmin } = useAuth();
+  const { can } = useAuth();
 
-  const canView = can('positions:view') || isAdmin;
-  const canManage = can('positions:manage') || isAdmin;
+  const canView = true;
+  const canManage = can(PERMISSIONS.POSITION_MANAGE);
 
   // Search state
   const [searchInput, setSearchInput] = useState('');

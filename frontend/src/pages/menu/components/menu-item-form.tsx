@@ -268,12 +268,13 @@ export function MenuItemForm({
   // Handle server error code mapping
   const handleServerErrorCode = (code?: string, defaultMsg?: string) => {
     switch (code) {
+      case 'MENU_DUPLICATE':
       case 'DUPLICATE_RESOURCE':
         setErrors((prev) => ({
           ...prev,
-          key: 'This key already exists in the system. Please choose another key.',
+          key: 'Key hoặc đường dẫn này đã tồn tại trong hệ thống. Vui lòng chọn key khác.',
         }));
-        toast.error('Key duplicated in the system.');
+        toast.error('Trùng lặp key hoặc đường dẫn menu.');
         break;
       case 'MENU_ITEM_NEEDS_TITLE':
         setErrors((prev) => ({

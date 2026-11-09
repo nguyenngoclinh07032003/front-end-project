@@ -8,7 +8,7 @@ export function useAdminMenuTree() {
     queryKey: queryKeys.menus.list({ scope: 'admin' }),
     queryFn: ({ signal }) => menusApi.adminTree(signal),
     ...DEFAULT_QUERY_OPTIONS,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60_000,
     retry: false,
   });
 }
@@ -18,7 +18,7 @@ export function useMenuPermissionOptions() {
     queryKey: queryKeys.menus.options(),
     queryFn: ({ signal }) => menusApi.permissions(signal),
     ...DEFAULT_QUERY_OPTIONS,
-    staleTime: 10 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
     retry: false,
   });
 }

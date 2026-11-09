@@ -68,19 +68,19 @@ export const MENU_SIDEBAR: MenuConfig = [
   {
     key: 'service_catalog',
     title: 'Danh mục Dịch vụ',
-    icon: 'lucide:Wrench',
+    icon: 'lucide:wrench',
     path: '/services',
   },
   {
     key: 'user_accounts',
-    title: 'Quản lý tài khoản',
-    icon: 'lucide:UserRoundCog',
+    title: 'Quản lý Khách hàng',
+    icon: 'lucide:user-cog',
     path: '/accounts',
   },
   {
     key: 'hr',
-    title: 'Nhân sự',
-    icon: 'lucide:Users',
+    title: 'Quản lý nhân sự',
+    icon: 'lucide:users',
     children: [
       {
         key: 'hr_employees',

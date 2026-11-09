@@ -1,19 +1,46 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_QUERY_OPTIONS } from '@/hooks/use-api-query';
 import { queryKeys } from '@/lib/query-keys';
+import { hrmss } from '@/lib/axios.config';
+import { StaffListSchema } from '@/schemas/resource.schemas';
 import type { UserFilterParams } from '../types';
 import { positionsApi, usersApi } from './users.api';
 
 const FIVE_MINUTES = 5 * 60 * 1000;
 
 export function useUsers(params: UserFilterParams) {
-  return useQuery({
-    queryKey: queryKeys.users.list(params),
-    queryFn: ({ signal }) => usersApi.list(params, signal),
-    ...DEFAULT_QUERY_OPTIONS,
+  const qc = useQueryClient();
+  const query = { ...params, type: (params.type ?? 'staff') as 'staff' };
+
+  const result = useQuery({
+    queryKey: queryKeys.users.list(query),
+    queryFn: async ({ signal }) =>
+      StaffListSchema.parse(
+        await hrmss.get('/users', { params: query, signal }),
+      ),
     placeholderData: keepPreviousData,
-    staleTime: 0,
+    staleTime: 30_000,
   });
+
+  useEffect(() => {
+    if (!result.data?.meta?.hasNext) return;
+    const next = {
+      ...query,
+      page: (query.page ?? 1) + 1,
+      type: 'staff' as const,
+    };
+    void qc.prefetchQuery({
+      queryKey: queryKeys.users.list(next),
+      queryFn: async () =>
+        StaffListSchema.parse(
+          await hrmss.get('/users', { params: next }),
+        ),
+      staleTime: 30_000,
+    });
+  }, [result.data, query, qc]);
+
+  return result;
 }
 
 /** Full user record (incl. `profile` when permitted). Errors are handled by the caller's fallback UI. */

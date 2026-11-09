@@ -232,12 +232,20 @@ export function PermissionMatrix({
     setSelectedIds((roleDetail.permissions || []).map((p) => p.id));
   };
 
+  const isPermissionsLocked = Boolean(
+    (roleDetail as any)?.permissions_locked ??
+      (roleDetail as any)?.permissionsLocked,
+  );
+
   // Toggle single permission
   const handleToggle = (perm: PermissionItem) => {
-    if (!roleDetail || roleDetail.isSystem || !canManage) return;
+    if (!roleDetail || isPermissionsLocked || !canManage) return;
 
-    // Self-lockout prevention: cannot uncheck 'roles:manage' if user holds this role
-    if (isCurrentUserRole && perm.code === 'roles:manage') {
+    // Self-lockout prevention: cannot uncheck 'role.permission.manage' if user holds this role
+    if (
+      isCurrentUserRole &&
+      (perm.code === 'role.permission.manage' || perm.code === 'roles:manage')
+    ) {
       return;
     }
 
@@ -249,8 +257,8 @@ export function PermissionMatrix({
   };
 
   // Module level toggle: Select All / Deselect All within a single module
-  const handleToggleModule = (moduleKey: string, modulePerms: PermissionItem[]) => {
-    if (!roleDetail || roleDetail.isSystem || !canManage) return;
+  const handleToggleModule = (_moduleKey: string, modulePerms: PermissionItem[]) => {
+    if (!roleDetail || isPermissionsLocked || !canManage) return;
 
     const modulePermIds = modulePerms.map((p) => p.id);
     const isAllSelected = modulePermIds.every((id) => selectedIds.includes(id));
@@ -259,9 +267,14 @@ export function PermissionMatrix({
       setSelectedIds((prev) =>
         prev.filter((id) => {
           if (!modulePermIds.includes(id)) return true;
-          if (isCurrentUserRole && moduleKey === 'roles') {
+          if (isCurrentUserRole) {
             const perm = modulePerms.find((p) => p.id === id);
-            if (perm?.code === 'roles:manage') return true;
+            if (
+              perm?.code === 'role.permission.manage' ||
+              perm?.code === 'roles:manage'
+            ) {
+              return true;
+            }
           }
           return false;
         }),
@@ -273,15 +286,18 @@ export function PermissionMatrix({
 
   // Global toggle: Select All across all modules
   const handleSelectAllGlobal = () => {
-    if (!roleDetail || roleDetail.isSystem || !canManage) return;
+    if (!roleDetail || isPermissionsLocked || !canManage) return;
     setSelectedIds(allPermissions.map((p) => p.id));
   };
 
   // Global toggle: Deselect All across all modules
   const handleDeselectAllGlobal = () => {
-    if (!roleDetail || roleDetail.isSystem || !canManage) return;
+    if (!roleDetail || isPermissionsLocked || !canManage) return;
     if (isCurrentUserRole) {
-      const managePerm = allPermissions.find((p) => p.code === 'roles:manage');
+      const managePerm = allPermissions.find(
+        (p) =>
+          p.code === 'role.permission.manage' || p.code === 'roles:manage',
+      );
       setSelectedIds(managePerm ? [managePerm.id] : []);
     } else {
       setSelectedIds([]);
@@ -344,7 +360,15 @@ export function PermissionMatrix({
     );
   }
 
-  const isSystemRole = roleDetail.isSystem;
+  const isSystemRole = (roleDetail as any).is_system ?? roleDetail.isSystem;
+  const roleName =
+    (roleDetail as any).role_name ||
+    formatRoleName(roleDetail.name || (roleDetail as any).role_code);
+  const roleCode =
+    (roleDetail as any).role_code ||
+    roleDetail.name ||
+    (roleDetail as any).code;
+  const userCount = (roleDetail as any).user_count ?? roleDetail.userCount ?? 0;
 
   return (
     <Card className="border border-border h-full flex flex-col overflow-hidden">
@@ -354,10 +378,10 @@ export function PermissionMatrix({
           <div className="flex items-center gap-2 flex-wrap">
             <Shield className="size-4 text-primary shrink-0" />
             <CardTitle className="text-sm font-bold text-foreground truncate">
-              {formatRoleName(roleDetail.name)}
+              {roleName}
             </CardTitle>
             <span className="font-mono text-[11px] text-muted-foreground">
-              @{roleDetail.name}
+              @{roleCode}
             </span>
 
             {isSystemRole && (
@@ -378,7 +402,7 @@ export function PermissionMatrix({
               className="gap-1 font-mono text-[10px] py-0 px-1.5 shrink-0"
             >
               <Users className="size-2.5" />
-              {roleDetail.userCount} người dùng
+              {userCount} người dùng
             </Badge>
           </div>
 
@@ -390,7 +414,7 @@ export function PermissionMatrix({
         </CardHeading>
 
         {/* Action Buttons */}
-        {canManage && !isSystemRole && (
+        {canManage && (
           <CardToolbar className="flex items-center gap-1.5 shrink-0">
             <Button
               variant="outline"
@@ -401,26 +425,28 @@ export function PermissionMatrix({
               <Edit3 className="size-3" />
               <span>Chỉnh sửa</span>
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onDeleteRole}
-              className="h-7 text-xs gap-1 px-2.5 text-destructive hover:bg-destructive/10 border-destructive/30"
-            >
-              <Trash2 className="size-3" />
-              <span>Xóa vai trò</span>
-            </Button>
+            {!isSystemRole && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onDeleteRole}
+                className="h-7 text-xs gap-1 px-2.5 text-destructive hover:bg-destructive/10 border-destructive/30"
+              >
+                <Trash2 className="size-3" />
+                <span>Xóa vai trò</span>
+              </Button>
+            )}
           </CardToolbar>
         )}
       </CardHeader>
 
-      {/* System Role Immutability Notice */}
-      {isSystemRole && (
+      {/* Permissions Locked Notice */}
+      {isPermissionsLocked && (
         <div className="px-4 pt-2.5 shrink-0">
           <div className="p-2 rounded-lg bg-muted border border-border text-muted-foreground text-xs flex items-center gap-2">
             <ShieldCheck className="size-3.5 shrink-0 text-foreground" />
             <span className="text-[11px]">
-              <strong>Vai trò hệ thống:</strong> Vai trò này được bảo vệ bởi hệ thống để duy trì tính toàn vẹn và không thể xóa hay sửa quyền trực tiếp.
+              <strong>Khóa phân quyền:</strong> Vai trò này được bảo vệ bởi hệ thống để duy trì tính toàn vẹn và không thể sửa quyền trực tiếp.
             </span>
           </div>
         </div>
@@ -664,7 +690,7 @@ export function PermissionMatrix({
                       {moduleSelectedCount} / {modulePerms.length}
                     </span>
 
-                    {!isSystemRole && canManage && (
+                    {!isPermissionsLocked && canManage && (
                       <Button
                         type="button"
                         variant="outline"
@@ -685,7 +711,9 @@ export function PermissionMatrix({
                     const isSensitive = SENSITIVE_PERMISSIONS.includes(perm.code);
 
                     const isSelfLockoutProtected =
-                      isCurrentUserRole && perm.code === 'roles:manage';
+                      isCurrentUserRole &&
+                      (perm.code === 'role.permission.manage' ||
+                        perm.code === 'roles:manage');
 
                     const actionTitle = formatActionTitle(perm.action, perm.code);
                     const badge = getActionBadge(perm.action, isSensitive);
@@ -694,7 +722,11 @@ export function PermissionMatrix({
                       <div
                         key={perm.id}
                         onClick={() => {
-                          if (!isSelfLockoutProtected && !isSystemRole && canManage) {
+                          if (
+                            !isSelfLockoutProtected &&
+                            !isPermissionsLocked &&
+                            canManage
+                          ) {
                             handleToggle(perm);
                           }
                         }}
@@ -702,7 +734,7 @@ export function PermissionMatrix({
                           'group flex items-center gap-2.5 px-3 py-2 rounded-lg border text-xs cursor-pointer select-none transition-colors',
                           isSelfLockoutProtected
                             ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 cursor-not-allowed opacity-85'
-                            : isSystemRole || !canManage
+                            : isPermissionsLocked || !canManage
                             ? isChecked
                               ? 'bg-emerald-500/10 dark:bg-emerald-950/20 border-emerald-500/40 text-foreground cursor-default'
                               : 'bg-muted/10 border-border cursor-default opacity-70'
@@ -722,7 +754,7 @@ export function PermissionMatrix({
                             <Checkbox
                               checked={isChecked}
                               onCheckedChange={() => handleToggle(perm)}
-                              disabled={isSystemRole || !canManage}
+                              disabled={isPermissionsLocked || !canManage}
                               className={cn(
                                 'size-4',
                                 isChecked && 'border-emerald-600 bg-emerald-600 text-white',

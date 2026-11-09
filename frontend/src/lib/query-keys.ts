@@ -24,6 +24,7 @@ const createResourceKeys = <TRoot extends string>(root: TRoot) => ({
 export const queryKeys = {
   services: createResourceKeys('services'),
   serviceCategories: createResourceKeys('service-categories'),
+  customers: createResourceKeys('customers'), // GET /admin/accounts?role=CUSTOMER
   accounts: createResourceKeys('accounts'),
   users: {
     ...createResourceKeys('users'),
@@ -35,6 +36,7 @@ export const queryKeys = {
   /** Per-account security data of the logged-in user */
   auth: {
     all: ['auth'] as const,
+    me: () => ['auth', 'me'] as const,
     sessions: () => ['auth', 'sessions'] as const,
     twoFactor: () => ['auth', '2fa'] as const,
   },

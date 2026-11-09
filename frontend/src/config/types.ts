@@ -14,6 +14,8 @@ export interface MenuItem {
   collapseTitle?: string;
   expandTitle?: string;
   badge?: string;
+  badgeVariant?: string;
+  isExternal?: boolean;
   separator?: boolean;
 }
 
