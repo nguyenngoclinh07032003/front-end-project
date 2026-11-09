@@ -16,6 +16,24 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { UniversalIcon } from './universal-icon';
 import { Button } from '@/components/ui/button';
 import { AlertCircle, RefreshCw, ShieldAlert } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+function getBadgeClassName(variant?: string) {
+  switch (variant) {
+    case 'destructive':
+      return 'bg-destructive/10 text-destructive';
+    case 'success':
+      return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+    case 'warning':
+      return 'bg-amber-500/10 text-amber-600 dark:text-amber-400';
+    case 'info':
+      return 'bg-sky-500/10 text-sky-600 dark:text-sky-400';
+    case 'secondary':
+      return 'bg-secondary text-secondary-foreground';
+    default:
+      return 'bg-primary/10 text-primary';
+  }
+}
 
 export function SidebarMenuSkeleton() {
   return (
@@ -138,7 +156,12 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
             )}
             <span className="truncate">{item.title}</span>
             {item.badge && (
-              <span className="ms-auto rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+              <span
+                className={cn(
+                  'ms-auto rounded px-1.5 py-0.5 text-xs font-semibold',
+                  getBadgeClassName(item.badgeVariant),
+                )}
+              >
                 {item.badge}
               </span>
             )}
@@ -174,7 +197,12 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
             )}
             <span className="truncate">{item.title}</span>
             {item.badge && (
-              <span className="ms-auto rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+              <span
+                className={cn(
+                  'ms-auto rounded px-1.5 py-0.5 text-xs font-semibold',
+                  getBadgeClassName(item.badgeVariant),
+                )}
+              >
                 {item.badge}
               </span>
             )}
@@ -195,7 +223,12 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
           )}
           <span className="truncate">{item.title}</span>
           {item.badge && (
-            <span className="ms-auto rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+            <span
+              className={cn(
+                'ms-auto rounded px-1.5 py-0.5 text-xs font-semibold',
+                getBadgeClassName(item.badgeVariant),
+              )}
+            >
               {item.badge}
             </span>
           )}

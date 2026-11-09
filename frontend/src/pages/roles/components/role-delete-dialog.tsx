@@ -53,9 +53,14 @@ export function RoleDeleteDialog({
 
   if (!role) return null;
 
-  const isSystemRole = role.isSystem;
-  const hasUsers = role.userCount > 0;
-  const isConfirmed = confirmName.trim() === role.name;
+  const roleName =
+    (role as any).role_name || (role as any).name || (role as any).role_code || '';
+  const roleCode =
+    (role as any).role_code || (role as any).code || (role as any).name || '';
+  const isSystemRole = Boolean((role as any).is_system ?? role.isSystem);
+  const userCount = Number((role as any).user_count ?? role.userCount ?? 0);
+  const hasUsers = userCount > 0;
+  const isConfirmed = confirmName.trim() === roleCode;
 
   const handleDelete = async () => {
     if (isSystemRole || hasUsers || !isConfirmed) return;
@@ -64,18 +69,18 @@ export function RoleDeleteDialog({
 
     try {
       await deleteRole.mutateAsync(role.id);
-      toast.success(`Role "${role.name}" deleted successfully!`);
+      toast.success(`Đã xóa vai trò "${roleName}" thành công!`);
       onSuccess?.();
       handleClose(false);
     } catch (e) {
       const { code: serverCode, message } = parseApiError(
         e,
-        'An error occurred while deleting the role.',
+        'Có lỗi xảy ra khi xóa vai trò.',
       );
       if (serverCode === 'ROLE_HAS_USERS') {
-        setErrorMsg('Cannot delete role while employees are still assigned to it.');
+        setErrorMsg('Không thể xóa vai trò khi vẫn còn người dùng được gán.');
       } else if (serverCode === 'ROLE_IS_SYSTEM') {
-        setErrorMsg('System roles cannot be deleted.');
+        setErrorMsg('Không thể xóa vai trò gốc của hệ thống.');
       } else {
         setErrorMsg(message);
       }
@@ -84,7 +89,7 @@ export function RoleDeleteDialog({
 
   const handleNavigateToUsers = () => {
     handleClose(false);
-    navigate(`/users/list?roleId=${role.id}`);
+    navigate(`/admin/employees`);
   };
 
   return (
@@ -93,12 +98,12 @@ export function RoleDeleteDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <Trash2 className="size-5" />
-            Delete Role
+            Xóa vai trò người dùng
           </DialogTitle>
           <DialogDescription>
-            Permanent deletion for role{' '}
-            <strong className="text-foreground">{formatRoleName(role.name)}</strong>{' '}
-            (<span className="font-mono text-xs">@{role.name}</span>).
+            Thao tác xóa vĩnh viễn vai trò{' '}
+            <strong className="text-foreground">{formatRoleName(roleName)}</strong>{' '}
+            (<span className="font-mono text-xs">@{roleCode}</span>).
           </DialogDescription>
         </DialogHeader>
 
@@ -109,9 +114,9 @@ export function RoleDeleteDialog({
               <ShieldCheck className="size-5 shrink-0 mt-0.5 text-primary" />
               <div className="leading-relaxed">
                 <strong className="text-sm font-semibold block mb-1">
-                  System Role Protected
+                  Vai trò hệ thống được bảo vệ
                 </strong>
-                This is a core system role required for fundamental operations and disaster recovery. It cannot be deleted.
+                Đây là vai trò mặc định của hệ thống ({roleCode}), các luồng nghiệp vụ cốt lõi phụ thuộc vào vai trò này nên không thể xóa.
               </div>
             </div>
           ) : hasUsers ? (
@@ -119,20 +124,20 @@ export function RoleDeleteDialog({
             <div className="p-4 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-950 dark:text-amber-200 flex flex-col gap-3">
               <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300 text-sm">
                 <AlertTriangle className="size-5 shrink-0 text-amber-600" />
-                Cannot Delete: Active Users Assigned
+                Không thể xóa: Đang có tài khoản sử dụng
               </div>
               <p className="leading-relaxed">
-                There are currently{' '}
-                <strong className="font-bold">{role.userCount} active employee(s)</strong>{' '}
-                holding this role. The system intentionally prevents deleting roles with active users to prevent accidental bulk permission loss.
+                Hiện đang có{' '}
+                <strong className="font-bold">{userCount} tài khoản người dùng</strong>{' '}
+                đang được gán vai trò này. Để đảm bảo an toàn, hệ thống yêu cầu bạn chuyển đổi vai trò cho những người dùng này trước khi xóa.
               </p>
               <div className="p-3 rounded-lg bg-background/80 border border-border flex items-center justify-between gap-3">
                 <div className="flex flex-col">
                   <span className="font-semibold text-foreground">
-                    Required action:
+                    Yêu cầu xử lý:
                   </span>
                   <span className="text-[11px] text-muted-foreground">
-                    Reassign or remove this role from all {role.userCount} employees first.
+                    Chuyển toàn bộ {userCount} nhân sự sang vai trò khác.
                   </span>
                 </div>
                 <Button
@@ -142,7 +147,7 @@ export function RoleDeleteDialog({
                   className="gap-1.5 h-8 text-xs shrink-0"
                 >
                   <Users className="size-3.5" />
-                  View {role.userCount} Employee(s)
+                  Xem {userCount} nhân sự
                   <ExternalLink className="size-3" />
                 </Button>
               </div>
@@ -151,22 +156,22 @@ export function RoleDeleteDialog({
             /* Case 3: Role has 0 users, safe to delete with confirmation */
             <>
               <div className="p-3.5 rounded-xl bg-muted/40 border border-border text-xs text-muted-foreground leading-relaxed">
-                This action is permanent and cannot be undone. All configured permission mappings for this role will be destroyed.
+                Hành động này mang tính vĩnh viễn và không thể hoàn tác. Mọi liên kết phân quyền của vai trò này sẽ bị hủy bỏ.
               </div>
 
               <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-destructive/10 border border-destructive/20 text-xs">
                 <span className="text-destructive font-semibold">
-                  To confirm deletion, please type the role key:
+                  Để xác nhận xóa, vui lòng nhập chính xác mã vai trò:
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="font-mono font-bold text-sm bg-background px-2 py-1 rounded border select-all text-foreground">
-                    {role.name}
+                    {roleCode}
                   </span>
                 </div>
                 <Input
                   value={confirmName}
                   onChange={(e) => setConfirmName(e.target.value)}
-                  placeholder={`Type "${role.name}" to confirm`}
+                  placeholder={`Nhập "${roleCode}" để xác nhận`}
                   className="font-mono text-xs h-9 bg-background"
                   disabled={isDeleting}
                   autoFocus
@@ -188,7 +193,7 @@ export function RoleDeleteDialog({
             onClick={() => handleClose(false)}
             disabled={isDeleting}
           >
-            {isSystemRole || hasUsers ? 'Close' : 'Cancel'}
+            {isSystemRole || hasUsers ? 'Đóng' : 'Hủy bỏ'}
           </Button>
           {!isSystemRole && !hasUsers && (
             <Button
@@ -198,7 +203,7 @@ export function RoleDeleteDialog({
               className="gap-1.5"
             >
               {isDeleting && <Loader2 className="size-4 animate-spin" />}
-              Delete Permanently
+              Xóa vĩnh viễn
             </Button>
           )}
         </DialogFooter>

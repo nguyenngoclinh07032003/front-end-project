@@ -39,6 +39,17 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   },
   '/customers': { title: 'Khách hàng', category: 'Khách hàng' },
 
+  // HRMSS Admin Routes
+  '/admin/employees': { title: 'Quản lý nhân viên', category: 'Quản lý' },
+  '/admin/customers': { title: 'Quản lý khách hàng', category: 'Quản lý' },
+  '/admin/services': { title: 'Quản lý dịch vụ', category: 'Quản lý' },
+  '/admin/service-categories': {
+    title: 'Loại dịch vụ',
+    category: 'Quản lý dịch vụ',
+  },
+  '/admin/roles': { title: 'Vai trò & phân quyền', category: 'Hệ thống' },
+  '/admin/menus': { title: 'Quản lý menu', category: 'Hệ thống' },
+
   // Nhân sự (HR)
   '/services': { title: 'Danh mục Dịch vụ', category: 'Quản lý' },
   '/service-categories': {

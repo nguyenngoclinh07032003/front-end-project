@@ -1,18 +1,4 @@
-import { useMemo, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardHeading,
-  CardTitle,
-  CardToolbar,
-} from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Fragment, useMemo, useState } from 'react';
 import {
   Shield,
   ShieldCheck,
@@ -21,505 +7,338 @@ import {
   Lock,
   Search,
   Users,
-  RotateCcw,
-  Save,
-  CheckCircle2,
   X,
   Flame,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Filter,
   CheckSquare,
   Square,
-  Calendar,
-  Coins,
-  Package,
-  ShoppingBag,
-  Settings,
-  Layers,
+  SlidersHorizontal,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import {
+  BACKEND_MODULE_CONFIG,
   formatActionTitle,
   formatRoleName,
-  MODULE_NAMES,
+  getModuleLabel,
   PermissionItem,
-  RoleDetail,
+  RoleItem,
   SENSITIVE_PERMISSIONS,
 } from '../types';
-import { RolePermissionsConfirmDialog } from './role-permissions-confirm-dialog';
+import { useSetRolePermissionsMutation } from '../api';
 
-interface Props {
-  roleDetail: RoleDetail | null;
+interface PermissionMatrixProps {
+  roles: RoleItem[];
   allPermissions: PermissionItem[];
-  currentUserRoles: string[];
   canManage: boolean;
+  currentUserRoles: string[];
+  currentUserPermissions: string[];
+  onEditRole: (role: RoleItem) => void;
+  onDeleteRole: (role: RoleItem) => void;
   isLoading?: boolean;
-  onEditRole: () => void;
-  onDeleteRole: () => void;
-  onSavePermissions: (permissionIds: number[]) => Promise<void>;
-  isSaving: boolean;
 }
 
-type FilterState = 'all' | 'granted' | 'revoked' | 'sensitive';
-
 /**
- * EXACTLY 3 COLOR TYPES (Không dùng màu cầu vồng gây rối mắt):
- * 1. Xanh lam (Blue / Sky) - Quyền Xem (view)
- * 2. Xanh lục (Green / Emerald) - Quyền Quản lý / Nghiệp vụ (manage, create, update, approve...)
- * 3. Đỏ (Red / Rose) - Quyền Xóa & Nhạy cảm (delete, roles:manage, view_credential...)
+ * 3 Loại màu hành động chuẩn Metronic / Clean UX:
+ * 1. Xanh lam (Sky / Blue): Xem (view, read)
+ * 2. Xanh lục (Emerald / Green): Quản lý / Nghiệp vụ (manage, create, update, assign, approve...)
+ * 3. Đỏ (Rose / Red): Xóa & Nhạy cảm (delete, role.permission.manage, account.delete...)
  */
-function getActionBadge(action: string = '', isSensitive: boolean) {
-  if (action === 'delete' || isSensitive) {
+function getActionBadge(code: string, isSensitive: boolean) {
+  if (isSensitive || code.includes('delete')) {
     return {
-      label: action === 'delete' ? 'XÓA' : 'NHẠY CẢM',
+      label: code.includes('delete') ? 'XÓA' : 'NHẠY CẢM',
       className: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25',
     };
   }
 
-  if (action === 'view' || action === 'view_private') {
+  if (code.includes('read') || code.includes('view')) {
     return {
       label: 'XEM',
       className: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25',
     };
   }
 
-  // Tất cả các quyền tác vụ / quản lý dùng màu Xanh lục (Green)
-  const labelMap: Record<string, string> = {
-    manage: 'QUẢN LÝ',
-    approve: 'DUYỆT',
-    create: 'TẠO MỚI',
-    update: 'CẬP NHẬT',
-    reject: 'TỪ CHỐI',
-    assign: 'GÁN',
-  };
-
   return {
-    label: labelMap[action] || action.toUpperCase(),
+    label: 'QUẢN LÝ',
     className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
   };
 }
 
-// Module grouping to Category Tabs (giống "Quản lý mặt hàng")
-const MODULE_CATEGORY_MAP: Record<string, string> = {
-  attendance: 'attendance',
-  shifts: 'attendance',
-  attendance_config: 'attendance',
-  violations: 'attendance',
-
-  payroll: 'salaries',
-  salaries: 'salaries',
-  allowances: 'salaries',
-  shift_rates: 'salaries',
-  commissions: 'salaries',
-
-  users: 'hr',
-  roles: 'hr',
-  positions: 'hr',
-  user_profiles: 'hr',
-
-  inventory: 'inventory',
-  inventory_products: 'inventory',
-
-  customer_orders: 'orders',
-  collaborator_orders: 'orders',
-  collaborators: 'orders',
-  courses: 'orders',
-  customers: 'orders',
-
-  menus: 'system',
-};
-
-const CATEGORIES_CONFIG = [
-  { id: 'all', name: 'Tất cả nhóm', icon: Layers },
-  { id: 'attendance', name: 'Chấm công & Ca', icon: Calendar },
-  { id: 'salaries', name: 'Lương & Phụ cấp', icon: Coins },
-  { id: 'hr', name: 'Nhân sự', icon: Users },
-  { id: 'orders', name: 'Đơn hàng & CTV', icon: ShoppingBag },
-  { id: 'inventory', name: 'Kho & Mặt hàng', icon: Package },
-  { id: 'system', name: 'Hệ thống', icon: Settings },
-];
-
 export function PermissionMatrix({
-  roleDetail,
+  roles,
   allPermissions,
-  currentUserRoles,
   canManage,
-  isLoading,
+  currentUserRoles,
+  currentUserPermissions,
   onEditRole,
   onDeleteRole,
-  onSavePermissions,
-  isSaving,
-}: Props) {
-  // Pending permission IDs (local state until saved)
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [lastRoleId, setLastRoleId] = useState<number | null>(null);
-  const [searchFilter, setSearchFilter] = useState('');
-  const [filterState, setFilterState] = useState<FilterState>('all');
-  const [activeCategoryTab, setActiveCategoryTab] = useState<string>('all');
-  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  isLoading,
+}: PermissionMatrixProps) {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedModule, setSelectedModule] = useState<string>('all');
+  const [onlySensitive, setOnlySensitive] = useState(false);
+  const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({});
+  const [pendingRoleId, setPendingRoleId] = useState<string | number | null>(null);
 
-  // Sync initial permissions whenever selected role changes
-  if (roleDetail && roleDetail.id !== lastRoleId) {
-    setLastRoleId(roleDetail.id);
-    const initialIds = (roleDetail.permissions || []).map((p) => p.id);
-    setSelectedIds(initialIds);
-  }
+  const setRolePermissions = useSetRolePermissionsMutation();
 
-  // Group permissions by module
+  // Nhóm quyền theo module chuẩn backend
   const groupedPermissions = useMemo(() => {
     const groups: Record<string, PermissionItem[]> = {};
-    for (const perm of allPermissions) {
-      if (!groups[perm.module]) {
-        groups[perm.module] = [];
-      }
-      groups[perm.module].push(perm);
+
+    // Thứ tự ưu tiên 5 module backend chuẩn
+    const preferredOrder = [
+      'user_management',
+      'role_permission',
+      'system_settings',
+      'service_orders',
+      'technicians',
+    ];
+
+    // Khởi tạo các nhóm ưu tiên trước
+    for (const mod of preferredOrder) {
+      groups[mod] = [];
     }
-    return groups;
-  }, [allPermissions]);
 
-  // Compute category counts for tab badges
-  const categoryTabs = useMemo(() => {
-    return CATEGORIES_CONFIG.map((cat) => {
-      if (cat.id === 'all') {
-        return {
-          ...cat,
-          totalCount: allPermissions.length,
-          selectedCount: selectedIds.length,
-        };
+    // Phân bổ từng permission vào module
+    for (const perm of allPermissions) {
+      const mod = perm.module || 'other';
+      if (!groups[mod]) {
+        groups[mod] = [];
       }
-      const catPerms = allPermissions.filter(
-        (p) => MODULE_CATEGORY_MAP[p.module] === cat.id,
-      );
-      const selCount = catPerms.filter((p) => selectedIds.includes(p.id)).length;
-      return {
-        ...cat,
-        totalCount: catPerms.length,
-        selectedCount: selCount,
-      };
-    });
-  }, [allPermissions, selectedIds]);
+      groups[mod].push(perm);
+    }
 
-  // Compute Diff: added and removed
-  const originalIds = useMemo(() => {
-    return new Set((roleDetail?.permissions || []).map((p) => p.id));
-  }, [roleDetail]);
+    // Lọc bỏ nhóm rỗng
+    const result: Record<string, PermissionItem[]> = {};
+    for (const [mod, perms] of Object.entries(groups)) {
+      if (perms.length > 0) {
+        result[mod] = perms;
+      }
+    }
 
-  const addedPermissions = useMemo(() => {
-    return allPermissions.filter(
-      (p) => selectedIds.includes(p.id) && !originalIds.has(p.id),
-    );
-  }, [allPermissions, selectedIds, originalIds]);
-
-  const removedPermissions = useMemo(() => {
-    return allPermissions.filter(
-      (p) => !selectedIds.includes(p.id) && originalIds.has(p.id),
-    );
-  }, [allPermissions, selectedIds, originalIds]);
-
-  const hasChanges = addedPermissions.length > 0 || removedPermissions.length > 0;
-
-  // Sensitive count
-  const sensitivePermissions = useMemo(() => {
-    return allPermissions.filter((p) => SENSITIVE_PERMISSIONS.includes(p.code));
+    return result;
   }, [allPermissions]);
 
-  // Check if current user holds this role (used for self-lockout prevention)
-  const isCurrentUserRole = Boolean(
-    roleDetail && currentUserRoles.includes(roleDetail.name),
-  );
+  const moduleList = useMemo(() => {
+    return Object.keys(groupedPermissions);
+  }, [groupedPermissions]);
 
-  // Reset local state to current saved role permissions
-  const handleReset = () => {
-    if (!roleDetail) return;
-    setSelectedIds((roleDetail.permissions || []).map((p) => p.id));
+  // Toggle thu gọn/mở rộng một module
+  const toggleCollapseModule = (modKey: string) => {
+    setCollapsedModules((prev) => ({
+      ...prev,
+      [modKey]: !prev[modKey],
+    }));
   };
 
-  const isPermissionsLocked = Boolean(
-    (roleDetail as any)?.permissions_locked ??
-      (roleDetail as any)?.permissionsLocked,
-  );
+  const expandAllModules = () => {
+    setCollapsedModules({});
+  };
 
-  // Toggle single permission
-  const handleToggle = (perm: PermissionItem) => {
-    if (!roleDetail || isPermissionsLocked || !canManage) return;
+  const collapseAllModules = () => {
+    const allCollapsed: Record<string, boolean> = {};
+    for (const mod of moduleList) {
+      allCollapsed[mod] = true;
+    }
+    setCollapsedModules(allCollapsed);
+  };
 
-    // Self-lockout prevention: cannot uncheck 'role.permission.manage' if user holds this role
-    if (
-      isCurrentUserRole &&
-      (perm.code === 'role.permission.manage' || perm.code === 'roles:manage')
-    ) {
+  // Kiểm tra vai trò của người dùng hiện tại
+  const isCurrentUserRole = (role: RoleItem) => {
+    const rCode = role.role_code || role.code || role.name || '';
+    const rName = role.role_name || role.name || '';
+    return currentUserRoles.includes(rCode) || currentUserRoles.includes(rName);
+  };
+
+  // Xử lý toggle checkbox phân quyền
+  const handleToggleCell = async (role: RoleItem, perm: PermissionItem) => {
+    if (!canManage) return;
+
+    const isLocked = Boolean(role.permissions_locked ?? role.permissionsLocked);
+    if (isLocked) {
+      toast.info(`Quyền hạn của vai trò "${role.role_name || role.name}" đã bị khóa bởi hệ thống.`);
       return;
     }
 
-    setSelectedIds((prev) =>
-      prev.includes(perm.id)
-        ? prev.filter((id) => id !== perm.id)
-        : [...prev, perm.id],
-    );
-  };
+    // Chống tự tước quyền quản trị phân quyền (ROLE_SELF_LOCKOUT)
+    if (
+      isCurrentUserRole(role) &&
+      (perm.code === 'role.permission.manage' || perm.code === 'roles:manage')
+    ) {
+      toast.error('Không thể tự gỡ quyền quản lý phân quyền khỏi vai trò của chính bạn.');
+      return;
+    }
 
-  // Module level toggle: Select All / Deselect All within a single module
-  const handleToggleModule = (_moduleKey: string, modulePerms: PermissionItem[]) => {
-    if (!roleDetail || isPermissionsLocked || !canManage) return;
+    // Chống leo thang đặc quyền (PERMISSION_ESCALATION)
+    const isEscalation =
+      !currentUserPermissions.includes(perm.code) &&
+      !currentUserRoles.includes('ADMIN');
+    if (isEscalation) {
+      toast.error('Bạn không thể cấp quyền mà tài khoản của bạn không sở hữu.');
+      return;
+    }
 
-    const modulePermIds = modulePerms.map((p) => p.id);
-    const isAllSelected = modulePermIds.every((id) => selectedIds.includes(id));
+    // Lấy danh sách ID quyền hiện tại của vai trò này
+    const currentPermissionIds = (role.permission_ids || []).map(String);
+    const permIdStr = String(perm.id);
 
-    if (isAllSelected) {
-      setSelectedIds((prev) =>
-        prev.filter((id) => {
-          if (!modulePermIds.includes(id)) return true;
-          if (isCurrentUserRole) {
-            const perm = modulePerms.find((p) => p.id === id);
-            if (
-              perm?.code === 'role.permission.manage' ||
-              perm?.code === 'roles:manage'
-            ) {
-              return true;
-            }
-          }
-          return false;
-        }),
-      );
-    } else {
-      setSelectedIds((prev) => Array.from(new Set([...prev, ...modulePermIds])));
+    const nextPermissionIds = currentPermissionIds.includes(permIdStr)
+      ? currentPermissionIds.filter((id) => id !== permIdStr)
+      : [...currentPermissionIds, permIdStr];
+
+    setPendingRoleId(role.id);
+
+    try {
+      await setRolePermissions.mutateAsync({
+        roleId: role.id,
+        permissionIds: nextPermissionIds,
+      });
+      // Toast nhẹ xác nhận
+      const actionText = currentPermissionIds.includes(permIdStr) ? 'Đã thu hồi' : 'Đã cấp';
+      const permTitle = formatActionTitle(perm.action, perm.code);
+      toast.success(`${actionText} "${permTitle}" cho vai trò ${role.role_name || role.name}`);
+    } catch (err) {
+      const { code, message } = parseApiError(err, 'Lỗi cập nhật quyền hạn.');
+      if (code === 'ROLE_SELF_LOCKOUT') {
+        toast.error('Không thể tự gỡ quyền quản trị phân quyền khỏi vai trò của chính bạn.');
+      } else if (code === 'PERMISSION_ESCALATION') {
+        toast.error('Không thể cấp quyền vượt quá đặc quyền của chính bạn.');
+      } else if (code === 'ROLE_PERMISSIONS_LOCKED') {
+        toast.error('Ma trận quyền hạn của vai trò này đang bị khóa.');
+      } else {
+        toast.error(message);
+      }
+    } finally {
+      setPendingRoleId(null);
     }
   };
 
-  // Global toggle: Select All across all modules
-  const handleSelectAllGlobal = () => {
-    if (!roleDetail || isPermissionsLocked || !canManage) return;
-    setSelectedIds(allPermissions.map((p) => p.id));
-  };
+  // Tiện ích: Chọn tất cả quyền của 1 module cho 1 vai trò
+  const handleToggleModuleForRole = async (
+    role: RoleItem,
+    modulePerms: PermissionItem[],
+    shouldGrantAll: boolean,
+  ) => {
+    if (!canManage) return;
+    const isLocked = Boolean(role.permissions_locked ?? role.permissionsLocked);
+    if (isLocked) return;
 
-  // Global toggle: Deselect All across all modules
-  const handleDeselectAllGlobal = () => {
-    if (!roleDetail || isPermissionsLocked || !canManage) return;
-    if (isCurrentUserRole) {
-      const managePerm = allPermissions.find(
-        (p) =>
-          p.code === 'role.permission.manage' || p.code === 'roles:manage',
-      );
-      setSelectedIds(managePerm ? [managePerm.id] : []);
-    } else {
-      setSelectedIds([]);
+    const currentPermissionIds = new Set((role.permission_ids || []).map(String));
+    const isSelf = isCurrentUserRole(role);
+
+    for (const p of modulePerms) {
+      const pIdStr = String(p.id);
+      if (shouldGrantAll) {
+        // Chỉ cấp nếu người dùng hiện tại có quyền đó hoặc là ADMIN
+        if (currentUserPermissions.includes(p.code) || currentUserRoles.includes('ADMIN')) {
+          currentPermissionIds.add(pIdStr);
+        }
+      } else {
+        // Bỏ chọn nhưng giữ lại role.permission.manage nếu là role của chính mình
+        if (isSelf && (p.code === 'role.permission.manage' || p.code === 'roles:manage')) {
+          continue;
+        }
+        currentPermissionIds.delete(pIdStr);
+      }
+    }
+
+    setPendingRoleId(role.id);
+    try {
+      await setRolePermissions.mutateAsync({
+        roleId: role.id,
+        permissionIds: Array.from(currentPermissionIds),
+      });
+      toast.success(`Đã cập nhật nhóm quyền cho vai trò ${role.role_name || role.name}`);
+    } catch (err) {
+      const { message } = parseApiError(err, 'Lỗi cập nhật phân quyền.');
+      toast.error(message);
+    } finally {
+      setPendingRoleId(null);
     }
   };
 
-  const handleConfirmSave = async () => {
-    setShowConfirmDialog(false);
-    await onSavePermissions(selectedIds);
+  // Tiện ích: Chọn tất cả toàn bộ quyền trong hệ thống cho 1 vai trò
+  const handleToggleAllPermissionsForRole = async (role: RoleItem, selectAll: boolean) => {
+    if (!canManage) return;
+    const isLocked = Boolean(role.permissions_locked ?? role.permissionsLocked);
+    if (isLocked) return;
+
+    let nextIds: string[] = [];
+    if (selectAll) {
+      nextIds = allPermissions
+        .filter(
+          (p) =>
+            currentUserPermissions.includes(p.code) ||
+            currentUserRoles.includes('ADMIN'),
+        )
+        .map((p) => String(p.id));
+    } else {
+      if (isCurrentUserRole(role)) {
+        const selfManagePerm = allPermissions.find(
+          (p) => p.code === 'role.permission.manage' || p.code === 'roles:manage',
+        );
+        nextIds = selfManagePerm ? [String(selfManagePerm.id)] : [];
+      } else {
+        nextIds = [];
+      }
+    }
+
+    setPendingRoleId(role.id);
+    try {
+      await setRolePermissions.mutateAsync({
+        roleId: role.id,
+        permissionIds: nextIds,
+      });
+      toast.success(
+        selectAll
+          ? `Đã cấp tất cả quyền cho vai trò ${role.role_name || role.name}`
+          : `Đã thu hồi tất cả quyền của vai trò ${role.role_name || role.name}`,
+      );
+    } catch (err) {
+      const { message } = parseApiError(err, 'Lỗi cập nhật.');
+      toast.error(message);
+    } finally {
+      setPendingRoleId(null);
+    }
   };
 
-  if (isLoading || !roleDetail) {
+  if (isLoading) {
     return (
-      <Card className="border border-border h-full flex flex-col">
-        {/* Matrix Header Skeleton */}
-        <CardHeader className="py-2.5 px-4 border-b border-border flex items-center justify-between gap-4 shrink-0">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Skeleton className="size-4.5 rounded" />
-              <Skeleton className="h-4.5 w-36 rounded" />
-              <Skeleton className="h-3 w-16 rounded" />
-            </div>
-            <Skeleton className="h-3 w-56 rounded" />
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Skeleton className="h-7 w-16 rounded-md" />
-            <Skeleton className="h-7 w-20 rounded-md" />
-          </div>
-        </CardHeader>
-
-        {/* Matrix Filter Bar Skeleton */}
-        <div className="px-4 py-2 border-b border-border bg-muted/10 flex items-center justify-between gap-3 shrink-0">
-          <Skeleton className="h-7 w-56 rounded-md" />
-          <Skeleton className="h-4 w-32 rounded hidden sm:block" />
-        </div>
-
-        {/* Matrix Modules List Skeleton */}
-        <div className="p-3.5 flex-1 overflow-hidden space-y-3">
-          {[1, 2, 3].map((moduleIdx) => (
-            <div
-              key={moduleIdx}
-              className="border border-border rounded-lg bg-card overflow-hidden"
-            >
-              <div className="py-2 px-3 bg-muted/30 border-b border-border flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Skeleton className="size-3.5 rounded" />
-                  <Skeleton className="h-3.5 w-28 rounded" />
-                </div>
-                <Skeleton className="h-4 w-12 rounded" />
-              </div>
-              <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">
-                {[1, 2, 3].map((permIdx) => (
-                  <Skeleton key={permIdx} className="h-10 rounded-md" />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
+      <div className="flex flex-col items-center justify-center p-16 text-center text-muted-foreground border border-border rounded-xl bg-card">
+        <div className="size-8 border-2 border-primary border-t-transparent rounded-full animate-spin mb-3" />
+        <p className="text-sm">Đang tải ma trận phân quyền...</p>
+      </div>
     );
   }
 
-  const isSystemRole = (roleDetail as any).is_system ?? roleDetail.isSystem;
-  const roleName =
-    (roleDetail as any).role_name ||
-    formatRoleName(roleDetail.name || (roleDetail as any).role_code);
-  const roleCode =
-    (roleDetail as any).role_code ||
-    roleDetail.name ||
-    (roleDetail as any).code;
-  const userCount = (roleDetail as any).user_count ?? roleDetail.userCount ?? 0;
-
   return (
-    <Card className="border border-border h-full flex flex-col overflow-hidden">
-      {/* 1. Role Header - Clean & Compact */}
-      <CardHeader className="py-2.5 px-4 border-b border-border flex items-center justify-between gap-3 shrink-0">
-        <CardHeading className="flex flex-col gap-0.5 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Shield className="size-4 text-primary shrink-0" />
-            <CardTitle className="text-sm font-bold text-foreground truncate">
-              {roleName}
-            </CardTitle>
-            <span className="font-mono text-[11px] text-muted-foreground">
-              @{roleCode}
-            </span>
-
-            {isSystemRole && (
-              <Badge
-                variant="primary"
-                appearance="light"
-                size="xs"
-                className="gap-0.5 text-[10px] py-0 px-1.5 font-medium shrink-0"
-              >
-                <ShieldCheck className="size-2.5" />
-                Hệ thống
-              </Badge>
-            )}
-
-            <Badge
-              variant="secondary"
-              size="xs"
-              className="gap-1 font-mono text-[10px] py-0 px-1.5 shrink-0"
-            >
-              <Users className="size-2.5" />
-              {userCount} người dùng
-            </Badge>
-          </div>
-
-          {roleDetail.description && (
-            <CardDescription className="text-[11px] text-muted-foreground line-clamp-1 leading-normal">
-              {roleDetail.description}
-            </CardDescription>
-          )}
-        </CardHeading>
-
-        {/* Action Buttons */}
-        {canManage && (
-          <CardToolbar className="flex items-center gap-1.5 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onEditRole}
-              className="h-7 text-xs gap-1 px-2.5"
-            >
-              <Edit3 className="size-3" />
-              <span>Chỉnh sửa</span>
-            </Button>
-            {!isSystemRole && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onDeleteRole}
-                className="h-7 text-xs gap-1 px-2.5 text-destructive hover:bg-destructive/10 border-destructive/30"
-              >
-                <Trash2 className="size-3" />
-                <span>Xóa vai trò</span>
-              </Button>
-            )}
-          </CardToolbar>
-        )}
-      </CardHeader>
-
-      {/* Permissions Locked Notice */}
-      {isPermissionsLocked && (
-        <div className="px-4 pt-2.5 shrink-0">
-          <div className="p-2 rounded-lg bg-muted border border-border text-muted-foreground text-xs flex items-center gap-2">
-            <ShieldCheck className="size-3.5 shrink-0 text-foreground" />
-            <span className="text-[11px]">
-              <strong>Khóa phân quyền:</strong> Vai trò này được bảo vệ bởi hệ thống để duy trì tính toàn vẹn và không thể sửa quyền trực tiếp.
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Read-Only Notice */}
-      {!canManage && (
-        <div className="px-4 pt-2.5 shrink-0">
-          <div className="p-2 rounded-lg bg-muted/40 border border-border text-muted-foreground text-xs flex items-center gap-2">
-            <Lock className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="text-[11px]">
-              <strong>Chế độ chỉ xem:</strong> Bạn đang có quyền xem (<code>roles:view</code>). Cần quyền <code>roles:manage</code> để sửa đổi quyền hạn.
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* 2. Category Tabs Bar (giống "Quản lý mặt hàng", phẳng, không đổ bóng, cuộn mượt) */}
-      <ScrollArea className="w-full shrink-0 border-b border-border bg-muted/10">
-        <div className="flex items-center gap-1.5 pb-2 pt-2.5 px-4 min-w-max">
-          <Layers className="size-3.5 shrink-0 text-muted-foreground me-0.5" />
-          {categoryTabs.map((cat) => {
-            const isActive = activeCategoryTab === cat.id;
-            const IconComponent = cat.icon;
-
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setActiveCategoryTab(cat.id)}
-                className={cn(
-                  'group inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors select-none',
-                  isActive
-                    ? 'border-primary bg-primary text-primary-foreground font-semibold'
-                    : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground',
-                )}
-              >
-                <IconComponent className="size-3.5 shrink-0" />
-                <span>{cat.name}</span>
-                <span
-                  className={cn(
-                    'font-mono text-[10px] px-1.5 py-0.2 rounded-full font-bold',
-                    isActive
-                      ? 'bg-white/20 text-white'
-                      : cat.selectedCount > 0
-                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold'
-                      : 'bg-muted text-muted-foreground',
-                  )}
-                >
-                  {cat.selectedCount > 0 ? `${cat.selectedCount}/${cat.totalCount}` : cat.totalCount}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <ScrollBar orientation="horizontal" className="h-1.5" />
-      </ScrollArea>
-
-      {/* 3. Search & Status Filter Toolbar */}
-      <div className="px-4 py-2 border-b border-border bg-muted/5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
-        {/* Search input */}
-        <div className="relative flex-1 max-w-xs">
+    <div className="flex flex-col flex-1 h-full min-h-0 bg-card rounded-xl border border-border overflow-hidden">
+      {/* 1. Header Toolbar của Ma trận */}
+      <div className="p-3 border-b border-border bg-muted/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
+        {/* Tìm kiếm quyền */}
+        <div className="relative flex-1 max-w-sm">
           <Search className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <Input
-            value={searchFilter}
-            onChange={(e) => setSearchFilter(e.target.value)}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Tìm theo mã hoặc tên quyền..."
-            className="h-7 text-xs ps-8 pe-7 bg-background"
+            className="h-8 text-xs ps-8 pe-7 bg-background"
           />
-          {searchFilter && (
+          {searchTerm && (
             <button
               type="button"
-              onClick={() => setSearchFilter('')}
+              onClick={() => setSearchTerm('')}
               className="absolute end-2 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-foreground"
             >
               <X className="size-3" />
@@ -527,354 +346,457 @@ export function PermissionMatrix({
           )}
         </div>
 
-        {/* Status Filter Buttons (Phẳng, không đổ bóng) */}
-        <div className="flex items-center gap-1 flex-wrap text-xs">
-          <button
-            type="button"
-            onClick={() => setFilterState('all')}
-            className={cn(
-              'px-2 py-0.5 rounded text-[11px] font-medium transition-colors border',
-              filterState === 'all'
-                ? 'bg-primary text-white border-primary font-semibold'
-                : 'bg-muted/40 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted',
-            )}
-          >
-            Tất cả ({allPermissions.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterState('granted')}
-            className={cn(
-              'px-2 py-0.5 rounded text-[11px] font-medium transition-colors border',
-              filterState === 'granted'
-                ? 'bg-emerald-600 text-white border-emerald-600 font-semibold'
-                : 'bg-muted/40 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted',
-            )}
-          >
-            Đã cấp ({selectedIds.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterState('revoked')}
-            className={cn(
-              'px-2 py-0.5 rounded text-[11px] font-medium transition-colors border',
-              filterState === 'revoked'
-                ? 'bg-zinc-700 text-white border-zinc-700 font-semibold'
-                : 'bg-muted/40 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted',
-            )}
-          >
-            Chưa cấp ({allPermissions.length - selectedIds.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterState('sensitive')}
-            className={cn(
-              'px-2 py-0.5 rounded text-[11px] font-medium transition-colors border',
-              filterState === 'sensitive'
-                ? 'bg-rose-600 text-white border-rose-600 font-semibold'
-                : 'bg-muted/40 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted',
-            )}
-          >
-            Nhạy cảm ({sensitivePermissions.length})
-          </button>
-
-          {/* Bulk quick actions if permitted */}
-          {!isSystemRole && canManage && (
-            <div className="hidden md:flex items-center gap-1 ps-2 border-s border-border">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleSelectAllGlobal}
-                className="h-6 text-[11px] px-1.5 text-muted-foreground hover:text-foreground"
-                title="Chọn tất cả quyền trong hệ thống"
-              >
-                <CheckSquare className="size-3 me-1" />
-                Chọn hết
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleDeselectAllGlobal}
-                className="h-6 text-[11px] px-1.5 text-muted-foreground hover:text-foreground"
-                title="Bỏ chọn tất cả quyền"
-              >
-                <Square className="size-3 me-1" />
-                Bỏ hết
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 4. SCROLL AREA BODY: Phẳng, không đổ bóng, cuộn độc lập bên trong */}
-      <ScrollArea className="flex-1 w-full min-h-0">
-        <div className="p-3.5 space-y-3">
-          {Object.entries(groupedPermissions).map(([moduleKey, modulePerms]) => {
-            // Apply category tab filter
-            if (
-              activeCategoryTab !== 'all' &&
-              MODULE_CATEGORY_MAP[moduleKey] !== activeCategoryTab
-            ) {
-              return null;
-            }
-
-            // Apply search filter and state filter
-            const filteredPerms = modulePerms.filter((p) => {
-              if (filterState === 'granted' && !selectedIds.includes(p.id)) return false;
-              if (filterState === 'revoked' && selectedIds.includes(p.id)) return false;
-              if (filterState === 'sensitive' && !SENSITIVE_PERMISSIONS.includes(p.code))
-                return false;
-
-              if (!searchFilter.trim()) return true;
-              const term = searchFilter.toLowerCase().trim();
-              return (
-                (p.code ?? '').toLowerCase().includes(term) ||
-                (p.action ?? '').toLowerCase().includes(term)
-              );
-            });
-
-            if (filteredPerms.length === 0) return null;
-
-            const moduleSelectedCount = modulePerms.filter((p) =>
-              selectedIds.includes(p.id),
-            ).length;
-            const isAllSelected = moduleSelectedCount === modulePerms.length;
-            const isIndeterminate =
-              moduleSelectedCount > 0 && moduleSelectedCount < modulePerms.length;
-
-            const moduleDisplayName =
-              MODULE_NAMES[moduleKey] ||
-              moduleKey.charAt(0).toUpperCase() + moduleKey.slice(1).replace(/_/g, ' ');
-
-            return (
-              <div
-                key={moduleKey}
-                className="rounded-lg border border-border bg-card overflow-hidden"
-              >
-                {/* UNIFORM CARD HEADER: Sạch sẽ, đồng nhất, không màu mè rối mắt */}
-                <div className="py-2 px-3.5 bg-muted/40 border-b border-border flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Checkbox
-                      checked={
-                        isAllSelected ? true : isIndeterminate ? 'indeterminate' : false
-                      }
-                      onCheckedChange={() =>
-                        handleToggleModule(moduleKey, modulePerms)
-                      }
-                      disabled={isSystemRole || !canManage}
-                      className="size-4"
-                    />
-
-                    <span className="font-bold text-xs text-foreground truncate">
-                      {moduleDisplayName}
-                    </span>
-                    <span className="font-mono text-[10px] text-muted-foreground hidden sm:inline px-1.5 py-0.2 rounded bg-background border border-border">
-                      {moduleKey}
-                    </span>
-                  </div>
-
-                  {/* Module Counter Badge & Action Button */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      className={cn(
-                        'text-[11px] font-mono px-2 py-0.5 rounded border font-semibold',
-                        moduleSelectedCount === modulePerms.length
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                          : moduleSelectedCount > 0
-                          ? 'bg-primary/15 text-primary border-primary/30'
-                          : 'bg-muted text-muted-foreground border-border',
-                      )}
-                    >
-                      {moduleSelectedCount} / {modulePerms.length}
-                    </span>
-
-                    {!isPermissionsLocked && canManage && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleToggleModule(moduleKey, modulePerms)}
-                        className="h-6 text-[11px] px-2 bg-background hover:bg-muted text-foreground border-border"
-                      >
-                        {isAllSelected ? 'Bỏ chọn hết' : 'Chọn tất cả'}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {/* CARD BODY: PERMISSIONS CHIPS GRID (Chỉ dùng 3 loại màu nhãn: Xanh lam, Xanh lục, Đỏ) */}
-                <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2 bg-card">
-                  {filteredPerms.map((perm) => {
-                    const isChecked = selectedIds.includes(perm.id);
-                    const isSensitive = SENSITIVE_PERMISSIONS.includes(perm.code);
-
-                    const isSelfLockoutProtected =
-                      isCurrentUserRole &&
-                      (perm.code === 'role.permission.manage' ||
-                        perm.code === 'roles:manage');
-
-                    const actionTitle = formatActionTitle(perm.action, perm.code);
-                    const badge = getActionBadge(perm.action, isSensitive);
-
-                    return (
-                      <div
-                        key={perm.id}
-                        onClick={() => {
-                          if (
-                            !isSelfLockoutProtected &&
-                            !isPermissionsLocked &&
-                            canManage
-                          ) {
-                            handleToggle(perm);
-                          }
-                        }}
-                        className={cn(
-                          'group flex items-center gap-2.5 px-3 py-2 rounded-lg border text-xs cursor-pointer select-none transition-colors',
-                          isSelfLockoutProtected
-                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 cursor-not-allowed opacity-85'
-                            : isPermissionsLocked || !canManage
-                            ? isChecked
-                              ? 'bg-emerald-500/10 dark:bg-emerald-950/20 border-emerald-500/40 text-foreground cursor-default'
-                              : 'bg-muted/10 border-border cursor-default opacity-70'
-                            : isChecked
-                            ? isSensitive
-                              ? 'bg-rose-500/10 dark:bg-rose-950/20 border-rose-500/40 text-foreground'
-                              : 'bg-emerald-500/10 dark:bg-emerald-950/20 border-emerald-500/40 text-foreground'
-                            : 'bg-card hover:bg-muted/30 border-border text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        <div className="shrink-0">
-                          {isSelfLockoutProtected ? (
-                            <div className="size-4 rounded flex items-center justify-center bg-amber-500 text-white cursor-not-allowed">
-                              <Lock className="size-2.5" />
-                            </div>
-                          ) : (
-                            <Checkbox
-                              checked={isChecked}
-                              onCheckedChange={() => handleToggle(perm)}
-                              disabled={isPermissionsLocked || !canManage}
-                              className={cn(
-                                'size-4',
-                                isChecked && 'border-emerald-600 bg-emerald-600 text-white',
-                              )}
-                            />
-                          )}
-                        </div>
-
-                        <div className="flex flex-col min-w-0 flex-1 leading-tight gap-0.5">
-                          <div className="flex items-center gap-1.5 justify-between">
-                            {/* Nhãn hành động (Chỉ 3 màu chuẩn: Lam, Lục, Đỏ) */}
-                            <span
-                              className={cn(
-                                'font-mono text-[9px] px-1 py-0 rounded border font-bold shrink-0',
-                                badge.className,
-                              )}
-                            >
-                              {badge.label}
-                            </span>
-
-                            <span className="font-semibold truncate text-xs text-foreground flex-1">
-                              {actionTitle}
-                            </span>
-
-                            {isSensitive && (
-                              <span title="Quyền nhạy cảm" className="shrink-0">
-                                <Flame className="size-3 text-rose-500" />
-                              </span>
-                            )}
-                          </div>
-
-                          <span className="font-mono text-[10px] text-muted-foreground truncate">
-                            {perm.code}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </ScrollArea>
-
-      {/* 5. Sticky Bottom Action Bar (Phẳng, không đổ bóng) */}
-      {!isSystemRole && canManage && (
-        <div className="py-2.5 px-4 border-t border-border bg-card flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
-          <div className="flex items-center gap-2 text-xs">
-            {hasChanges ? (
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-muted-foreground font-medium">Chưa lưu:</span>
-                {addedPermissions.length > 0 && (
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    +{addedPermissions.length} cấp mới
-                  </span>
-                )}
-                {removedPermissions.length > 0 && (
-                  <span className="font-semibold text-rose-600 dark:text-rose-400">
-                    -{removedPermissions.length} thu hồi
-                  </span>
-                )}
-                <span className="text-muted-foreground/50">•</span>
-                <span className="text-muted-foreground">
-                  Ảnh hưởng{' '}
-                  <strong className="text-foreground font-semibold">
-                    {roleDetail.userCount}
-                  </strong>{' '}
-                  người dùng
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
-                <CheckCircle2 className="size-3.5 text-emerald-500" />
-                <span>Quyền hạn đã đồng bộ với máy chủ</span>
-              </div>
-            )}
+        {/* Bộ lọc Module và Trạng thái */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Lọc theo Module */}
+          <div className="flex items-center gap-1 bg-background border border-border rounded-lg p-0.5 text-xs">
+            <Filter className="size-3 text-muted-foreground ms-1.5 shrink-0" />
+            <select
+              value={selectedModule}
+              onChange={(e) => setSelectedModule(e.target.value)}
+              className="bg-transparent border-0 text-xs text-foreground focus:outline-none pe-2 py-0.5 cursor-pointer font-medium"
+            >
+              <option value="all">Tất cả module ({allPermissions.length} quyền)</option>
+              {moduleList.map((modKey) => (
+                <option key={modKey} value={modKey}>
+                  {getModuleLabel(modKey)} ({groupedPermissions[modKey]?.length || 0})
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            {hasChanges && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleReset}
-                disabled={isSaving}
-                className="h-7 text-xs gap-1 px-2.5"
-              >
-                <RotateCcw className="size-3" />
-                <span>Khôi phục</span>
-              </Button>
+          {/* Lọc quyền nhạy cảm */}
+          <Button
+            type="button"
+            variant={onlySensitive ? 'destructive' : 'outline'}
+            size="sm"
+            onClick={() => setOnlySensitive(!onlySensitive)}
+            className={cn(
+              'h-8 text-xs gap-1 px-2.5',
+              onlySensitive && 'bg-rose-600 hover:bg-rose-700 text-white',
             )}
+          >
+            <Flame className="size-3.5" />
+            <span>Quyền nhạy cảm</span>
+          </Button>
 
+          {/* Thu gọn / Mở rộng tất cả */}
+          <div className="flex items-center border border-border rounded-lg overflow-hidden bg-background">
             <Button
               type="button"
-              variant="primary"
+              variant="ghost"
               size="sm"
-              onClick={() => setShowConfirmDialog(true)}
-              disabled={!hasChanges || isSaving}
-              className="h-7 text-xs gap-1.5 px-3 bg-primary hover:bg-primary/90 text-white font-medium"
+              onClick={expandAllModules}
+              className="h-8 px-2 text-[11px] text-muted-foreground hover:text-foreground rounded-none"
+              title="Mở rộng tất cả module"
             >
-              <Save className="size-3" />
-              <span>Lưu quyền hạn</span>
+              Mở rộng
+            </Button>
+            <span className="w-px h-4 bg-border" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={collapseAllModules}
+              className="h-8 px-2 text-[11px] text-muted-foreground hover:text-foreground rounded-none"
+              title="Thu gọn tất cả module"
+            >
+              Thu gọn
             </Button>
           </div>
         </div>
-      )}
+      </div>
 
-      {/* Confirmation Modal */}
-      <RolePermissionsConfirmDialog
-        open={showConfirmDialog}
-        onOpenChange={setShowConfirmDialog}
-        role={roleDetail}
-        addedPermissions={addedPermissions}
-        removedPermissions={removedPermissions}
-        newSelectedCount={selectedIds.length}
-        onConfirm={handleConfirmSave}
-        isSubmitting={isSaving}
-      />
-    </Card>
+      {/* 2. Bảng Ma trận 2 Chiều (Full scroll container) */}
+      <div className="flex-1 overflow-auto min-h-0 relative">
+        <table className="w-full text-left border-collapse text-xs">
+          {/* Header Bảng: Role Columns (Sticky Top) */}
+          <thead className="sticky top-0 z-20 bg-card shadow-sm">
+            <tr className="border-b border-border bg-muted/40">
+              {/* Cột 1: Cố định góc trên bên trái */}
+              <th className="sticky left-0 z-30 bg-muted/95 backdrop-blur border-r border-border p-3 min-w-[320px] max-w-[380px] align-bottom shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <SlidersHorizontal className="size-4 text-primary" />
+                    <div>
+                      <span className="font-bold text-foreground text-xs uppercase tracking-wide block">
+                        Chức năng & Quyền hạn
+                      </span>
+                      <span className="text-[10px] text-muted-foreground font-normal">
+                        Ma trận phân quyền 2 chiều
+                      </span>
+                    </div>
+                  </div>
+                  <Badge variant="secondary" size="xs" className="font-mono text-[10px] px-1.5">
+                    {allPermissions.length} quyền
+                  </Badge>
+                </div>
+              </th>
+
+              {/* Các cột Role */}
+              {roles.map((role) => {
+                const isLocked = Boolean(role.permissions_locked ?? role.permissionsLocked);
+                const isSystem = Boolean(role.is_system ?? role.isSystem);
+                const rCode = role.role_code || role.code || role.name || '';
+                const rName = role.role_name || role.name || rCode;
+                const userCount = Number(role.user_count ?? role.userCount ?? 0);
+                const assignedPermCount = (role.permission_ids || []).length;
+                const isPending = pendingRoleId === role.id;
+
+                return (
+                  <th
+                    key={role.id}
+                    className="p-3 border-r border-border min-w-[200px] max-w-[240px] align-top bg-card"
+                  >
+                    <div className="flex flex-col gap-1.5">
+                      {/* Tiêu đề vai trò & Mã */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-foreground text-xs truncate" title={rName}>
+                              {formatRoleName(rName)}
+                            </span>
+                            {isSystem && (
+                              <Badge
+                                variant="primary"
+                                appearance="light"
+                                size="xs"
+                                className="text-[9px] py-0 px-1 font-medium gap-0.5"
+                              >
+                                <ShieldCheck className="size-2.5" />
+                                Gốc
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="font-mono text-[10px] text-muted-foreground block truncate">
+                            @{rCode}
+                          </span>
+                        </div>
+
+                        {/* Nút Sửa / Xóa */}
+                        {canManage && (
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => onEditRole(role)}
+                              className="size-6 text-muted-foreground hover:text-foreground"
+                              title="Chỉnh sửa thông tin vai trò"
+                            >
+                              <Edit3 className="size-3" />
+                            </Button>
+                            {!isSystem && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => onDeleteRole(role)}
+                                className="size-6 text-muted-foreground hover:text-destructive"
+                                title="Xóa vai trò này"
+                              >
+                                <Trash2 className="size-3" />
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Thông tin số lượng người dùng & Quyền hạn */}
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/50">
+                        <span className="flex items-center gap-1 font-mono text-[10px]">
+                          <Users className="size-3" />
+                          {userCount} người
+                        </span>
+                        <span className="font-mono text-[10px] font-semibold text-foreground">
+                          {assignedPermCount}/{allPermissions.length} quyền
+                        </span>
+                      </div>
+
+                      {/* Thanh tiện ích nhanh cột nếu được phép */}
+                      {canManage && !isLocked && (
+                        <div className="flex items-center justify-between gap-1 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAllPermissionsForRole(role, true)}
+                            disabled={isPending}
+                            className="text-[10px] text-primary hover:underline font-medium flex items-center gap-0.5"
+                          >
+                            <CheckSquare className="size-2.5" />
+                            Chọn hết
+                          </button>
+                          <span className="text-muted-foreground/40">•</span>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAllPermissionsForRole(role, false)}
+                            disabled={isPending}
+                            className="text-[10px] text-muted-foreground hover:text-destructive hover:underline font-medium flex items-center gap-0.5"
+                          >
+                            <Square className="size-2.5" />
+                            Bỏ hết
+                          </button>
+                        </div>
+                      )}
+
+                      {isLocked && (
+                        <div className="flex items-center gap-1 text-[10px] text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded">
+                          <Lock className="size-2.5 shrink-0 text-amber-500" />
+                          <span className="truncate">Quyền hạn đã bị khóa</span>
+                        </div>
+                      )}
+                    </div>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+
+          {/* Body Bảng: Phân theo từng Module */}
+          <tbody className="divide-y divide-border">
+            {Object.entries(groupedPermissions).map(([modKey, modulePerms]) => {
+              // Lọc theo dropdown module
+              if (selectedModule !== 'all' && selectedModule !== modKey) {
+                return null;
+              }
+
+              // Lọc quyền trong module theo search term & nhạy cảm
+              const filteredPerms = modulePerms.filter((p) => {
+                if (onlySensitive && !SENSITIVE_PERMISSIONS.includes(p.code)) {
+                  return false;
+                }
+                if (!searchTerm.trim()) return true;
+                const term = searchTerm.toLowerCase().trim();
+                const codeMatch = (p.code || '').toLowerCase().includes(term);
+                const titleMatch = formatActionTitle(p.action, p.code).toLowerCase().includes(term);
+                return codeMatch || titleMatch;
+              });
+
+              if (filteredPerms.length === 0) return null;
+
+              const isCollapsed = Boolean(collapsedModules[modKey]);
+              const modMeta = BACKEND_MODULE_CONFIG[modKey];
+              const modLabel = getModuleLabel(modKey);
+
+              return (
+                <Fragment key={modKey}>
+                  {/* HÀNG TIÊU ĐỀ MODULE (Module Group Header) */}
+                  <tr className="bg-muted/70 hover:bg-muted/90 transition-colors">
+                    {/* Cột 1 tiêu đề module */}
+                    <td
+                      className="sticky left-0 z-10 bg-muted/90 backdrop-blur border-r border-border p-2.5 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]"
+                      onClick={() => toggleCollapseModule(modKey)}
+                    >
+                      <div className="flex items-center gap-2 cursor-pointer select-none">
+                        <button
+                          type="button"
+                          className="p-0.5 rounded hover:bg-background text-muted-foreground hover:text-foreground"
+                        >
+                          {isCollapsed ? (
+                            <ChevronRight className="size-4" />
+                          ) : (
+                            <ChevronDown className="size-4" />
+                          )}
+                        </button>
+                        <Shield className="size-4 text-primary shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-foreground text-xs">
+                              {modLabel}
+                            </span>
+                            <Badge variant="outline" size="xs" className="font-mono text-[9px] py-0 px-1">
+                              {filteredPerms.length} quyền
+                            </Badge>
+                          </div>
+                          {modMeta?.description && (
+                            <p className="text-[10px] text-muted-foreground truncate">
+                              {modMeta.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Các cột tương ứng của header module (thao tác nhanh theo module) */}
+                    {roles.map((role) => {
+                      const isLocked = Boolean(role.permissions_locked ?? role.permissionsLocked);
+                      const rolePermIds = (role.permission_ids || []).map(String);
+                      const modulePermIds = filteredPerms.map((p) => String(p.id));
+                      const grantedCount = modulePermIds.filter((id) => rolePermIds.includes(id)).length;
+                      const isAllModuleGranted =
+                        modulePermIds.length > 0 && grantedCount === modulePermIds.length;
+
+                      return (
+                        <td
+                          key={role.id}
+                          className="p-2 border-r border-border text-center align-middle bg-muted/30"
+                        >
+                          <div className="flex items-center justify-center gap-1.5">
+                            <span className="font-mono text-[10px] font-semibold text-muted-foreground">
+                              {grantedCount}/{modulePermIds.length}
+                            </span>
+
+                            {canManage && !isLocked && !isCollapsed && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleToggleModuleForRole(
+                                        role,
+                                        filteredPerms,
+                                        !isAllModuleGranted,
+                                      )
+                                    }
+                                    className="p-0.5 rounded text-muted-foreground hover:text-primary hover:bg-background"
+                                  >
+                                    {isAllModuleGranted ? (
+                                      <CheckSquare className="size-3 text-primary" />
+                                    ) : (
+                                      <Square className="size-3" />
+                                    )}
+                                  </button>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">
+                                  {isAllModuleGranted
+                                    ? 'Bỏ chọn toàn bộ module này'
+                                    : 'Chọn toàn bộ module này'}
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+
+                  {/* CÁC HÀNG QUYỀN TRONG MODULE */}
+                  {!isCollapsed &&
+                    filteredPerms.map((perm) => {
+                      const isSensitive = SENSITIVE_PERMISSIONS.includes(perm.code);
+                      const actionBadge = getActionBadge(perm.code, isSensitive);
+                      const permTitle = formatActionTitle(perm.action, perm.code);
+
+                      return (
+                        <tr
+                          key={perm.id}
+                          className="hover:bg-muted/20 transition-colors group"
+                        >
+                          {/* Cột 1: Thông tin quyền (Sticky Left) */}
+                          <td className="sticky left-0 z-10 bg-card group-hover:bg-muted/10 border-r border-border p-2.5 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                            <div className="flex items-start gap-2">
+                              <span
+                                className={cn(
+                                  'font-mono text-[9px] px-1 py-0.5 rounded border font-bold shrink-0 mt-0.5',
+                                  actionBadge.className,
+                                )}
+                              >
+                                {actionBadge.label}
+                              </span>
+
+                              <div className="min-w-0 flex-1 leading-snug">
+                                <div className="flex items-center gap-1">
+                                  <span className="font-semibold text-xs text-foreground truncate">
+                                    {permTitle}
+                                  </span>
+                                  {isSensitive && (
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <Flame className="size-3 text-rose-500 shrink-0 cursor-help" />
+                                      </TooltipTrigger>
+                                      <TooltipContent side="right">
+                                        Quyền nhạy cảm cao, cần cân nhắc kỹ trước khi cấp
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  )}
+                                </div>
+                                <span className="font-mono text-[10px] text-muted-foreground block truncate">
+                                  {perm.code}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Các cột Checkbox tương ứng từng Role */}
+                          {roles.map((role) => {
+                            const isLocked = Boolean(
+                              role.permissions_locked ?? role.permissionsLocked,
+                            );
+                            const rolePermIds = (role.permission_ids || []).map(String);
+                            const isChecked = rolePermIds.includes(String(perm.id));
+                            const isSelf = isCurrentUserRole(role);
+                            const isSelfLockoutProtected =
+                              isSelf &&
+                              (perm.code === 'role.permission.manage' ||
+                                perm.code === 'roles:manage');
+
+                            // Người dùng hiện tại có quyền này không? (để kiểm tra leo thang)
+                            const canGrantThisPerm =
+                              currentUserPermissions.includes(perm.code) ||
+                              currentUserRoles.includes('ADMIN');
+
+                            const isDisabled =
+                              !canManage ||
+                              isLocked ||
+                              isSelfLockoutProtected ||
+                              (!isChecked && !canGrantThisPerm);
+
+                            return (
+                              <td
+                                key={role.id}
+                                className="p-2 border-r border-border text-center align-middle"
+                              >
+                                <div className="flex items-center justify-center">
+                                  {isLocked ? (
+                                    /* Khóa hoàn toàn bởi hệ thống */
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <div className="size-5 rounded flex items-center justify-center bg-muted border border-border text-muted-foreground cursor-not-allowed">
+                                          <Check className="size-3 text-muted-foreground" />
+                                        </div>
+                                      </TooltipTrigger>
+                                      <TooltipContent side="top">
+                                        Vai trò này bị khóa phân quyền bởi hệ thống
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  ) : isSelfLockoutProtected ? (
+                                    /* Chống tự tước quyền */
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <div className="size-5 rounded flex items-center justify-center bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 cursor-not-allowed">
+                                          <Lock className="size-3" />
+                                        </div>
+                                      </TooltipTrigger>
+                                      <TooltipContent side="top">
+                                        Không thể gỡ quyền này khỏi vai trò của chính bạn
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  ) : (
+                                    /* Checkbox thông thường */
+                                    <Checkbox
+                                      checked={isChecked}
+                                      onCheckedChange={() => handleToggleCell(role, perm)}
+                                      disabled={isDisabled}
+                                      className={cn(
+                                        'size-4.5 transition-transform duration-100 active:scale-95',
+                                        isChecked &&
+                                          'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500',
+                                        isDisabled && 'cursor-not-allowed opacity-50',
+                                      )}
+                                    />
+                                  )}
+                                </div>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

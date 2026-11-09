@@ -21,7 +21,7 @@ import {
   CreateRoleFormSchema,
   CreateRoleFormValues,
 } from '@/schemas/role.schemas';
-import { PermissionItem } from '../types';
+import { formatActionTitle, getModuleLabel, PermissionItem } from '../types';
 import { useCreateRole } from '../api';
 
 interface Props {
@@ -214,8 +214,8 @@ export function RoleCreateDialog({
                 {Object.entries(permissionsByModule).map(
                   ([moduleName, perms]) => (
                     <div key={moduleName} className="space-y-1.5">
-                      <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                        {moduleName}
+                      <h4 className="text-xs font-semibold text-primary uppercase tracking-wide">
+                        {getModuleLabel(moduleName)}
                       </h4>
                       <div className="grid grid-cols-2 gap-2">
                         {perms.map((p) => {
@@ -233,10 +233,10 @@ export function RoleCreateDialog({
                               />
                               <div className="flex flex-col">
                                 <span className="font-medium text-foreground">
-                                  {p.code}
+                                  {formatActionTitle(p.action, p.code)}
                                 </span>
-                                <span className="text-[11px] text-muted-foreground">
-                                  {(p as any).description || (p as any).name || p.code}
+                                <span className="text-[11px] font-mono text-muted-foreground">
+                                  {p.code}
                                 </span>
                               </div>
                             </label>

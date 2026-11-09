@@ -1,36 +1,49 @@
 export interface RoleItem {
-  id: number;
-  name: string;
+  id: string | number;
+  name?: string;
+  role_name?: string;
+  code?: string;
+  role_code?: string;
   description?: string | null;
-  permissionCount: number;
-  userCount: number;
-  isSystem: boolean;
+  permissionCount?: number;
+  permission_count?: number;
+  userCount?: number;
+  user_count?: number;
+  isSystem?: boolean;
+  is_system?: boolean;
+  permissionsLocked?: boolean;
+  permissions_locked?: boolean;
+  permission_ids?: string[];
 }
 
 export interface PermissionItem {
-  id: number;
+  id: string | number;
   code: string;
   module: string;
-  action: string;
+  name?: string;
+  description?: string;
+  action?: string;
 }
 
 export interface RoleDetail extends RoleItem {
-  permissions: PermissionItem[];
+  permissions?: PermissionItem[];
+  permission_ids?: string[];
 }
 
 export interface CreateRoleDto {
-  name: string;
-  description?: string;
-  permissionIds?: number[];
+  role_code: string;
+  role_name: string;
+  description?: string | null;
+  permission_ids?: string[];
 }
 
 export interface UpdateRoleDto {
-  name?: string;
-  description?: string;
+  role_name?: string;
+  description?: string | null;
 }
 
 export interface UpdateRolePermissionsDto {
-  permissionIds: number[];
+  permission_ids: string[];
 }
 
 export function formatRoleName(name?: string | null): string {
@@ -44,13 +57,44 @@ export function formatRoleName(name?: string | null): string {
 }
 
 /**
+ * 5 Module chuẩn backend (§1.4, §2.6, §7)
+ */
+export const BACKEND_MODULE_CONFIG: Record<
+  string,
+  { label: string; iconName: string; description: string }
+> = {
+  user_management: {
+    label: 'Quản lý người dùng & Nhân sự',
+    iconName: 'users',
+    description: 'Tài khoản nhân viên, khách hàng, hồ sơ và phân quyền quản trị',
+  },
+  role_permission: {
+    label: 'Vai trò & Phân quyền',
+    iconName: 'shield-check',
+    description: 'Cấu hình vai trò và ma trận quyền hạn truy cập',
+  },
+  system_settings: {
+    label: 'Cài đặt hệ thống & Dịch vụ',
+    iconName: 'settings',
+    description: 'Danh mục dịch vụ, loại dịch vụ và cấu hình menu điều hướng',
+  },
+  service_orders: {
+    label: 'Đơn hàng & Yêu cầu dịch vụ',
+    iconName: 'shopping-bag',
+    description: 'Xử lý các yêu cầu sửa chữa, đơn dịch vụ và đơn hàng',
+  },
+  technicians: {
+    label: 'Kỹ thuật viên & Chuyên môn',
+    iconName: 'wrench',
+    description: 'Chuyên môn thợ, ca làm việc, định vị và lịch phân công',
+  },
+};
+
+/**
  * Generates a valid role business key from a human description.
- * e.g. "Kế toán trưởng, duyệt lương" -> "ke_toan_truong"
- * Only lowercase letters, numbers, underscores: ^[a-z][a-z0-9_]*$
  */
 export function generateRoleKeyFromDescription(desc: string): string {
   if (!desc) return '';
-  // Normalize and remove accents
   const normalized = desc
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -58,12 +102,10 @@ export function generateRoleKeyFromDescription(desc: string): string {
     .replace(/Đ/g, 'd')
     .toLowerCase();
 
-  // Replace special chars and whitespace with underscore
   const slug = normalized
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
 
-  // Must start with letter
   if (!slug) return '';
   if (/^[0-9]/.test(slug)) {
     return `role_${slug}`;
@@ -72,14 +114,16 @@ export function generateRoleKeyFromDescription(desc: string): string {
 }
 
 /**
- * Explicit list of high-risk / critical administrative permissions.
- * These require distinct visual indicators in the matrix.
+ * Danh sách quyền nhạy cảm cao cần cảnh báo thị giác đặc biệt
  */
 export const SENSITIVE_PERMISSIONS: string[] = [
+  'role.permission.manage',
   'roles:manage',
+  'user.role.assign',
+  'account.delete',
+  'user.manage',
+  'menu.manage',
   'menus:manage',
-  'users:create',
-  'users:delete',
   'customer_orders:view_credential',
   'collaborator_orders:view_credential',
 ];
@@ -90,232 +134,158 @@ export interface PermissionMeta {
 }
 
 /**
- * Human-friendly title and descriptions for system permissions.
+ * Việt hóa tên quyền người dùng dễ hiểu
  */
 export const PERMISSION_METADATA: Record<string, PermissionMeta> = {
-  'role.permission.manage': {
-    title: 'Cấp quyền',
-  },
-  'permission.read': {
-    title: 'Xem danh mục quyền',
-  },
-  'role.read': {
-    title: 'Xem danh sách vai trò',
-  },
-  'profile.read.own': {
-    title: 'Xem hồ sơ của mình',
-  },
-  'profile.update.own': {
-    title: 'Sửa hồ sơ của mình',
-  },
   'user.read.all': {
-    title: 'Xem tất cả tài khoản',
+    title: 'Xem danh sách nhân sự',
+    description: 'Xem toàn bộ danh sách nhân viên nội bộ',
+  },
+  'account.read': {
+    title: 'Xem tài khoản khách hàng',
+    description: 'Xem danh sách và chi tiết tài khoản khách hàng',
   },
   'user.create': {
-    title: 'Tạo tài khoản nội bộ',
+    title: 'Tạo tài khoản',
+    description: 'Tạo tài khoản nhân viên mới hoặc tài khoản quản trị',
   },
   'user.update': {
     title: 'Cập nhật tài khoản',
+    description: 'Khóa / vô hiệu hóa hoặc chỉnh sửa trạng thái tài khoản',
+  },
+  'user.manage': {
+    title: 'Quản lý toàn diện tài khoản',
+    description: 'Sửa tài khoản, mở khóa, reset mật khẩu',
   },
   'user.role.assign': {
-    title: 'Gán vai trò',
+    title: 'Gán vai trò cho tài khoản',
+    description: 'Phân quyền và chỉ định vai trò cho người dùng',
+  },
+  'account.delete': {
+    title: 'Xóa vĩnh viễn tài khoản',
+    description: 'Xóa hoàn toàn tài khoản khỏi cơ sở dữ liệu',
+  },
+  'position.manage': {
+    title: 'Quản lý chức vụ',
+    description: 'Thêm, sửa, xóa danh mục chức vụ làm việc',
+  },
+  'role.read': {
+    title: 'Xem danh sách vai trò',
+    description: 'Xem các vai trò hiện có trong hệ thống',
+  },
+  'permission.read': {
+    title: 'Xem danh mục quyền',
+    description: 'Xem toàn bộ danh mục quyền hạn của hệ thống',
+  },
+  'role.manage': {
+    title: 'Quản lý vai trò',
+    description: 'Tạo mới, đổi tên và xóa vai trò',
+  },
+  'role.permission.manage': {
+    title: 'Sửa ma trận phân quyền',
+    description: 'Cấp hoặc thu hồi quyền hạn cho từng vai trò',
+  },
+  'menu.manage': {
+    title: 'Quản trị menu điều hướng',
+    description: 'Cấu hình cây menu sidebar và quyền xem menu',
+  },
+  'service.manage': {
+    title: 'Quản lý dịch vụ',
+    description: 'Thêm, sửa giá, ẩn/hiện danh mục dịch vụ sửa chữa',
+  },
+  'category.manage': {
+    title: 'Quản lý loại dịch vụ',
+    description: 'Quản trị các nhóm phân loại dịch vụ',
+  },
+  'specialty.read': {
+    title: 'Xem chuyên môn thợ',
+    description: 'Xem danh sách kỹ thuật viên theo dịch vụ',
+  },
+  'specialty.manage': {
+    title: 'Quản lý chuyên môn thợ',
+    description: 'Gán và phân loại chuyên môn cho thợ',
+  },
+  'profile.read.own': {
+    title: 'Xem hồ sơ cá nhân',
+    description: 'Đọc thông tin hồ sơ của chính mình',
+  },
+  'profile.update.own': {
+    title: 'Cập nhật hồ sơ cá nhân',
+    description: 'Chỉnh sửa thông tin liên hệ của chính mình',
   },
   'location.update.own': {
-    title: 'Chia sẻ vị trí',
+    title: 'Cập nhật vị trí làm việc',
+    description: 'Chia sẻ tọa độ GPS khi nhận việc ngoài thực địa',
   },
   'location.read.all': {
     title: 'Xem vị trí kỹ thuật viên',
-  },
-  'specialty.manage': {
-    title: 'Chuyên môn kỹ thuật viên',
+    description: 'Giám sát vị trí của đội ngũ thợ trên bản đồ',
   },
   'shift.manage': {
-    title: 'Ca làm việc',
+    title: 'Quản lý ca làm việc',
+    description: 'Cấu hình các ca làm việc của nhân sự',
   },
-'schedule.manage': {
-    title: 'Lịch và phân công công việc',
+  'schedule.manage': {
+    title: 'Lịch và phân công',
+    description: 'Điều phối và xếp lịch thực hiện công việc',
   },
-'request.read.own': {
-    title: 'Xem yêu cầu sửa chữa',
+  'request.read.own': {
+    title: 'Xem yêu cầu của mình',
+    description: 'Xem các yêu cầu sửa chữa do chính mình tạo',
   },
   'request.create.own': {
     title: 'Tạo yêu cầu sửa chữa',
+    description: 'Tạo mới phiếu yêu cầu dịch vụ sửa chữa',
   },
   'request.read.assigned': {
-    title: 'Xem yêu cầu sửa chữa được giao',
+    title: 'Xem yêu cầu được giao',
+    description: 'Kỹ thuật viên xem các yêu cầu được điều phối',
   },
   'visit.update.assigned': {
-    title: 'Cập nhật lịch làm việc',
+    title: 'Cập nhật lịch hẹn khảo sát',
+    description: 'Ghi nhận tiến độ và thời gian kiểm tra',
   },
   'request.read.all': {
-    title: 'Xem tất cả yêu cầu sửa chữa',
+    title: 'Xem tất cả yêu cầu',
+    description: 'Xem toàn bộ danh sách phiếu yêu cầu trên hệ thống',
   },
   'request.manage': {
     title: 'Quản lý yêu cầu sửa chữa',
-  },
-  // Users module
-  'users:view': {
-    title: 'View Employees',
-    description: 'View employee list, detailed profiles, and search records.',
-  },
-  'users:create': {
-    title: 'Create Employee',
-    description: 'Add new staff accounts and set initial passwords.',
-  },
-  'users:update': {
-    title: 'Update Profile',
-    description: 'Edit employee profile information and contact details.',
-  },
-  'users:delete': {
-    title: 'Delete Employee',
-    description: 'Permanently remove accounts that have no operational data.',
-  },
-
-  // Roles module
-  'roles:view': {
-    title: 'View Roles & Permissions',
-    description: 'Inspect system roles and their assigned permission matrices.',
-  },
-  'roles:assign': {
-    title: 'Assign Roles to Staff',
-    description: 'Grant or revoke existing roles on employee accounts.',
-  },
-  'roles:manage': {
-    title: 'Manage Roles & Matrix',
-    description: 'Full administrative control over roles and permission matrices.',
-  },
-
-  // Menus module
-  'menus:view': {
-    title: 'View Menus',
-    description: 'Inspect the navigation structure and menu items.',
-  },
-  'menus:manage': {
-    title: 'Manage Navigation Menus',
-    description: 'Create, update, reorder, and delete system navigation items.',
-  },
-
-  // Positions module
-  'positions:view': {
-    title: 'View Positions',
-    description: 'View job positions and organizational titles.',
-  },
-  'positions:manage': {
-    title: 'Manage Positions',
-    description: 'Create, edit, and organize job position titles.',
-  },
-
-  // Courses module
-  'courses:view': {
-    title: 'View Courses',
-    description: 'Browse available courses, subjects, and study materials.',
-  },
-  'courses:create': {
-    title: 'Create Course',
-    description: 'Create new courses, modules, and learning subjects.',
-  },
-  'courses:update': {
-    title: 'Edit Course',
-    description: 'Modify course content, pricing, and curriculum.',
-  },
-  'courses:delete': {
-    title: 'Delete Course',
-    description: 'Remove courses and curriculum from catalog.',
-  },
-
-  // Orders modules
-  'customer_orders:view': {
-    title: 'View Customer Orders',
-    description: 'View customer purchase records and invoice status.',
-  },
-  'customer_orders:create': {
-    title: 'Create Customer Order',
-    description: 'Process and record new customer orders.',
-  },
-  'customer_orders:update': {
-    title: 'Update Customer Order',
-    description: 'Edit order status, items, or payment verification.',
-  },
-  'customer_orders:delete': {
-    title: 'Delete Customer Order',
-    description: 'Remove customer order records.',
-  },
-  'customer_orders:view_credential': {
-    title: 'View Customer Credentials',
-    description: 'Access sensitive customer account login credentials.',
-  },
-
-  'collaborator_orders:view': {
-    title: 'View Collaborator Orders',
-    description: 'Inspect orders generated by referral partners.',
-  },
-  'collaborator_orders:create': {
-    title: 'Create Collaborator Order',
-    description: 'Submit orders attributed to partners/collaborators.',
-  },
-  'collaborator_orders:update': {
-    title: 'Update Collaborator Order',
-    description: 'Modify partner order details and commission status.',
-  },
-  'collaborator_orders:delete': {
-    title: 'Delete Collaborator Order',
-    description: 'Remove collaborator order records.',
-  },
-  'collaborator_orders:view_credential': {
-    title: 'View Collaborator Credentials',
-    description: 'Access sensitive collaborator login credentials.',
+    description: 'Duyệt, hủy, điều phối và xử lý đơn yêu cầu',
   },
 };
 
-/**
- * Human-friendly labels for permission modules.
- */
 export const MODULE_NAMES: Record<string, string> = {
-  service_orders: 'Quản lý đơn hàng dịch vụ',
-  technicians: 'Kỹ Thuật Viên',
-  user_management: 'Quản lý người dùng',
-  users: 'Nhân sự & Người dùng',
-  roles: 'Vai trò & phân quyền',
-  role_permission: 'Vai trò & phân quyền',
-  menus: 'Menu điều hướng',
-  positions: 'Chức vụ',
-  collaborator_orders: 'Đơn hàng CTV',
-  collaborators: 'Cộng tác viên',
-  attendance: 'Chấm công',
-  attendance_config: 'Cấu hình chấm công',
-  violations: 'Vi phạm & Kỷ luật',
-  shifts: 'Ca làm việc',
-  shift_rates: 'Đơn giá ca',
-  allowances: 'Phụ cấp trách nhiệm',
-  salaries: 'Cấu hình lương',
-  payroll: 'Bảng lương',
-  inventory: 'Kho hàng',
-  inventory_products: 'Danh mục mặt hàng',
+  user_management: 'Quản lý người dùng & Nhân sự',
+  role_permission: 'Vai trò & Phân quyền',
+  system_settings: 'Cài đặt hệ thống & Dịch vụ',
+  service_orders: 'Đơn hàng & Dịch vụ',
+  technicians: 'Kỹ thuật viên & Chuyên môn',
+  attendance: 'Chấm công & Ca làm việc',
+  salaries: 'Lương & Phụ cấp',
+  inventory: 'Kho & Mặt hàng',
   customers: 'Khách hàng',
-  user_profiles: 'Hồ sơ cá nhân',
-  commissions: 'Hoa hồng',
 };
 
-export const ACTION_NAMES: Record<string, string> = {
-  view: 'Xem',
-  manage: 'Quản lý',
-  create: 'Thêm mới',
-  update: 'Cập nhật',
-  delete: 'Xóa',
-  approve: 'Duyệt',
-  reject: 'Từ chối',
-  assign: 'Gán vai trò',
-  view_credential: 'Xem mật khẩu',
-  view_private: 'Xem riêng tư',
-};
+export function getModuleLabel(moduleKey: string): string {
+  if (BACKEND_MODULE_CONFIG[moduleKey]) {
+    return BACKEND_MODULE_CONFIG[moduleKey].label;
+  }
+  if (MODULE_NAMES[moduleKey]) {
+    return MODULE_NAMES[moduleKey];
+  }
+  return moduleKey
+    .replace(/[_-]+/g, ' ')
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
 export function formatActionTitle(action?: string | null, code?: string): string {
   if (code && PERMISSION_METADATA[code]?.title) {
     return PERMISSION_METADATA[code].title;
   }
-  if (!action) return code || 'Quyền chưa có mô tả';
-  if (ACTION_NAMES[action]) {
-    return `${ACTION_NAMES[action]} (${action})`;
-  }
+  if (!action) return code || 'Quyền hệ thống';
   return action.charAt(0).toUpperCase() + action.slice(1).replace(/_/g, ' ');
 }
