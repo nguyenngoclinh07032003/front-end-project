@@ -1,30 +1,39 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/auth/context/auth-context';
 import {
-  Shield,
-  ShieldCheck,
-  Edit3,
-  Trash2,
-  Lock,
-  Search,
-  Users,
-  X,
-  Flame,
-  Check,
+  CheckSquare,
   ChevronDown,
   ChevronRight,
+  Edit3,
   Filter,
-  CheckSquare,
-  Square,
+  Flame,
+  Lock,
+  Search,
+  Shield,
+  ShieldCheck,
   SlidersHorizontal,
+  Square,
+  Trash2,
+  Users,
+  X,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { useSetRolePermissionsMutation } from '../api';
+import {
+  mergePermissionGrants,
+  samePermissionIds,
+} from '../permission-selection';
 import {
   BACKEND_MODULE_CONFIG,
   formatActionTitle,
@@ -34,12 +43,13 @@ import {
   RoleItem,
   SENSITIVE_PERMISSIONS,
 } from '../types';
-import { useSetRolePermissionsMutation } from '../api';
+import { RolePermissionsConfirmDialog } from './role-permissions-confirm-dialog';
 
 interface PermissionMatrixProps {
   roles: RoleItem[];
   allPermissions: PermissionItem[];
   canManage: boolean;
+  canManageRole?: boolean;
   currentUserRoles: string[];
   currentUserPermissions: string[];
   onEditRole: (role: RoleItem) => void;
@@ -57,40 +67,155 @@ function getActionBadge(code: string, isSensitive: boolean) {
   if (isSensitive || code.includes('delete')) {
     return {
       label: code.includes('delete') ? 'XÓA' : 'NHẠY CẢM',
-      className: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25',
+      className:
+        'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25',
     };
   }
 
   if (code.includes('read') || code.includes('view')) {
     return {
       label: 'XEM',
-      className: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25',
+      className:
+        'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25',
     };
   }
 
   return {
     label: 'QUẢN LÝ',
-    className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
+    className:
+      'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
   };
 }
 
 export function PermissionMatrix({
-  roles,
+  roles: savedRoles,
   allPermissions,
   canManage,
+  canManageRole,
   currentUserRoles,
   currentUserPermissions,
   onEditRole,
   onDeleteRole,
   isLoading,
 }: PermissionMatrixProps) {
+  const allowManageRole = canManageRole ?? canManage;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedModule, setSelectedModule] = useState<string>('all');
   const [onlySensitive, setOnlySensitive] = useState(false);
-  const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({});
-  const [pendingRoleId, setPendingRoleId] = useState<string | number | null>(null);
+  const [collapsedModules, setCollapsedModules] = useState<
+    Record<string, boolean>
+  >({});
+  const [pendingRoleId, setPendingRoleId] = useState<string | number | null>(
+    null,
+  );
 
   const setRolePermissions = useSetRolePermissionsMutation();
+  const { refreshSession } = useAuth();
+  const saving = useRef(false);
+  const [drafts, setDrafts] = useState<
+    Record<string, { ids: string[]; baseline: string[] }>
+  >({});
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!Object.keys(drafts).length) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [drafts]);
+  const roles = savedRoles.map((role) => ({
+    ...role,
+    permission_ids: drafts[String(role.id)]?.ids ?? role.permission_ids,
+  }));
+  const confirmRole = roles.find((r) => String(r.id) === confirmId) ?? null;
+  const originalRole = savedRoles.find((r) => String(r.id) === confirmId);
+  const added = allPermissions.filter(
+    (p) =>
+      confirmRole?.permission_ids?.includes(String(p.id)) &&
+      !originalRole?.permission_ids?.includes(String(p.id)),
+  );
+  const removed = allPermissions.filter(
+    (p) =>
+      originalRole?.permission_ids?.includes(String(p.id)) &&
+      !confirmRole?.permission_ids?.includes(String(p.id)),
+  );
+  const stage = (role: RoleItem, ids: string[]) => {
+    if (
+      saving.current ||
+      !canManage ||
+      role.permissions_locked ||
+      role.permissionsLocked
+    )
+      return;
+    setDrafts((prev) => {
+      const key = String(role.id);
+      const baseline =
+        prev[key]?.baseline ??
+        savedRoles.find((r) => String(r.id) === key)?.permission_ids ??
+        [];
+      const next = { ...prev };
+      if (samePermissionIds(ids, baseline)) delete next[key];
+      else next[key] = { ids, baseline };
+      return next;
+    });
+  };
+  const discard = (id: string) =>
+    setDrafts((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  const saveDraft = async () => {
+    if (
+      !confirmRole ||
+      !confirmId ||
+      saving.current ||
+      !canManage ||
+      confirmRole.permissions_locked ||
+      confirmRole.permissionsLocked
+    )
+      return;
+    const draft = drafts[confirmId];
+    if (!draft) return;
+    if (
+      !samePermissionIds(draft.baseline, originalRole?.permission_ids ?? [])
+    ) {
+      toast.error(
+        'Quyền trên máy chủ đã thay đổi. Hãy hủy bản nháp và chỉnh lại từ dữ liệu mới.',
+      );
+      return;
+    }
+    saving.current = true;
+    setPendingRoleId(confirmRole.id);
+    try {
+      await setRolePermissions.mutateAsync({
+        roleId: confirmRole.id,
+        permissionIds: draft.ids,
+      });
+      discard(confirmId);
+      setConfirmId(null);
+      toast.success('Đã lưu phân quyền.');
+      if (isCurrentUserRole(confirmRole)) {
+        try {
+          await refreshSession();
+        } catch {
+          toast.warning(
+            'Đã lưu quyền, nhưng chưa đồng bộ được phiên đăng nhập. Vui lòng tải lại trang.',
+          );
+        }
+      }
+    } catch (err) {
+      toast.error(
+        parseApiError(err, 'Không thể lưu phân quyền. Bản nháp được giữ lại.')
+          .message,
+      );
+    } finally {
+      saving.current = false;
+      setPendingRoleId(null);
+    }
+  };
 
   // Nhóm quyền theo module chuẩn backend
   const groupedPermissions = useMemo(() => {
@@ -167,7 +292,9 @@ export function PermissionMatrix({
 
     const isLocked = Boolean(role.permissions_locked ?? role.permissionsLocked);
     if (isLocked) {
-      toast.info(`Quyền hạn của vai trò "${role.role_name || role.name}" đã bị khóa bởi hệ thống.`);
+      toast.info(
+        `Quyền hạn của vai trò "${role.role_name || role.name}" đã bị khóa bởi hệ thống.`,
+      );
       return;
     }
 
@@ -176,12 +303,15 @@ export function PermissionMatrix({
       isCurrentUserRole(role) &&
       (perm.code === 'role.permission.manage' || perm.code === 'roles:manage')
     ) {
-      toast.error('Không thể tự gỡ quyền quản lý phân quyền khỏi vai trò của chính bạn.');
+      toast.error(
+        'Không thể tự gỡ quyền quản lý phân quyền khỏi vai trò của chính bạn.',
+      );
       return;
     }
 
     // Chống leo thang đặc quyền (PERMISSION_ESCALATION)
     const isEscalation =
+      !(role.permission_ids ?? []).includes(String(perm.id)) &&
       !currentUserPermissions.includes(perm.code) &&
       !currentUserRoles.includes('ADMIN');
     if (isEscalation) {
@@ -197,31 +327,7 @@ export function PermissionMatrix({
       ? currentPermissionIds.filter((id) => id !== permIdStr)
       : [...currentPermissionIds, permIdStr];
 
-    setPendingRoleId(role.id);
-
-    try {
-      await setRolePermissions.mutateAsync({
-        roleId: role.id,
-        permissionIds: nextPermissionIds,
-      });
-      // Toast nhẹ xác nhận
-      const actionText = currentPermissionIds.includes(permIdStr) ? 'Đã thu hồi' : 'Đã cấp';
-      const permTitle = formatActionTitle(perm.action, perm.code);
-      toast.success(`${actionText} "${permTitle}" cho vai trò ${role.role_name || role.name}`);
-    } catch (err) {
-      const { code, message } = parseApiError(err, 'Lỗi cập nhật quyền hạn.');
-      if (code === 'ROLE_SELF_LOCKOUT') {
-        toast.error('Không thể tự gỡ quyền quản trị phân quyền khỏi vai trò của chính bạn.');
-      } else if (code === 'PERMISSION_ESCALATION') {
-        toast.error('Không thể cấp quyền vượt quá đặc quyền của chính bạn.');
-      } else if (code === 'ROLE_PERMISSIONS_LOCKED') {
-        toast.error('Ma trận quyền hạn của vai trò này đang bị khóa.');
-      } else {
-        toast.error(message);
-      }
-    } finally {
-      setPendingRoleId(null);
-    }
+    stage(role, nextPermissionIds);
   };
 
   // Tiện ích: Chọn tất cả quyền của 1 module cho 1 vai trò
@@ -234,59 +340,62 @@ export function PermissionMatrix({
     const isLocked = Boolean(role.permissions_locked ?? role.permissionsLocked);
     if (isLocked) return;
 
-    const currentPermissionIds = new Set((role.permission_ids || []).map(String));
+    const currentPermissionIds = new Set(
+      (role.permission_ids || []).map(String),
+    );
     const isSelf = isCurrentUserRole(role);
 
     for (const p of modulePerms) {
       const pIdStr = String(p.id);
       if (shouldGrantAll) {
         // Chỉ cấp nếu người dùng hiện tại có quyền đó hoặc là ADMIN
-        if (currentUserPermissions.includes(p.code) || currentUserRoles.includes('ADMIN')) {
+        if (
+          currentUserPermissions.includes(p.code) ||
+          currentUserRoles.includes('ADMIN')
+        ) {
           currentPermissionIds.add(pIdStr);
         }
       } else {
         // Bỏ chọn nhưng giữ lại role.permission.manage nếu là role của chính mình
-        if (isSelf && (p.code === 'role.permission.manage' || p.code === 'roles:manage')) {
+        if (
+          isSelf &&
+          (p.code === 'role.permission.manage' || p.code === 'roles:manage')
+        ) {
           continue;
         }
         currentPermissionIds.delete(pIdStr);
       }
     }
 
-    setPendingRoleId(role.id);
-    try {
-      await setRolePermissions.mutateAsync({
-        roleId: role.id,
-        permissionIds: Array.from(currentPermissionIds),
-      });
-      toast.success(`Đã cập nhật nhóm quyền cho vai trò ${role.role_name || role.name}`);
-    } catch (err) {
-      const { message } = parseApiError(err, 'Lỗi cập nhật phân quyền.');
-      toast.error(message);
-    } finally {
-      setPendingRoleId(null);
-    }
+    stage(role, Array.from(currentPermissionIds));
   };
 
   // Tiện ích: Chọn tất cả toàn bộ quyền trong hệ thống cho 1 vai trò
-  const handleToggleAllPermissionsForRole = async (role: RoleItem, selectAll: boolean) => {
+  const handleToggleAllPermissionsForRole = async (
+    role: RoleItem,
+    selectAll: boolean,
+  ) => {
     if (!canManage) return;
     const isLocked = Boolean(role.permissions_locked ?? role.permissionsLocked);
     if (isLocked) return;
 
     let nextIds: string[] = [];
     if (selectAll) {
-      nextIds = allPermissions
-        .filter(
-          (p) =>
-            currentUserPermissions.includes(p.code) ||
-            currentUserRoles.includes('ADMIN'),
-        )
-        .map((p) => String(p.id));
+      nextIds = mergePermissionGrants(
+        role.permission_ids ?? [],
+        allPermissions
+          .filter(
+            (p) =>
+              currentUserPermissions.includes(p.code) ||
+              currentUserRoles.includes('ADMIN'),
+          )
+          .map((p) => String(p.id)),
+      );
     } else {
       if (isCurrentUserRole(role)) {
         const selfManagePerm = allPermissions.find(
-          (p) => p.code === 'role.permission.manage' || p.code === 'roles:manage',
+          (p) =>
+            p.code === 'role.permission.manage' || p.code === 'roles:manage',
         );
         nextIds = selfManagePerm ? [String(selfManagePerm.id)] : [];
       } else {
@@ -294,23 +403,7 @@ export function PermissionMatrix({
       }
     }
 
-    setPendingRoleId(role.id);
-    try {
-      await setRolePermissions.mutateAsync({
-        roleId: role.id,
-        permissionIds: nextIds,
-      });
-      toast.success(
-        selectAll
-          ? `Đã cấp tất cả quyền cho vai trò ${role.role_name || role.name}`
-          : `Đã thu hồi tất cả quyền của vai trò ${role.role_name || role.name}`,
-      );
-    } catch (err) {
-      const { message } = parseApiError(err, 'Lỗi cập nhật.');
-      toast.error(message);
-    } finally {
-      setPendingRoleId(null);
-    }
+    stage(role, nextIds);
   };
 
   if (isLoading) {
@@ -324,6 +417,12 @@ export function PermissionMatrix({
 
   return (
     <div className="flex flex-col flex-1 h-full min-h-0 bg-card rounded-xl border border-border overflow-hidden">
+      {Object.keys(drafts).length > 0 && (
+        <p role="status" className="p-3 border-b text-sm text-amber-700">
+          Có {Object.keys(drafts).length} vai trò chưa lưu. Bấm Lưu thay đổi
+          trên từng vai trò trước khi chuyển trang.
+        </p>
+      )}
       {/* 1. Header Toolbar của Ma trận */}
       <div className="p-3 border-b border-border bg-muted/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
         {/* Tìm kiếm quyền */}
@@ -356,10 +455,13 @@ export function PermissionMatrix({
               onChange={(e) => setSelectedModule(e.target.value)}
               className="bg-transparent border-0 text-xs text-foreground focus:outline-none pe-2 py-0.5 cursor-pointer font-medium"
             >
-              <option value="all">Tất cả module ({allPermissions.length} quyền)</option>
+              <option value="all">
+                Tất cả module ({allPermissions.length} quyền)
+              </option>
               {moduleList.map((modKey) => (
                 <option key={modKey} value={modKey}>
-                  {getModuleLabel(modKey)} ({groupedPermissions[modKey]?.length || 0})
+                  {getModuleLabel(modKey)} (
+                  {groupedPermissions[modKey]?.length || 0})
                 </option>
               ))}
             </select>
@@ -427,7 +529,11 @@ export function PermissionMatrix({
                       </span>
                     </div>
                   </div>
-                  <Badge variant="secondary" size="xs" className="font-mono text-[10px] px-1.5">
+                  <Badge
+                    variant="secondary"
+                    size="xs"
+                    className="font-mono text-[10px] px-1.5"
+                  >
                     {allPermissions.length} quyền
                   </Badge>
                 </div>
@@ -435,13 +541,16 @@ export function PermissionMatrix({
 
               {/* Các cột Role */}
               {roles.map((role) => {
-                const isLocked = Boolean(role.permissions_locked ?? role.permissionsLocked);
+                const isLocked = Boolean(
+                  role.permissions_locked ?? role.permissionsLocked,
+                );
                 const isSystem = Boolean(role.is_system ?? role.isSystem);
                 const rCode = role.role_code || role.code || role.name || '';
                 const rName = role.role_name || role.name || rCode;
-                const userCount = Number(role.user_count ?? role.userCount ?? 0);
+                const userCount = Number(
+                  role.user_count ?? role.userCount ?? 0,
+                );
                 const assignedPermCount = (role.permission_ids || []).length;
-                const isPending = pendingRoleId === role.id;
 
                 return (
                   <th
@@ -449,11 +558,33 @@ export function PermissionMatrix({
                     className="p-3 border-r border-border min-w-[200px] max-w-[240px] align-top bg-card"
                   >
                     <div className="flex flex-col gap-1.5">
+                      {drafts[String(role.id)] && (
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            disabled={pendingRoleId !== null}
+                            onClick={() => setConfirmId(String(role.id))}
+                          >
+                            Lưu thay đổi
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={pendingRoleId !== null}
+                            onClick={() => discard(String(role.id))}
+                          >
+                            Hủy
+                          </Button>
+                        </div>
+                      )}
                       {/* Tiêu đề vai trò & Mã */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-foreground text-xs truncate" title={rName}>
+                            <span
+                              className="font-bold text-foreground text-xs truncate"
+                              title={rName}
+                            >
                               {formatRoleName(rName)}
                             </span>
                             {isSystem && (
@@ -474,12 +605,13 @@ export function PermissionMatrix({
                         </div>
 
                         {/* Nút Sửa / Xóa */}
-                        {canManage && (
+                        {allowManageRole && (
                           <div className="flex items-center gap-0.5 shrink-0">
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
+                              disabled={pendingRoleId !== null}
                               onClick={() => onEditRole(role)}
                               className="size-6 text-muted-foreground hover:text-foreground"
                               title="Chỉnh sửa thông tin vai trò"
@@ -491,6 +623,7 @@ export function PermissionMatrix({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
+                                disabled={pendingRoleId !== null}
                                 onClick={() => onDeleteRole(role)}
                                 className="size-6 text-muted-foreground hover:text-destructive"
                                 title="Xóa vai trò này"
@@ -518,8 +651,10 @@ export function PermissionMatrix({
                         <div className="flex items-center justify-between gap-1 pt-1">
                           <button
                             type="button"
-                            onClick={() => handleToggleAllPermissionsForRole(role, true)}
-                            disabled={isPending}
+                            onClick={() =>
+                              handleToggleAllPermissionsForRole(role, true)
+                            }
+                            disabled={pendingRoleId !== null}
                             className="text-[10px] text-primary hover:underline font-medium flex items-center gap-0.5"
                           >
                             <CheckSquare className="size-2.5" />
@@ -528,8 +663,10 @@ export function PermissionMatrix({
                           <span className="text-muted-foreground/40">•</span>
                           <button
                             type="button"
-                            onClick={() => handleToggleAllPermissionsForRole(role, false)}
-                            disabled={isPending}
+                            onClick={() =>
+                              handleToggleAllPermissionsForRole(role, false)
+                            }
+                            disabled={pendingRoleId !== null}
                             className="text-[10px] text-muted-foreground hover:text-destructive hover:underline font-medium flex items-center gap-0.5"
                           >
                             <Square className="size-2.5" />
@@ -567,7 +704,11 @@ export function PermissionMatrix({
                 if (!searchTerm.trim()) return true;
                 const term = searchTerm.toLowerCase().trim();
                 const codeMatch = (p.code || '').toLowerCase().includes(term);
-                const titleMatch = formatActionTitle(p.action, p.code).toLowerCase().includes(term);
+                const titleMatch = (
+                  p.name || formatActionTitle(p.action, p.code)
+                )
+                  .toLowerCase()
+                  .includes(term);
                 return codeMatch || titleMatch;
               });
 
@@ -603,7 +744,11 @@ export function PermissionMatrix({
                             <span className="font-bold text-foreground text-xs">
                               {modLabel}
                             </span>
-                            <Badge variant="outline" size="xs" className="font-mono text-[9px] py-0 px-1">
+                            <Badge
+                              variant="outline"
+                              size="xs"
+                              className="font-mono text-[9px] py-0 px-1"
+                            >
                               {filteredPerms.length} quyền
                             </Badge>
                           </div>
@@ -618,12 +763,21 @@ export function PermissionMatrix({
 
                     {/* Các cột tương ứng của header module (thao tác nhanh theo module) */}
                     {roles.map((role) => {
-                      const isLocked = Boolean(role.permissions_locked ?? role.permissionsLocked);
-                      const rolePermIds = (role.permission_ids || []).map(String);
-                      const modulePermIds = filteredPerms.map((p) => String(p.id));
-                      const grantedCount = modulePermIds.filter((id) => rolePermIds.includes(id)).length;
+                      const isLocked = Boolean(
+                        role.permissions_locked ?? role.permissionsLocked,
+                      );
+                      const rolePermIds = (role.permission_ids || []).map(
+                        String,
+                      );
+                      const modulePermIds = filteredPerms.map((p) =>
+                        String(p.id),
+                      );
+                      const grantedCount = modulePermIds.filter((id) =>
+                        rolePermIds.includes(id),
+                      ).length;
                       const isAllModuleGranted =
-                        modulePermIds.length > 0 && grantedCount === modulePermIds.length;
+                        modulePermIds.length > 0 &&
+                        grantedCount === modulePermIds.length;
 
                       return (
                         <td
@@ -640,6 +794,7 @@ export function PermissionMatrix({
                                 <TooltipTrigger asChild>
                                   <button
                                     type="button"
+                                    disabled={pendingRoleId !== null}
                                     onClick={() =>
                                       handleToggleModuleForRole(
                                         role,
@@ -672,9 +827,15 @@ export function PermissionMatrix({
                   {/* CÁC HÀNG QUYỀN TRONG MODULE */}
                   {!isCollapsed &&
                     filteredPerms.map((perm) => {
-                      const isSensitive = SENSITIVE_PERMISSIONS.includes(perm.code);
-                      const actionBadge = getActionBadge(perm.code, isSensitive);
-                      const permTitle = formatActionTitle(perm.action, perm.code);
+                      const isSensitive = SENSITIVE_PERMISSIONS.includes(
+                        perm.code,
+                      );
+                      const actionBadge = getActionBadge(
+                        perm.code,
+                        isSensitive,
+                      );
+                      const permTitle =
+                        perm.name || formatActionTitle(perm.action, perm.code);
 
                       return (
                         <tr
@@ -704,7 +865,8 @@ export function PermissionMatrix({
                                         <Flame className="size-3 text-rose-500 shrink-0 cursor-help" />
                                       </TooltipTrigger>
                                       <TooltipContent side="right">
-                                        Quyền nhạy cảm cao, cần cân nhắc kỹ trước khi cấp
+                                        Quyền nhạy cảm cao, cần cân nhắc kỹ
+                                        trước khi cấp
                                       </TooltipContent>
                                     </Tooltip>
                                   )}
@@ -721,8 +883,12 @@ export function PermissionMatrix({
                             const isLocked = Boolean(
                               role.permissions_locked ?? role.permissionsLocked,
                             );
-                            const rolePermIds = (role.permission_ids || []).map(String);
-                            const isChecked = rolePermIds.includes(String(perm.id));
+                            const rolePermIds = (role.permission_ids || []).map(
+                              String,
+                            );
+                            const isChecked = rolePermIds.includes(
+                              String(perm.id),
+                            );
                             const isSelf = isCurrentUserRole(role);
                             const isSelfLockoutProtected =
                               isSelf &&
@@ -735,6 +901,7 @@ export function PermissionMatrix({
                               currentUserRoles.includes('ADMIN');
 
                             const isDisabled =
+                              pendingRoleId !== null ||
                               !canManage ||
                               isLocked ||
                               isSelfLockoutProtected ||
@@ -751,11 +918,16 @@ export function PermissionMatrix({
                                     <Tooltip>
                                       <TooltipTrigger asChild>
                                         <div className="size-5 rounded flex items-center justify-center bg-muted border border-border text-muted-foreground cursor-not-allowed">
-                                          <Check className="size-3 text-muted-foreground" />
+                                          <Checkbox
+                                            checked={isChecked}
+                                            disabled
+                                            aria-label={`${perm.name || perm.code}: ${isChecked ? 'đã cấp' : 'chưa cấp'}`}
+                                          />
                                         </div>
                                       </TooltipTrigger>
                                       <TooltipContent side="top">
-                                        Vai trò này bị khóa phân quyền bởi hệ thống
+                                        Vai trò này bị khóa phân quyền bởi hệ
+                                        thống
                                       </TooltipContent>
                                     </Tooltip>
                                   ) : isSelfLockoutProtected ? (
@@ -767,20 +939,24 @@ export function PermissionMatrix({
                                         </div>
                                       </TooltipTrigger>
                                       <TooltipContent side="top">
-                                        Không thể gỡ quyền này khỏi vai trò của chính bạn
+                                        Không thể gỡ quyền này khỏi vai trò của
+                                        chính bạn
                                       </TooltipContent>
                                     </Tooltip>
                                   ) : (
                                     /* Checkbox thông thường */
                                     <Checkbox
                                       checked={isChecked}
-                                      onCheckedChange={() => handleToggleCell(role, perm)}
+                                      onCheckedChange={() =>
+                                        handleToggleCell(role, perm)
+                                      }
                                       disabled={isDisabled}
                                       className={cn(
                                         'size-4.5 transition-transform duration-100 active:scale-95',
                                         isChecked &&
                                           'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500',
-                                        isDisabled && 'cursor-not-allowed opacity-50',
+                                        isDisabled &&
+                                          'cursor-not-allowed opacity-50',
                                       )}
                                     />
                                   )}
@@ -797,6 +973,18 @@ export function PermissionMatrix({
           </tbody>
         </table>
       </div>
+      <RolePermissionsConfirmDialog
+        open={confirmId !== null}
+        onOpenChange={(open) => {
+          if (!saving.current && !open) setConfirmId(null);
+        }}
+        role={confirmRole}
+        addedPermissions={added}
+        removedPermissions={removed}
+        newSelectedCount={confirmRole?.permission_ids?.length ?? 0}
+        onConfirm={saveDraft}
+        isSubmitting={pendingRoleId !== null}
+      />
     </div>
   );
 }

@@ -37,6 +37,7 @@ import {
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -136,6 +137,9 @@ export function Header() {
                     </span>
                   </Link>
                 </SheetTitle>
+                <SheetDescription className="sr-only">
+                  Menu điều hướng di động
+                </SheetDescription>
               </SheetHeader>
               <div className="flex grow flex-col overflow-y-auto px-3 py-4 kt-scrollable-y">
                 <SidebarMenu />

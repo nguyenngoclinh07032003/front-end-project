@@ -18,6 +18,7 @@ import {
   Sheet,
   SheetBody,
   SheetContent,
+  SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
@@ -102,6 +103,7 @@ export function NotificationsSheet({ trigger }: { trigger: ReactNode }) {
           <SheetTitle className="p-4 border-b border-border">
             Notifications
           </SheetTitle>
+          <SheetDescription className="sr-only">Thông báo hệ thống</SheetDescription>
         </SheetHeader>
         <SheetBody className="grow p-0">
           <ScrollArea className="h-[calc(100vh-12rem)]">

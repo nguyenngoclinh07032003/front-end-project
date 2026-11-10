@@ -34,6 +34,7 @@ import {
   Sheet,
   SheetBody,
   SheetContent,
+  SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
@@ -108,6 +109,7 @@ export function ChatSheet({ trigger }: { trigger: ReactNode }) {
         <SheetHeader>
           <div className="flex items-center justify-between p-3 border-b border-border">
             <SheetTitle>Chat</SheetTitle>
+            <SheetDescription className="sr-only">Hộp thoại tin nhắn</SheetDescription>
           </div>
           <div className="border-b border-border p-3 shadow-xs">
             <div className="flex items-center justify-between gap-2">

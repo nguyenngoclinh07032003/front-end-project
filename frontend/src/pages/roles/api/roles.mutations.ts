@@ -1,11 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LOCAL_ERROR_META, useInvalidate } from '@/hooks/use-invalidate';
-import { queryKeys } from '@/lib/query-keys';
 import {
   type CreateRoleFormValues,
-  type Role,
   type UpdateRoleFormValues,
 } from '@/schemas/role.schemas';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/query-keys';
+import { LOCAL_ERROR_META, useInvalidate } from '@/hooks/use-invalidate';
 import { rolesApi } from './roles.api';
 
 export function useCreateRole() {
@@ -20,8 +19,13 @@ export function useCreateRole() {
 export function useUpdateRole() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, dto }: { id: string | number; dto: UpdateRoleFormValues }) =>
-      rolesApi.update(id, dto),
+    mutationFn: ({
+      id,
+      dto,
+    }: {
+      id: string | number;
+      dto: UpdateRoleFormValues;
+    }) => rolesApi.update(id, dto),
     onSuccess: () => invalidate(queryKeys.roles.all, queryKeys.users.all),
     meta: LOCAL_ERROR_META,
   });
@@ -36,7 +40,7 @@ export function useDeleteRole() {
   });
 }
 
-/** Optimistic mutation for role permissions matrix */
+/** Publish server-confirmed role permissions to the cache. */
 export function useSetRolePermissionsMutation() {
   const qc = useQueryClient();
   const invalidate = useInvalidate();
@@ -50,32 +54,21 @@ export function useSetRolePermissionsMutation() {
       permissionIds: string[];
     }) => rolesApi.updatePermissions(roleId, permissionIds),
 
-    onMutate: async ({ roleId, permissionIds }) => {
-      const idStr = String(roleId);
-      await qc.cancelQueries({ queryKey: queryKeys.roles.list() });
-      const previous = qc.getQueryData<Role[]>(queryKeys.roles.list());
-
-      qc.setQueryData<Role[]>(queryKeys.roles.list(), (roles) =>
-        roles?.map((r) =>
-          r.id === idStr ? { ...r, permission_ids: permissionIds } : r,
-        ),
-      );
-
-      return { previous };
-    },
-
-    onError: (_e, _v, ctx) => {
-      if (ctx?.previous) {
-        qc.setQueryData(queryKeys.roles.list(), ctx.previous);
-      }
-    },
-
     onSuccess: (role) => {
       qc.setQueryData(queryKeys.roles.detail(role.id), role);
+      qc.setQueryData<import('@/schemas/role.schemas').Role[]>(
+        queryKeys.roles.list(),
+        (roles) =>
+          roles?.map((r) => (String(r.id) === String(role.id) ? role : r)),
+      );
     },
 
     onSettled: () => {
-      invalidate(queryKeys.roles.all, queryKeys.auth.me(), queryKeys.menus.all);
+      return invalidate(
+        queryKeys.roles.all,
+        queryKeys.auth.me(),
+        queryKeys.menus.all,
+      );
     },
   });
 }

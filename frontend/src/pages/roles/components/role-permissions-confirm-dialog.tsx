@@ -1,3 +1,12 @@
+import {
+  AlertTriangle,
+  Loader2,
+  MinusCircle,
+  PlusCircle,
+  ShieldAlert,
+  Users,
+  Zap,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -9,18 +18,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
-  ShieldAlert,
-  Loader2,
-  Users,
-  PlusCircle,
-  MinusCircle,
-  AlertTriangle,
-  Zap,
-} from 'lucide-react';
-import {
   formatRoleName,
-  PermissionItem,
   PERMISSION_METADATA,
+  PermissionItem,
   RoleItem,
 } from '../types';
 
@@ -61,9 +61,13 @@ export function RolePermissionsConfirmDialog({
           <DialogDescription>
             Kiểm tra lại các quyền được thay đổi cho vai trò{' '}
             <strong className="text-foreground font-semibold">
-              {formatRoleName(role.name)}
+              {role.role_name || formatRoleName(role.name)}
             </strong>{' '}
-            (<span className="font-mono text-xs">@{role.name}</span>).
+            (
+            <span className="font-mono text-xs">
+              @{role.role_code || role.name}
+            </span>
+            ).
           </DialogDescription>
         </DialogHeader>
 
@@ -76,14 +80,16 @@ export function RolePermissionsConfirmDialog({
                 <span>Nhân sự bị ảnh hưởng:</span>
               </div>
               <span className="font-mono font-bold text-sm text-foreground">
-                {role.userCount} người dùng
+                {role.user_count ?? role.userCount ?? 0} người dùng
               </span>
             </div>
 
             <div className="flex items-start gap-2 text-[11px] text-muted-foreground border-t border-border/50 pt-2 leading-relaxed">
               <Zap className="size-3.5 text-amber-500 shrink-0 mt-0.5" />
               <span>
-                <strong>Áp dụng ngay lập tức:</strong> Máy chủ sẽ làm mới quyền của tất cả nhân sự đang giữ vai trò này ở lượt yêu cầu tiếp theo mà không cần đăng nhập lại.
+                <strong>Áp dụng ngay lập tức:</strong> Máy chủ sẽ làm mới quyền
+                của tất cả nhân sự đang giữ vai trò này ở lượt yêu cầu tiếp theo
+                mà không cần đăng nhập lại.
               </span>
             </div>
           </div>
@@ -96,7 +102,8 @@ export function RolePermissionsConfirmDialog({
                 <strong className="font-semibold block mb-0.5">
                   Cảnh báo: Đang bỏ hết toàn bộ quyền!
                 </strong>
-                Bạn đang bỏ chọn tất cả quyền cho vai trò này. Người dùng mang vai trò này sẽ mất toàn bộ quyền truy cập các chức năng.
+                Bạn đang bỏ chọn tất cả quyền cho vai trò này. Người dùng mang
+                vai trò này sẽ mất toàn bộ quyền truy cập các chức năng.
               </div>
             </div>
           )}
@@ -105,10 +112,12 @@ export function RolePermissionsConfirmDialog({
           <div className="flex items-center gap-3 text-xs">
             <span className="text-muted-foreground">Tổng hợp thay đổi:</span>
             <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
-              <PlusCircle className="size-3.5" /> +{addedPermissions.length} cấp mới
+              <PlusCircle className="size-3.5" /> +{addedPermissions.length} cấp
+              mới
             </span>
             <span className="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
-              <MinusCircle className="size-3.5" /> -{removedPermissions.length} thu hồi
+              <MinusCircle className="size-3.5" /> -{removedPermissions.length}{' '}
+              thu hồi
             </span>
           </div>
 

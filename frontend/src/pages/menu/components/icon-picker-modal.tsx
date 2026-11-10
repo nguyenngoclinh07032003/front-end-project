@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -66,7 +67,10 @@ export function IconPickerModal({
       </DialogTrigger>
       <DialogContent className="max-w-3xl flex flex-col max-h-[85vh]">
         <DialogHeader>
-          <DialogTitle>Select Icon</DialogTitle>
+          <DialogTitle>Chọn biểu tượng</DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            Chọn biểu tượng đại diện cho mục menu này từ thư viện.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4 overflow-hidden grow">
