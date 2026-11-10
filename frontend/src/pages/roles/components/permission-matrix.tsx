@@ -25,6 +25,13 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -36,9 +43,12 @@ import {
 } from '../permission-selection';
 import {
   BACKEND_MODULE_CONFIG,
-  formatActionTitle,
   formatRoleName,
   getModuleLabel,
+  getPermissionDescription,
+  getPermissionTitle,
+  PERMISSION_MODULE_MAP,
+  PERMISSION_ORDER_MAP,
   PermissionItem,
   RoleItem,
   SENSITIVE_PERMISSIONS,
@@ -217,17 +227,21 @@ export function PermissionMatrix({
     }
   };
 
-  // Nhóm quyền theo module chuẩn backend
+  // Nhóm quyền theo module chuẩn và sắp xếp theo thứ tự logic
   const groupedPermissions = useMemo(() => {
     const groups: Record<string, PermissionItem[]> = {};
 
-    // Thứ tự ưu tiên 5 module backend chuẩn
+    // Thứ tự ưu tiên các module chức năng
     const preferredOrder = [
-      'user_management',
+      'customer_management',
+      'employee_management',
       'role_permission',
       'system_settings',
       'service_orders',
       'technicians',
+      'attendance',
+      'salaries',
+      'inventory',
     ];
 
     // Khởi tạo các nhóm ưu tiên trước
@@ -235,19 +249,35 @@ export function PermissionMatrix({
       groups[mod] = [];
     }
 
-    // Phân bổ từng permission vào module
+    // Phân bổ từng permission vào đúng module
     for (const perm of allPermissions) {
-      const mod = perm.module || 'other';
+      const explicitMod = PERMISSION_MODULE_MAP[perm.code];
+      const mod = explicitMod || perm.module || 'other';
       if (!groups[mod]) {
         groups[mod] = [];
       }
       groups[mod].push(perm);
     }
 
-    // Lọc bỏ nhóm rỗng
+    // Sắp xếp các quyền bên trong từng module theo thứ tự logic chuẩn
+    for (const mod of Object.keys(groups)) {
+      groups[mod].sort((a, b) => {
+        const orderA = PERMISSION_ORDER_MAP[a.code] ?? 999;
+        const orderB = PERMISSION_ORDER_MAP[b.code] ?? 999;
+        if (orderA !== orderB) return orderA - orderB;
+        return a.code.localeCompare(b.code);
+      });
+    }
+
+    // Lọc bỏ nhóm rỗng và giữ đúng thứ tự ưu tiên
     const result: Record<string, PermissionItem[]> = {};
+    for (const mod of preferredOrder) {
+      if (groups[mod] && groups[mod].length > 0) {
+        result[mod] = groups[mod];
+      }
+    }
     for (const [mod, perms] of Object.entries(groups)) {
-      if (perms.length > 0) {
+      if (!preferredOrder.includes(mod) && perms.length > 0) {
         result[mod] = perms;
       }
     }
@@ -448,24 +478,28 @@ export function PermissionMatrix({
         {/* Bộ lọc Module và Trạng thái */}
         <div className="flex items-center gap-1.5 flex-wrap">
           {/* Lọc theo Module */}
-          <div className="flex items-center gap-1 bg-background border border-border rounded-lg p-0.5 text-xs">
-            <Filter className="size-3 text-muted-foreground ms-1.5 shrink-0" />
-            <select
-              value={selectedModule}
-              onChange={(e) => setSelectedModule(e.target.value)}
-              className="bg-transparent border-0 text-xs text-foreground focus:outline-none pe-2 py-0.5 cursor-pointer font-medium"
+          <Select value={selectedModule} onValueChange={setSelectedModule}>
+            <SelectTrigger
+              size="sm"
+              className="h-8 text-xs font-medium bg-background border-border min-w-[200px] max-w-[280px] gap-2 px-2.5"
             >
-              <option value="all">
+              <div className="flex items-center gap-1.5 truncate">
+                <Filter className="size-3 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Chọn module" />
+              </div>
+            </SelectTrigger>
+            <SelectContent align="end" className="text-xs">
+              <SelectItem value="all">
                 Tất cả module ({allPermissions.length} quyền)
-              </option>
+              </SelectItem>
               {moduleList.map((modKey) => (
-                <option key={modKey} value={modKey}>
+                <SelectItem key={modKey} value={modKey}>
                   {getModuleLabel(modKey)} (
                   {groupedPermissions[modKey]?.length || 0})
-                </option>
+                </SelectItem>
               ))}
-            </select>
-          </div>
+            </SelectContent>
+          </Select>
 
           {/* Lọc quyền nhạy cảm */}
           <Button
@@ -704,12 +738,13 @@ export function PermissionMatrix({
                 if (!searchTerm.trim()) return true;
                 const term = searchTerm.toLowerCase().trim();
                 const codeMatch = (p.code || '').toLowerCase().includes(term);
-                const titleMatch = (
-                  p.name || formatActionTitle(p.action, p.code)
-                )
+                const titleMatch = getPermissionTitle(p)
                   .toLowerCase()
                   .includes(term);
-                return codeMatch || titleMatch;
+                const descMatch = getPermissionDescription(p)
+                  .toLowerCase()
+                  .includes(term);
+                return codeMatch || titleMatch || descMatch;
               });
 
               if (filteredPerms.length === 0) return null;
@@ -834,8 +869,8 @@ export function PermissionMatrix({
                         perm.code,
                         isSensitive,
                       );
-                      const permTitle =
-                        perm.name || formatActionTitle(perm.action, perm.code);
+                      const permTitle = getPermissionTitle(perm);
+                      const permDesc = getPermissionDescription(perm);
 
                       return (
                         <tr
@@ -855,8 +890,11 @@ export function PermissionMatrix({
                               </span>
 
                               <div className="min-w-0 flex-1 leading-snug">
-                                <div className="flex items-center gap-1">
-                                  <span className="font-semibold text-xs text-foreground truncate">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    className="font-semibold text-xs text-foreground"
+                                    title={permTitle}
+                                  >
                                     {permTitle}
                                   </span>
                                   {isSensitive && (
@@ -871,9 +909,20 @@ export function PermissionMatrix({
                                     </Tooltip>
                                   )}
                                 </div>
-                                <span className="font-mono text-[10px] text-muted-foreground block truncate">
-                                  {perm.code}
-                                </span>
+                                <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mt-0.5">
+                                  <span className="font-mono">{perm.code}</span>
+                                  {permDesc && (
+                                    <>
+                                      <span>•</span>
+                                      <span
+                                        className="truncate max-w-[220px]"
+                                        title={permDesc}
+                                      >
+                                        {permDesc}
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </td>

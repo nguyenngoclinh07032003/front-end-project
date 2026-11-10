@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, Loader2, ShieldPlus } from 'lucide-react';
@@ -21,7 +21,13 @@ import {
   CreateRoleFormSchema,
   CreateRoleFormValues,
 } from '@/schemas/role.schemas';
-import { formatActionTitle, getModuleLabel, PermissionItem } from '../types';
+import {
+  getModuleLabel,
+  getPermissionTitle,
+  PERMISSION_MODULE_MAP,
+  PERMISSION_ORDER_MAP,
+  PermissionItem,
+} from '../types';
 import { useCreateRole } from '../api';
 
 interface Props {
@@ -109,14 +115,48 @@ export function RoleCreateDialog({
     }
   };
 
-  // Group permissions by module
-  const permissionsByModule = allPermissions.reduce<
-    Record<string, PermissionItem[]>
-  >((acc, p) => {
-    if (!acc[p.module]) acc[p.module] = [];
-    acc[p.module].push(p);
-    return acc;
-  }, {});
+  // Group permissions by module and sort them logically
+  const permissionsByModule = useMemo(() => {
+    const preferredOrder = [
+      'customer_management',
+      'employee_management',
+      'role_permission',
+      'system_settings',
+      'service_orders',
+      'technicians',
+      'attendance',
+      'salaries',
+      'inventory',
+    ];
+
+    const acc: Record<string, PermissionItem[]> = {};
+    for (const p of allPermissions) {
+      const mod = PERMISSION_MODULE_MAP[p.code] || p.module || 'other';
+      if (!acc[mod]) acc[mod] = [];
+      acc[mod].push(p);
+    }
+    for (const mod of Object.keys(acc)) {
+      acc[mod].sort((a, b) => {
+        const orderA = PERMISSION_ORDER_MAP[a.code] ?? 999;
+        const orderB = PERMISSION_ORDER_MAP[b.code] ?? 999;
+        if (orderA !== orderB) return orderA - orderB;
+        return a.code.localeCompare(b.code);
+      });
+    }
+
+    const ordered: Record<string, PermissionItem[]> = {};
+    for (const mod of preferredOrder) {
+      if (acc[mod] && acc[mod].length > 0) {
+        ordered[mod] = acc[mod];
+      }
+    }
+    for (const [mod, perms] of Object.entries(acc)) {
+      if (!preferredOrder.includes(mod) && perms.length > 0) {
+        ordered[mod] = perms;
+      }
+    }
+    return ordered;
+  }, [allPermissions]);
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -233,7 +273,7 @@ export function RoleCreateDialog({
                               />
                               <div className="flex flex-col">
                                 <span className="font-medium text-foreground">
-                                  {formatActionTitle(p.action, p.code)}
+                                  {getPermissionTitle(p)}
                                 </span>
                                 <span className="text-[11px] font-mono text-muted-foreground">
                                   {p.code}

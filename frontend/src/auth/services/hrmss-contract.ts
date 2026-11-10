@@ -1,4 +1,5 @@
 import type { AuthUser, LoginResponse, UserProfile } from '../lib/models';
+import { mediaUrl } from '@/lib/media';
 
 export interface ApiEnvelope<T> {
   code: string;
@@ -23,6 +24,8 @@ export interface HrmssMe {
     full_name: string | null;
     phone?: string | null;
     address?: string | null;
+    avatar_url?: string | null;
+    ava_storage_reference?: string | null;
   } | null;
   permissions: string[];
 }
@@ -33,6 +36,7 @@ export function normalizeMe(data: HrmssMe) {
   const identity = {
     ...data.account,
     full_name: data.profile?.full_name ?? data.account.full_name,
+    avatar: mediaUrl(data.profile?.avatar_url) ?? undefined,
   };
   return {
     ...normalizeUser(identity),
@@ -106,9 +110,10 @@ export function normalizeLogin(data: HrmssLogin): LoginResponse {
   };
 }
 
-export function normalizeProfile(user: HrmssUser): UserProfile {
+export function normalizeProfile(user: HrmssUser & { avatar?: string }): UserProfile {
   return {
     ...normalizeUser(user),
+    avatar: user.avatar,
     employeeCode: null,
     department: null,
     positionId: null,

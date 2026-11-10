@@ -40,6 +40,9 @@ lerna-debug.log*
 *.sublime-workspace
 *.sublime-project
 
+*.md
+
+
 # OS generated files
 .DS_Store
 .DS_Store?

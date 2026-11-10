@@ -1,6 +1,7 @@
 export const PERMISSIONS = {
   ACCOUNT_READ: 'account.read',
   ACCOUNT_DELETE: 'account.delete',
+  CUSTOMER_READ: 'customer.read',
   USER_READ_ALL: 'user.read.all',
   USER_CREATE: 'user.create',
   USER_UPDATE: 'user.update',

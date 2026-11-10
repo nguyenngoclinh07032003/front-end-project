@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UniversalIcon } from '@/layouts/demo1/components/universal-icon';
+import { formatActionTitle, getModuleLabel } from '@/pages/roles/types';
 import {
   AlertCircle,
   Check,
@@ -41,6 +42,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { createMenuItemSchema, updateMenuItemSchema } from '../schemas';
 import { flattenTree } from '../tree-utils';
 import {
   AdminMenuItem,
@@ -50,7 +52,6 @@ import {
   PermissionOption,
   UpdateMenuItemDto,
 } from '../types';
-import { createMenuItemSchema, updateMenuItemSchema } from '../schemas';
 import { IconPickerModal } from './icon-picker-modal';
 import { MenuFormSkeleton } from './menu-form-skeleton';
 
@@ -67,20 +68,6 @@ interface MenuItemFormProps {
   onCancelCreate: () => void;
   isLoading?: boolean;
 }
-
-const formatModuleName = (moduleName: string): string => {
-  const customNames: Record<string, string> = {
-    attendance_config: 'Attendance Config',
-    customer_orders: 'Customer Orders',
-    collaborator_orders: 'Collaborator Orders',
-    shift_rates: 'Shift Rates',
-  };
-  if (customNames[moduleName]) return customNames[moduleName];
-  return moduleName
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-};
 
 const resolveItemPermissionId = (
   targetItem: AdminMenuItem | null,
@@ -213,7 +200,7 @@ export function MenuItemForm({
   const isSelectedPermMissing =
     permissionId !== null &&
     permissions.length > 0 &&
-    !permissions.some((p) => p.id === permissionId);
+    !permissions.some((p) => String(p.id) === String(permissionId));
 
   // List of potential parents (up to depth 2 so children don't exceed depth 3)
   const potentialParents = useMemo(() => {
@@ -845,7 +832,7 @@ export function MenuItemForm({
                     htmlFor="menu-permission"
                     className="text-sm font-medium"
                   >
-                    Permission
+                    Chức năng & Quyền hạn
                   </Label>
                   {permissionId !== null && (
                     <button
@@ -854,7 +841,7 @@ export function MenuItemForm({
                       onClick={() => setPermissionId(null)}
                       disabled={isSaving || isLoading}
                     >
-                      Clear
+                      Bỏ chọn
                     </button>
                   )}
                 </div>
@@ -870,16 +857,34 @@ export function MenuItemForm({
                   disabled={isSaving || isLoading}
                 >
                   <SelectTrigger id="menu-permission" className="w-full">
-                    <SelectValue placeholder="No permission required (Public)" />
+                    <SelectValue placeholder="Không yêu cầu quyền riêng">
+                      {permissionId === null
+                        ? 'Không yêu cầu quyền riêng'
+                        : (() => {
+                            const selected = permissions.find(
+                              (permission) =>
+                                String(permission.id) === String(permissionId),
+                            );
+                            return selected
+                              ? (selected.name ||
+                                  formatActionTitle(
+                                    selected.action,
+                                    selected.code,
+                                  )) +
+                                  ' · ' +
+                                  selected.code
+                              : item?.permission || 'Quyền #' + permissionId;
+                          })()}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="max-h-80 w-(--radix-select-trigger-width) min-w-[340px] p-1.5">
                     <SelectItem
                       value="none"
-                      textValue="No permission required (Public)"
+                      textValue="Không yêu cầu quyền riêng"
                       className="cursor-pointer text-xs font-medium py-2 rounded-md"
                     >
                       <span className="text-muted-foreground italic">
-                        No permission required (Public)
+                        Không yêu cầu quyền riêng
                       </span>
                     </SelectItem>
 
@@ -905,27 +910,36 @@ export function MenuItemForm({
                           <div className="w-1 h-3.5 rounded-full bg-primary shrink-0" />
                           <Shield className="size-3.5 text-primary shrink-0" />
                           <span className="font-semibold text-xs text-foreground tracking-wide">
-                            {formatModuleName(moduleName)}
+                            {getModuleLabel(moduleName)}
                           </span>
                           <span className="ms-auto text-[10px] font-mono font-medium text-muted-foreground bg-background px-1.5 py-0.5 rounded border border-border/60">
-                            {perms.length}{' '}
-                            {perms.length === 1 ? 'perm' : 'perms'}
+                            {perms.length} quyền
                           </span>
                         </SelectLabel>
                         {perms.map((p) => {
                           const label =
-                            p.code || p.name || `permission-${p.id}`;
+                            p.name || formatActionTitle(p.action, p.code);
                           return (
                             <SelectItem
                               key={p.id}
                               value={String(p.id)}
-                              textValue={label}
+                              textValue={`${label} ${p.code} ${p.description || ''}`}
                               className="my-0.5 cursor-pointer text-xs rounded-md"
                             >
                               <div className="flex items-center justify-between gap-3 w-full">
-                                <span className="font-mono text-xs text-foreground font-medium truncate">
-                                  {label}
-                                </span>
+                                <div className="flex min-w-0 flex-col gap-1 py-1">
+                                  <span className="text-xs text-foreground font-medium whitespace-normal">
+                                    {label}
+                                  </span>
+                                  <span className="font-mono text-[11px] text-muted-foreground break-all">
+                                    {p.code}
+                                  </span>
+                                  {p.description && p.description !== label && (
+                                    <span className="text-[11px] text-muted-foreground whitespace-normal">
+                                      {p.description}
+                                    </span>
+                                  )}
+                                </div>
                                 {p.action && (
                                   <span
                                     className={cn(
@@ -965,8 +979,8 @@ export function MenuItemForm({
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Only users with this permission will see the link on the
-                  sidebar.
+                  Chọn quyền để giới hạn người được thấy mục này trên sidebar.
+                  Việc truy cập chức năng vẫn được kiểm tra theo quyền của API.
                 </p>
               </div>
             </div>

@@ -106,7 +106,7 @@ export function AppRoutingSetup() {
             <Route
               path="/admin/customers"
               element={
-                <RequirePermission code={PERMISSIONS.ACCOUNT_READ}>
+                <RequirePermission code={PERMISSIONS.CUSTOMER_READ}>
                   <AdminCustomersPage />
                 </RequirePermission>
               }
@@ -123,7 +123,7 @@ export function AppRoutingSetup() {
               path="/admin/service-categories"
               element={
                 <RequirePermission code={PERMISSIONS.CATEGORY_MANAGE}>
-                  <Navigate to="/admin/services?tab=categories" replace />
+                  <ServicesPage defaultTab="categories" />
                 </RequirePermission>
               }
             />

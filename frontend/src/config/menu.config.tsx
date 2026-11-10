@@ -63,46 +63,47 @@ export const MENU_SIDEBAR: MenuConfig = [
 
   {
     key: 'hd_manage',
-    heading: 'Chức năng & Phân Quyền',
+    heading: 'Quản lý',
   },
   {
-    key: 'service_catalog',
-    title: 'Danh mục Dịch vụ',
+    key: 'employees',
+    title: 'Quản lý nhân viên',
+    icon: 'lucide:briefcase-business',
+    path: '/admin/employees',
+  },
+  {
+    key: 'customers',
+    title: 'Quản lý khách hàng',
+    icon: 'lucide:contact',
+    path: '/admin/customers',
+  },
+  {
+    key: 'services',
+    title: 'Quản lý dịch vụ',
     icon: 'lucide:wrench',
-    path: '/services',
+    path: '/admin/services',
   },
   {
-    key: 'user_accounts',
-    title: 'Quản lý Khách hàng',
-    icon: 'lucide:user-cog',
-    path: '/accounts',
-  },
-  {
-    key: 'hr',
-    title: 'Quản lý nhân sự',
-    icon: 'lucide:users',
-    children: [
-      {
-        key: 'hr_employees',
-        title: 'Nhân viên',
-        path: '/users',
-      },
-      {
-        key: 'hr_roles',
-        title: 'Vai trò & phân quyền',
-        path: '/roles',
-      },
-    ],
+    key: 'service_categories',
+    title: 'Quản lý loại dịch vụ',
+    icon: 'lucide:folder-tree',
+    path: '/admin/service-categories',
   },
   {
     key: 'hd_system',
     heading: 'Hệ thống',
   },
   {
+    key: 'roles',
+    title: 'Vai trò & phân quyền',
+    icon: 'lucide:shield-check',
+    path: '/admin/roles',
+  },
+  {
     key: 'sys_menus',
     title: 'Quản lý menu',
-    path: '/settings/menus',
-    icon: 'keen:duotone:element-plus',
+    path: '/admin/menus',
+    icon: 'lucide:list-tree',
   },
 ];
 

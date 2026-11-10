@@ -132,10 +132,10 @@ export function RolePermissionsConfirmDialog({
                 {addedPermissions.map((perm) => (
                   <span
                     key={perm.id}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
-                    title={PERMISSION_METADATA[perm.code]?.description}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-medium"
+                    title={`${perm.code}${PERMISSION_METADATA[perm.code]?.description ? `: ${PERMISSION_METADATA[perm.code]?.description}` : ''}`}
                   >
-                    +{perm.code}
+                    +{PERMISSION_METADATA[perm.code]?.title || perm.code}
                   </span>
                 ))}
               </div>
@@ -153,10 +153,10 @@ export function RolePermissionsConfirmDialog({
                 {removedPermissions.map((perm) => (
                   <span
                     key={perm.id}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30"
-                    title={PERMISSION_METADATA[perm.code]?.description}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-medium"
+                    title={`${perm.code}${PERMISSION_METADATA[perm.code]?.description ? `: ${PERMISSION_METADATA[perm.code]?.description}` : ''}`}
                   >
-                    -{perm.code}
+                    -{PERMISSION_METADATA[perm.code]?.title || perm.code}
                   </span>
                 ))}
               </div>

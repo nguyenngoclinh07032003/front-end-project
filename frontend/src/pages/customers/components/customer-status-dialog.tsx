@@ -1,4 +1,5 @@
 import { useAuth } from '@/auth/context/auth-context';
+import { Loader2 } from 'lucide-react';
 import type { AccountListItem } from '@/schemas/resource.schemas';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -101,12 +102,10 @@ export function CustomerStatusDialog({
             variant={locking ? 'destructive' : 'primary'}
             disabled={mutation.isPending}
             onClick={() => mutation.mutate()}
+            className="gap-1.5"
           >
-            {mutation.isPending
-              ? 'Đang cập nhật…'
-              : locking
-                ? 'Khóa tài khoản'
-                : 'Mở khóa tài khoản'}
+            {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
+            {locking ? 'Xác nhận' : 'Xác nhận'}
           </Button>
         </DialogFooter>
       </DialogContent>

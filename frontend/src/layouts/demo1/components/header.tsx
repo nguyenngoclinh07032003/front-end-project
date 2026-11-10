@@ -42,6 +42,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { mediaUrl } from '@/lib/media';
 import { getPageInfo } from '@/config/page-titles';
 import { CheckInDialog } from '@/pages/attendance_record/attendance';
 import { SidebarMenu } from './sidebar-menu';
@@ -129,12 +130,16 @@ export function Header() {
                     className="flex items-center gap-2.5"
                     onClick={() => setMobileMenuOpen(false)}
                   >
-                    <span className="font-bold text-lg text-foreground tracking-tight">
-                      HRMSS
-                    </span>
-                    <span className="rounded bg-primary/10 px-1.5 py-0.5 text-2xs font-semibold text-primary">
-                      v9.5
-                    </span>
+                    <img
+                      src={`${import.meta.env.BASE_URL}media/app/LogoHRMSS.png`}
+                      alt="Logo HRMSS"
+                      className="h-10 w-auto max-w-full shrink-0 object-contain dark:hidden"
+                    />
+                    <img
+                      src={`${import.meta.env.BASE_URL}media/app/logoHRMSS_dark.png`}
+                      alt="Logo HRMSS"
+                      className="h-10 w-auto max-w-full shrink-0 object-contain hidden dark:block"
+                    />
                   </Link>
                 </SheetTitle>
                 <SheetDescription className="sr-only">
@@ -295,7 +300,8 @@ export function Header() {
                 <div className="relative">
                   <img
                     src={
-                      user?.avatar || toAbsoluteUrl('/media/avatars/300-2.png')
+                      mediaUrl(user?.avatar) ||
+                      toAbsoluteUrl('/media/avatars/300-2.png')
                     }
                     alt={displayName}
                     className="size-8.5 rounded-full object-cover border border-border"

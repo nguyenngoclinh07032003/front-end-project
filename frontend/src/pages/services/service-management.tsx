@@ -1,8 +1,15 @@
-import { useState, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import type {
+  Category,
+  CategoryListItem,
+} from '@/schemas/service-category.schemas';
+import type {
+  AdminServiceDetail,
+  AdminServiceListItem,
+} from '@/schemas/service.schemas';
+import { ImagePlus, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
-import { queryKeys } from '@/lib/query-keys';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,196 +20,378 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import type { ServiceCategory, ServiceItem } from './api/services-response';
 import {
-  servicesApi,
-  type CategoryInput,
-  type ServiceInput,
-} from './api/services.api';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  useCategoryStatusMutation,
+  useSaveCategoryMutation,
+  useSaveServiceMutation,
+  useServiceStatusMutation,
+} from './api/services.queries';
 import { CategoryIcon, CategoryIconButton } from './category-icon';
 
+type ServiceData = AdminServiceDetail | AdminServiceListItem;
+type CategoryData = Category | CategoryListItem;
+
 type Editor =
-  | { kind: 'service'; item?: ServiceItem }
-  | { kind: 'category'; item?: ServiceCategory };
+  | { kind: 'service'; item?: ServiceData }
+  | { kind: 'category'; item?: CategoryData };
+
 export type ServiceAction =
   | Editor
-  | { kind: 'status'; item: ServiceItem | ServiceCategory; category: boolean };
-function errorMessage(error: unknown) {
-  const parsed = parseApiError(error);
-  const errors: unknown = parsed.errors;
-  const fields = Array.isArray(errors)
-    ? errors
-        .map((e) =>
-          e && typeof e === 'object' && 'message' in e ? String(e.message) : '',
-        )
-        .filter(Boolean)
-        .join(' · ')
-    : '';
-  return fields || parsed.message;
-}
+  | { kind: 'status'; item: ServiceData | CategoryData; category: boolean };
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
+
 export function ServiceEditor({
   action,
   categories,
   onClose,
 }: {
   action: Editor;
-  categories: ServiceCategory[];
+  categories: CategoryListItem[];
   onClose: () => void;
 }) {
   const categoryMode = action.kind === 'category';
   const item = action.item;
-  const [name, setName] = useState(
-    item
-      ? 'service_name' in item
-        ? item.service_name
-        : item.category_name
-      : '',
-  );
-  const [description, setDescription] = useState(item?.description ?? '');
-  const [price, setPrice] = useState(
-    item && 'base_price' in item ? item.base_price : '',
-  );
-  const [category, setCategory] = useState(
-    item && 'category_id' in item ? String(item.category_id) : '',
-  );
-  const [selectedIcon, setSelectedIcon] = useState(
+
+  // Initial field states
+  const initialName = item
+    ? 'service_name' in item
+      ? item.service_name
+      : item.category_name
+    : '';
+  const initialDescription =
+    item && 'description' in item ? (item.description ?? '') : '';
+  const initialPrice =
+    item && 'base_price' in item ? String(item.base_price) : '';
+  const initialCategoryId =
+    item && 'category' in item && item.category
+      ? String(item.category.category_id)
+      : item && 'category_id' in item
+        ? String(item.category_id)
+        : '';
+  const initialIcon =
     action.kind === 'category'
       ? action.item?.type_icon || action.item?.icon || ''
-      : '',
+      : '';
+  const initialColor =
+    action.kind === 'category' ? (action.item?.color_icon ?? null) : null;
+  const initialActive = item?.is_active ?? true;
+
+  const [name, setName] = useState(initialName);
+  const [description, setDescription] = useState(initialDescription);
+  const [price, setPrice] = useState(initialPrice);
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
+  const [selectedIcon, setSelectedIcon] = useState(initialIcon);
+  const [iconColor, setIconColor] = useState<string | null>(initialColor);
+  const [active, setActive] = useState(initialActive);
+
+  // Images state (for service creation or update)
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [generalError, setGeneralError] = useState('');
+
+  const saveServiceMutation = useSaveServiceMutation();
+  const saveCategoryMutation = useSaveCategoryMutation();
+
+  const isPending =
+    saveServiceMutation.isPending || saveCategoryMutation.isPending;
+
+  // Existing image count (if editing an existing service with images)
+  const existingImagesCount =
+    item && 'images' in item && Array.isArray(item.images)
+      ? item.images.length
+      : 0;
+  const maxAddableImages = Math.max(
+    0,
+    Math.min(5, 10 - existingImagesCount - newFiles.length),
   );
-  const [iconColor, setIconColor] = useState<string | null>(
-    action.kind === 'category' ? (action.item?.color_icon ?? null) : null,
-  );
-  const [active, setActive] = useState(item?.is_active ?? true);
-  const client = useQueryClient();
-  const save = useMutation({
-    mutationFn: async () => {
-      if (categoryMode)
-        return servicesApi.saveCategory(
-          {
-            category_name: name.trim(),
-            color_icon: iconColor,
-            type_icon: selectedIcon || null,
-            description: description.trim() || null,
-            is_active: active,
-          } satisfies CategoryInput,
-          item && 'category_id' in item ? item.category_id : undefined,
-        );
-      return servicesApi.save(
-        {
-          service_name: name.trim(),
-          description: description.trim() || null,
-          base_price: price,
-          category_id: category,
-          is_active: active,
-        } satisfies ServiceInput,
-        item && 'service_id' in item ? item.service_id : undefined,
+
+  const filePreviews = useMemo(() => {
+    return newFiles.map((file) => ({
+      file,
+      url: URL.createObjectURL(file),
+    }));
+  }, [newFiles]);
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const list = e.target.files;
+    if (!list || list.length === 0) return;
+
+    const files = Array.from(list);
+    e.target.value = '';
+
+    if (existingImagesCount + newFiles.length >= 10) {
+      toast.error('Mỗi dịch vụ tối đa 10 ảnh');
+      return;
+    }
+
+    if (files.length > maxAddableImages) {
+      toast.error(
+        `Chỉ được chọn thêm tối đa ${maxAddableImages} ảnh (tối đa 5 ảnh/lần, tổng tối đa 10 ảnh)`,
       );
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: queryKeys.services.all }),
-        client.invalidateQueries({ queryKey: queryKeys.serviceCategories.all }),
-      ]);
-      toast.success('Đã lưu thành công.');
-      onClose();
-    },
-  });
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!save.isPending) save.mutate();
+      return;
+    }
+
+    for (const f of files) {
+      if (!ALLOWED_IMAGE_TYPES.includes(f.type)) {
+        toast.error(`File "${f.name}" không hợp lệ. Chỉ nhận JPEG, PNG, WebP`);
+        return;
+      }
+      if (f.size > MAX_IMAGE_SIZE) {
+        toast.error(`File "${f.name}" vượt quá dung lượng 5 MB`);
+        return;
+      }
+    }
+
+    setNewFiles((prev) => [...prev, ...files]);
   }
+
+  function removeSelectedFile(index: number) {
+    setNewFiles((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFieldErrors({});
+    setGeneralError('');
+
+    if (categoryMode) {
+      const categoryIdParam =
+        item && 'category_id' in item ? item.category_id : undefined;
+      saveCategoryMutation.mutate(
+        {
+          id: categoryIdParam,
+          values: {
+            category_name: name.trim(),
+            description: description.trim() || null,
+            type_icon: selectedIcon || null,
+            icon: selectedIcon || null,
+            color_icon: iconColor || null,
+            is_active: active,
+          },
+        },
+        {
+          onSuccess: () => {
+            toast.success(
+              categoryIdParam
+                ? 'Đã cập nhật loại dịch vụ thành công.'
+                : 'Đã thêm loại dịch vụ mới thành công.',
+            );
+            onClose();
+          },
+          onError: (err) => {
+            const parsed = parseApiError(err);
+            if (parsed.code === 'CATEGORY_NAME_CONFLICT') {
+              setFieldErrors({ category_name: 'Tên loại dịch vụ đã tồn tại' });
+            } else if (
+              parsed.code === 'VALIDATION_ERROR' &&
+              Array.isArray(parsed.errors)
+            ) {
+              const errors: Record<string, string> = {};
+              parsed.errors.forEach((e: any) => {
+                if (e.field) errors[e.field] = e.message;
+              });
+              setFieldErrors(errors);
+            } else {
+              setGeneralError(parsed.message);
+            }
+          },
+        },
+      );
+    } else {
+      const serviceIdParam =
+        item && 'service_id' in item ? item.service_id : undefined;
+
+      // Partial values when editing, full values when creating
+      const values = {
+        category_id: categoryId,
+        service_name: name.trim(),
+        description: description.trim() || null,
+        base_price: price.trim(),
+        is_active: active,
+      };
+
+      saveServiceMutation.mutate(
+        {
+          id: serviceIdParam,
+          values,
+          files: newFiles,
+        },
+        {
+          onSuccess: () => {
+            toast.success(
+              serviceIdParam
+                ? 'Đã cập nhật dịch vụ thành công.'
+                : 'Đã tạo dịch vụ mới thành công.',
+            );
+            onClose();
+          },
+          onError: (err) => {
+            const parsed = parseApiError(err);
+            if (parsed.code === 'SERVICE_NAME_CONFLICT') {
+              setFieldErrors({
+                service_name: 'Tên dịch vụ đã có trong danh mục này',
+              });
+            } else if (parsed.code === 'CATEGORY_INACTIVE') {
+              setFieldErrors({
+                category_id: 'Loại dịch vụ này đang ngừng cung cấp',
+              });
+            } else if (parsed.code === 'IMAGE_LIMIT') {
+              setGeneralError('Mỗi dịch vụ tối đa 10 ảnh');
+            } else if (
+              parsed.code === 'VALIDATION_ERROR' &&
+              Array.isArray(parsed.errors)
+            ) {
+              const errors: Record<string, string> = {};
+              parsed.errors.forEach((e: any) => {
+                if (e.field) errors[e.field] = e.message;
+              });
+              setFieldErrors(errors);
+            } else {
+              setGeneralError(parsed.message);
+            }
+          },
+        },
+      );
+    }
+  }
+
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !save.isPending) onClose();
+        if (!open && !isPending) onClose();
       }}
     >
       <DialogContent
         className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
-        showCloseButton={!save.isPending}
+        showCloseButton={!isPending}
       >
         <DialogHeader>
           <DialogTitle>
             {item ? 'Sửa' : 'Thêm'} {categoryMode ? 'loại dịch vụ' : 'dịch vụ'}
           </DialogTitle>
           <DialogDescription>
-            Nhập thông tin và lưu lên máy chủ.
+            Điền thông tin bên dưới và bấm Lưu để cập nhật.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <fieldset disabled={save.isPending} className="space-y-4">
-            <label className="block space-y-2 text-sm">
-              <span>{categoryMode ? 'Tên loại dịch vụ' : 'Tên dịch vụ'} *</span>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <fieldset disabled={isPending} className="space-y-4">
+            {/* Tên dịch vụ / Tên loại dịch vụ */}
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">
+                {categoryMode ? 'Tên loại dịch vụ' : 'Tên dịch vụ'} *
+              </span>
               <Input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                pattern=".*\S.*"
+                placeholder={
+                  categoryMode ? 'Nhập tên loại dịch vụ…' : 'Nhập tên dịch vụ…'
+                }
               />
+              {fieldErrors.category_name && (
+                <p className="text-xs text-destructive">
+                  {fieldErrors.category_name}
+                </p>
+              )}
+              {fieldErrors.service_name && (
+                <p className="text-xs text-destructive">
+                  {fieldErrors.service_name}
+                </p>
+              )}
             </label>
+
+            {/* Cấu hình Category */}
             {categoryMode && (
               <div className="space-y-3">
-                <div className="space-y-2">
-                  <span className="block text-sm">Icon loại dịch vụ</span>
+                <div className="space-y-1.5">
+                  <span className="block text-sm font-medium">
+                    Icon loại dịch vụ
+                  </span>
                   <CategoryIconButton
                     value={selectedIcon}
                     onChange={setSelectedIcon}
                     color={iconColor}
-                    disabled={save.isPending}
+                    disabled={isPending}
                   />
+                  {fieldErrors.icon && (
+                    <p className="text-xs text-destructive">
+                      {fieldErrors.icon}
+                    </p>
+                  )}
                 </div>
-                <label htmlFor="category-icon-color" className="block text-sm">
-                  Màu icon
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    id="category-icon-color"
-                    type="color"
-                    value={
-                      iconColor && /^#[0-9a-f]{6}$/i.test(iconColor)
-                        ? iconColor
-                        : '#2563eb'
-                    }
-                    onChange={(event) => setIconColor(event.target.value)}
-                    className="h-9 w-12 cursor-pointer rounded border border-input bg-background p-1"
-                  />
-                  {[
-                    '#2563eb',
-                    '#16a34a',
-                    '#0891b2',
-                    '#7c3aed',
-                    '#db2777',
-                    '#ea580c',
-                    '#dc2626',
-                    '#475569',
-                  ].map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      aria-label={`Chọn màu ${color}`}
-                      aria-pressed={iconColor?.toLowerCase() === color}
-                      onClick={() => setIconColor(color)}
-                      className={`size-7 rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 ${iconColor?.toLowerCase() === color ? 'border-foreground' : 'border-transparent'}`}
-                      style={{ backgroundColor: color }}
-                    />
-                  ))}
-                </div>
-                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span className="font-mono">
-                    {iconColor || 'Màu mặc định'}
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={save.isPending || iconColor === null}
-                    onClick={() => setIconColor(null)}
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="category-icon-color"
+                    className="block text-sm font-medium"
                   >
-                    Dùng màu mặc định
-                  </Button>
+                    Màu icon
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      id="category-icon-color"
+                      type="color"
+                      value={
+                        iconColor && /^#[0-9a-f]{6}$/i.test(iconColor)
+                          ? iconColor
+                          : '#2563eb'
+                      }
+                      onChange={(event) => setIconColor(event.target.value)}
+                      className="h-9 w-12 cursor-pointer rounded border border-input bg-background p-1"
+                    />
+                    {[
+                      '#2563eb',
+                      '#16a34a',
+                      '#0891b2',
+                      '#7c3aed',
+                      '#db2777',
+                      '#ea580c',
+                      '#dc2626',
+                      '#475569',
+                    ].map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        aria-label={`Chọn màu ${color}`}
+                        aria-pressed={iconColor?.toLowerCase() === color}
+                        onClick={() => setIconColor(color)}
+                        className={`size-7 rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                          iconColor?.toLowerCase() === color
+                            ? 'border-foreground'
+                            : 'border-transparent'
+                        }`}
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span className="font-mono">
+                      {iconColor || 'Màu mặc định'}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={isPending || iconColor === null}
+                      onClick={() => setIconColor(null)}
+                    >
+                      Dùng màu mặc định
+                    </Button>
+                  </div>
                 </div>
+
                 <div className="flex items-center gap-3 rounded-lg border bg-muted/20 p-3">
                   <CategoryIcon name={selectedIcon} color={iconColor} />
                   <span className="text-sm font-medium">
@@ -211,77 +400,165 @@ export function ServiceEditor({
                 </div>
               </div>
             )}
+
+            {/* Cấu hình Service */}
             {!categoryMode && (
               <>
-                <label className="block space-y-2 text-sm">
-                  <span>Loại dịch vụ *</span>
-                  <select
-                    required
-                    className="h-10 w-full rounded-md border border-input bg-background px-3"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
+                <div className="space-y-1.5 text-sm">
+                  <span className="font-medium">Loại dịch vụ *</span>
+                  <Select
+                    value={categoryId}
+                    onValueChange={(val) => setCategoryId(val)}
                   >
-                    <option value="">Chọn loại dịch vụ</option>
-                    {categories.map((c) => (
-                      <option
-                        key={c.category_id}
-                        value={String(c.category_id)}
-                        disabled={
-                          !c.is_active && String(c.category_id) !== category
-                        }
-                      >
-                        {c.category_name}
-                        {c.is_active ? '' : ' (Đã ngừng)'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block space-y-2 text-sm">
-                  <span>Giá cơ bản (VND) *</span>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Chọn loại dịch vụ" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((c) => (
+                        <SelectItem
+                          key={c.category_id}
+                          value={String(c.category_id)}
+                          disabled={
+                            !c.is_active && String(c.category_id) !== categoryId
+                          }
+                        >
+                          {c.category_name}
+                          {!c.is_active ? ' (Đã ngừng cung cấp)' : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {fieldErrors.category_id && (
+                    <p className="text-xs text-destructive">
+                      {fieldErrors.category_id}
+                    </p>
+                  )}
+                </div>
+
+                <label className="block space-y-1.5 text-sm">
+                  <span className="font-medium">Giá cơ bản (VND) *</span>
                   <Input
                     required
                     type="number"
                     min="0"
-                    step="0.01"
+                    step="1"
+                    placeholder="Ví dụ: 300000"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
                   />
+                  {fieldErrors.base_price && (
+                    <p className="text-xs text-destructive">
+                      {fieldErrors.base_price}
+                    </p>
+                  )}
                 </label>
+
+                {/* Chọn ảnh tải kèm */}
+                <div className="space-y-2 border-t pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">
+                      Hình ảnh đính kèm ({existingImagesCount + newFiles.length}
+                      /10)
+                    </span>
+                    {maxAddableImages > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isPending}
+                      >
+                        <ImagePlus className="size-4" />
+                        Chọn ảnh
+                      </Button>
+                    )}
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    className="hidden"
+                    onChange={handleFileChange}
+                  />
+
+                  {newFiles.length > 0 && (
+                    <div className="grid grid-cols-4 gap-2 pt-2">
+                      {filePreviews.map((p, idx) => (
+                        <div
+                          key={idx}
+                          className="relative aspect-square overflow-hidden rounded-md border bg-muted"
+                        >
+                          <img
+                            src={p.url}
+                            alt="Xem trước"
+                            className="h-full w-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeSelectedFile(idx)}
+                            className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                            title="Bỏ chọn"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Định dạng: JPEG, PNG, WebP. Tối đa 5 MB/ảnh. Tối đa 5 ảnh
+                    mỗi lần lưu.
+                  </p>
+                </div>
               </>
             )}
-            <label className="block space-y-2 text-sm">
-              <span>Mô tả</span>
+
+            {/* Mô tả */}
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">Mô tả</span>
               <textarea
-                className="min-h-24 w-full rounded-md border border-input bg-background p-3"
+                className="min-h-24 w-full rounded-md border border-input bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 value={description}
+                placeholder="Nhập mô tả chi tiết…"
                 onChange={(e) => setDescription(e.target.value)}
               />
+              {fieldErrors.description && (
+                <p className="text-xs text-destructive">
+                  {fieldErrors.description}
+                </p>
+              )}
             </label>
-            <label className="flex items-center gap-2 text-sm">
+
+            {/* Trạng thái hoạt động */}
+            <label className="flex items-center gap-2 text-sm font-medium">
               <input
                 type="checkbox"
+                className="size-4 rounded border-input"
                 checked={active}
                 onChange={(e) => setActive(e.target.checked)}
               />
               Đang cung cấp
             </label>
           </fieldset>
-          {save.error && (
+
+          {generalError && (
             <p role="alert" className="text-sm text-destructive">
-              {errorMessage(save.error)}
+              {generalError}
             </p>
           )}
+
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
-              disabled={save.isPending}
+              disabled={isPending}
               onClick={onClose}
             >
               Hủy
             </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? 'Đang lưu…' : 'Lưu'}
+            <Button type="submit" disabled={isPending}>
+              {isPending ? 'Đang lưu…' : 'Lưu'}
             </Button>
           </DialogFooter>
         </form>
@@ -289,6 +566,7 @@ export function ServiceEditor({
     </Dialog>
   );
 }
+
 export function StatusDialog({
   action,
   onClose,
@@ -296,64 +574,88 @@ export function StatusDialog({
   action: Extract<ServiceAction, { kind: 'status' }>;
   onClose: () => void;
 }) {
-  const client = useQueryClient();
   const item = action.item;
   const active = !item.is_active;
-  const mutation = useMutation({
-    mutationFn: () =>
-      action.category
-        ? servicesApi.categoryStatus(
-            (item as ServiceCategory).category_id,
-            active,
-          )
-        : servicesApi.status((item as ServiceItem).service_id, active),
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: queryKeys.services.all }),
-        client.invalidateQueries({ queryKey: queryKeys.serviceCategories.all }),
-      ]);
-      toast.success('Đã cập nhật trạng thái.');
-      onClose();
-    },
-  });
+
+  const serviceStatusMutation = useServiceStatusMutation();
+  const categoryStatusMutation = useCategoryStatusMutation();
+
+  const isPending =
+    serviceStatusMutation.isPending || categoryStatusMutation.isPending;
+  const error = serviceStatusMutation.error || categoryStatusMutation.error;
+
+  function handleConfirm() {
+    if (action.category) {
+      const id = (item as CategoryData).category_id;
+      categoryStatusMutation.mutate(
+        { id, is_active: active },
+        {
+          onSuccess: () => {
+            toast.success('Đã cập nhật trạng thái loại dịch vụ.');
+            onClose();
+          },
+          onError: (err) => {
+            toast.error(parseApiError(err).message);
+          },
+        },
+      );
+    } else {
+      const id = (item as ServiceData).service_id;
+      serviceStatusMutation.mutate(
+        { id, is_active: active },
+        {
+          onSuccess: () => {
+            toast.success('Đã cập nhật trạng thái dịch vụ.');
+            onClose();
+          },
+          onError: (err) => {
+            toast.error(parseApiError(err).message);
+          },
+        },
+      );
+    }
+  }
+
+  const name = 'service_name' in item ? item.service_name : item.category_name;
+
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !mutation.isPending) onClose();
+        if (!open && !isPending) onClose();
       }}
     >
-      <DialogContent showCloseButton={!mutation.isPending}>
+      <DialogContent showCloseButton={!isPending}>
         <DialogHeader>
           <DialogTitle>
             {active ? 'Cung cấp trở lại' : 'Ngừng cung cấp'}
           </DialogTitle>
           <DialogDescription>
-            {active ? 'Bật lại' : 'Ngừng cung cấp'} “
-            {'service_name' in item ? item.service_name : item.category_name}”?
+            {active ? 'Bật lại' : 'Ngừng cung cấp'} “{name}”?
             {action.category && !active
               ? ' Các dịch vụ thuộc nhóm này sẽ bị ẩn khỏi danh mục công khai.'
               : ''}
           </DialogDescription>
         </DialogHeader>
-        {mutation.error && (
+
+        {error && (
           <p role="alert" className="mb-4 text-sm text-destructive">
-            {errorMessage(mutation.error)}
+            {parseApiError(error).message}
           </p>
         )}
-        <DialogFooter>
-          <Button
-            variant="outline"
-            disabled={mutation.isPending}
-            onClick={onClose}
-          >
+
+        <DialogFooter className="flex gap-2">
+          <Button variant="outline" disabled={isPending} onClick={onClose}>
             Hủy
           </Button>
           <Button
-            disabled={mutation.isPending}
-            onClick={() => mutation.mutate()}
+            variant={active ? 'primary' : 'destructive'}
+            disabled={isPending}
+            onClick={handleConfirm}
+            className="gap-1.5"
           >
-            {mutation.isPending ? 'Đang cập nhật…' : 'Xác nhận'}
+            {isPending && <Loader2 className="size-4 animate-spin" />}
+            {active ? 'Xác nhận' : 'Xác nhận'}
           </Button>
         </DialogFooter>
       </DialogContent>

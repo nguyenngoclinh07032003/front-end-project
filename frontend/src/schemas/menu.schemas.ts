@@ -65,6 +65,9 @@ export const MenuAdminTreeSchema = z.array(MenuAdminNodeSchema);
 export const MenuPermissionOptionSchema = z.object({
   id: IdSchema,
   code: z.string(),
+  name: z.string().nullable().optional(),
+  module: z.string().nullable().optional(),
+  action: z.string().nullable().optional(),
   description: z.string(),
 });
 

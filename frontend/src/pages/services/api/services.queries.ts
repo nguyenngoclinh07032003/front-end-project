@@ -1,44 +1,273 @@
-import { useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
-import { servicesApi } from './services.api';
+import type { AdminServiceDetail, ServiceImage } from '@/schemas/service.schemas';
+import {
+  servicesApi,
+  type CategoryListFilterParams,
+  type CategorySavePayload,
+  type ServiceListFilterParams,
+  type ServiceSavePayload,
+} from './services.api';
 
-export function useServices(
-  admin = false,
-  page = 1,
-  filters: { search?: string; category_id?: string } = {},
-  pageSize = 10,
+/**
+ * Danh sách dịch vụ quản trị (GET /services có quyền service.manage)
+ */
+export function useServicesQuery(
+  params: ServiceListFilterParams = {},
+  enabled = true,
 ) {
   return useQuery({
-    queryKey: queryKeys.services.list(
-      admin ? { admin, page, limit: pageSize, ...filters } : { admin: false },
-    ),
-    queryFn: async ({ signal }) =>
-      admin
-        ? servicesApi.adminList(page, { ...filters, limit: pageSize }, signal)
-        : servicesApi.list(signal).then((items) => ({
-            items,
-            pagination: {
-              page: 1,
-              limit: items.length,
-              total: items.length,
-              totalPages: 1,
-            },
-          })),
-    staleTime: 60_000,
-    refetchInterval: admin ? false : 15_000,
-    refetchOnWindowFocus: admin ? true : 'always',
+    queryKey: queryKeys.services.list(params),
+    queryFn: async ({ signal }) => servicesApi.adminList(params, signal),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    enabled,
     retry: false,
     meta: { handleErrorLocally: true },
   });
 }
 
-export function useServiceCategories(enabled: boolean) {
+/**
+ * Tương thích ngược với useServices cũ
+ */
+export function useServices(
+  managementAllowed = true,
+  page = 1,
+  filters: { search?: string; category_id?: string } = {},
+  pageSize = 10,
+) {
+  const params: ServiceListFilterParams = {
+    page,
+    limit: pageSize,
+    search: filters.search?.trim() || undefined,
+    category_id: filters.category_id === 'all' ? undefined : filters.category_id,
+  };
+
   return useQuery({
-    queryKey: queryKeys.serviceCategories.list(),
-    queryFn: ({ signal }) => servicesApi.categories(signal),
+    queryKey: queryKeys.services.list(params),
+    queryFn: async ({ signal }) => {
+      const result = await servicesApi.adminList(params, signal);
+      return result;
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    refetchInterval: managementAllowed ? false : 15_000,
+    refetchOnWindowFocus: managementAllowed ? true : 'always',
+    retry: false,
+    enabled: managementAllowed,
+    meta: { handleErrorLocally: true },
+  });
+}
+
+/**
+ * Chi tiết dịch vụ (GET /services/:id)
+ */
+export function useServiceDetailQuery(
+  id: string | number | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.services.detail(String(id)),
+    queryFn: ({ signal }) => servicesApi.detail(id!, signal),
+    enabled: enabled && id !== undefined && id !== '',
+    staleTime: 60_000,
+    retry: false,
+    meta: { handleErrorLocally: true },
+  });
+}
+
+/**
+ * Danh sách toàn bộ danh mục hoạt động cho dropdown (GET /service-categories?limit=100)
+ */
+export function useActiveCategoriesQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.serviceCategories.list({ limit: 100, is_active: true }),
+    queryFn: ({ signal }) => servicesApi.activeCategoryOptions(signal),
     enabled,
     staleTime: 60_000,
     retry: false,
     meta: { handleErrorLocally: true },
+  });
+}
+
+/**
+ * Danh sách loại dịch vụ có phân trang (GET /service-categories)
+ */
+export function useServiceCategoriesQuery(
+  params: CategoryListFilterParams = {},
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.serviceCategories.list(params),
+    queryFn: ({ signal }) => servicesApi.categories(params, signal),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    enabled,
+    retry: false,
+    meta: { handleErrorLocally: true },
+  });
+}
+
+/**
+ * Tương thích ngược: lấy danh mục cho dropdown hoặc tab
+ */
+export function useServiceCategories(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.serviceCategories.list({ limit: 100 }),
+    queryFn: async ({ signal }) => {
+      const res = await servicesApi.categories({ limit: 100 }, signal);
+      return res.items;
+    },
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+    meta: { handleErrorLocally: true },
+  });
+}
+
+/**
+ * Lưu dịch vụ (Tạo hoặc sửa, hỗ trợ JSON hoặc multipart kèm ảnh)
+ */
+export function useSaveServiceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { handleErrorLocally: true },
+    mutationFn: async (payload: ServiceSavePayload) => {
+      return servicesApi.save(payload);
+    },
+    onSuccess: (service) => {
+      if (service.images) {
+        qc.setQueryData(queryKeys.services.images(String(service.service_id)), {
+          images: service.images,
+        });
+      }
+      qc.invalidateQueries({ queryKey: queryKeys.services.all });
+    },
+  });
+}
+
+/**
+ * Cập nhật trạng thái dịch vụ (Bật / Ngừng cung cấp)
+ */
+export function useServiceStatusMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { handleErrorLocally: true },
+    mutationFn: async ({
+      id,
+      is_active,
+    }: {
+      id: string | number;
+      is_active: boolean;
+    }) => {
+      return servicesApi.status(id, is_active);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.services.all });
+    },
+  });
+}
+
+/**
+ * Quản lý gallery ảnh dịch vụ (Upload, Đặt đại diện, Đổi thứ tự, Xóa)
+ */
+export function useServiceImageMutation(serviceId: string | number) {
+  const qc = useQueryClient();
+  const detailKey = queryKeys.services.detail(String(serviceId));
+
+  const writeImages = (images: ServiceImage[]) => {
+    qc.setQueryData<AdminServiceDetail | undefined>(detailKey, (old) => {
+      if (!old) return old;
+      return { ...old, images };
+    });
+    qc.setQueryData(queryKeys.services.images(String(serviceId)), { images });
+    qc.invalidateQueries({ queryKey: queryKeys.services.all });
+  };
+
+  return {
+    upload: useMutation({
+      meta: { handleErrorLocally: true },
+      mutationFn: (files: File[]) => servicesApi.uploadImages(serviceId, files),
+      onSuccess: writeImages,
+    }),
+    setPrimary: useMutation({
+      meta: { handleErrorLocally: true },
+      mutationFn: (imageId: string | number) =>
+        servicesApi.setPrimaryImage(serviceId, imageId),
+      onSuccess: writeImages,
+    }),
+    reorder: useMutation({
+      meta: { handleErrorLocally: true },
+      mutationFn: ({
+        imageId,
+        sort_order,
+      }: {
+        imageId: string | number;
+        sort_order: number;
+      }) => servicesApi.reorderImage(serviceId, imageId, sort_order),
+      onSuccess: writeImages,
+    }),
+    remove: useMutation({
+      meta: { handleErrorLocally: true },
+      mutationFn: (imageId: string | number) =>
+        servicesApi.removeImage(serviceId, imageId),
+      onSuccess: writeImages,
+    }),
+  };
+}
+
+/**
+ * Lưu loại dịch vụ (Tạo hoặc sửa)
+ */
+export function useSaveCategoryMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { handleErrorLocally: true },
+    mutationFn: (payload: CategorySavePayload) =>
+      servicesApi.saveCategory(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.serviceCategories.all });
+      qc.invalidateQueries({ queryKey: queryKeys.services.all });
+    },
+  });
+}
+
+/**
+ * Cập nhật trạng thái loại dịch vụ
+ */
+export function useCategoryStatusMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { handleErrorLocally: true },
+    mutationFn: ({
+      id,
+      is_active,
+    }: {
+      id: string | number;
+      is_active: boolean;
+    }) => servicesApi.categoryStatus(id, is_active),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.serviceCategories.all });
+      qc.invalidateQueries({ queryKey: queryKeys.services.all });
+    },
+  });
+}
+
+/**
+ * Nhập dịch vụ từ file Excel
+ */
+export function useImportServicesMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { handleErrorLocally: true },
+    mutationFn: (file: File) => servicesApi.importExcel(file),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.services.all });
+    },
   });
 }

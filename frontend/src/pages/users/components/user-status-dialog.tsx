@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
@@ -93,8 +94,10 @@ export function UserStatusDialog({
             variant={locking ? 'destructive' : 'primary'}
             disabled={mutation.isPending || isSelf}
             onClick={confirm}
+            className="gap-1.5"
           >
-            {mutation.isPending ? 'Đang cập nhật…' : 'Xác nhận'}
+            {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
+            {locking ? 'Xác nhận' : 'Xác nhận'}
           </Button>
         </DialogFooter>
       </DialogContent>

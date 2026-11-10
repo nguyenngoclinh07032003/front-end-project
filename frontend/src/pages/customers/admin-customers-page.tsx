@@ -45,7 +45,6 @@ import {
   CardTable,
 } from '@/components/ui/card';
 import { DataGrid } from '@/components/ui/data-grid';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
 import { DataGridTable } from '@/components/ui/data-grid-table';
 import {
   DropdownMenu,
@@ -55,6 +54,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Container } from '@/components/common/container';
 import { CustomerDeleteDialog } from './components/customer-delete-dialog';
 import { CustomerDetailsDialog } from './components/customer-details-dialog';
@@ -353,7 +360,7 @@ export function AdminCustomersPage() {
               Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Bạn chưa có quyền <code>account.read</code> để xem danh sách khách
+              Bạn chưa có quyền <code>customer.read</code> để xem danh sách khách
               hàng. Vui lòng liên hệ Quản trị viên để được cấp quyền.
             </p>
           </CardContent>
@@ -447,12 +454,69 @@ export function AdminCustomersPage() {
           }
         >
           <CardTable>
-            <DataGridTable />
+            <ScrollArea>
+              <DataGridTable />
+              <ScrollBar orientation="horizontal" />
+            </ScrollArea>
           </CardTable>
 
-          <CardFooter className="py-3">
-            <DataGridPagination />
-          </CardFooter>
+          {data?.pagination && data.pagination.total > 0 && (
+            <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-3">
+                <span>{data.pagination.total} khách hàng</span>
+                <label
+                  htmlFor="customers-page-size"
+                  className="text-xs font-medium sm:text-sm"
+                >
+                  Số dòng trên mỗi trang
+                </label>
+                <Select
+                  value={String(pagination.pageSize)}
+                  disabled={isFetching}
+                  onValueChange={(value) =>
+                    setPagination({ pageIndex: 0, pageSize: Number(value) })
+                  }
+                >
+                  <SelectTrigger
+                    id="customers-page-size"
+                    className="h-8 w-fit min-w-[70px] text-xs font-semibold"
+                    size="sm"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent side="top">
+                    {[10, 20, 50, 100].map((size) => (
+                      <SelectItem key={size} value={String(size)}>
+                        {size}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isFetching || !table.getCanPreviousPage()}
+                  onClick={() => table.previousPage()}
+                >
+                  Trước
+                </Button>
+                <span>
+                  Trang {pagination.pageIndex + 1} /{' '}
+                  {Math.max(1, data.pagination.totalPages)}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isFetching || !table.getCanNextPage()}
+                  onClick={() => table.nextPage()}
+                >
+                  Sau
+                </Button>
+              </div>
+            </CardFooter>
+          )}
         </DataGrid>
       </Card>
       {deleteAccount && (

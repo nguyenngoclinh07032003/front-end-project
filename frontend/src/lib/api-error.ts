@@ -22,6 +22,23 @@ export interface ApiErrorDetails {
 
 export const DEFAULT_ERROR_MESSAGE = 'Có lỗi xảy ra. Vui lòng thử lại.';
 
+export const ERROR_CODE_MESSAGES: Record<string, string> = {
+  VALIDATION_ERROR: 'Dữ liệu không hợp lệ.',
+  INVALID_UPLOAD: 'Sai trường file, quá số ảnh cho phép hoặc dữ liệu không hợp lệ.',
+  UNAUTHENTICATED: 'Vui lòng đăng nhập.',
+  FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+  SERVICE_NOT_FOUND: 'Không tìm thấy dịch vụ.',
+  CATEGORY_NOT_FOUND: 'Không tìm thấy loại dịch vụ.',
+  IMAGE_NOT_FOUND: 'Không tìm thấy hình ảnh.',
+  SERVICE_NAME_CONFLICT: 'Tên dịch vụ đã có trong danh mục này.',
+  CATEGORY_NAME_CONFLICT: 'Tên loại dịch vụ đã tồn tại.',
+  CATEGORY_INACTIVE: 'Danh mục đang tắt, không thể thao tác dịch vụ.',
+  IMAGE_LIMIT: 'Mỗi dịch vụ tối đa 10 ảnh.',
+  FILE_TOO_LARGE: 'Ảnh tối đa 5 MB / file Excel tối đa 10 MB.',
+  UNSUPPORTED_FILE_TYPE: 'Chỉ nhận định dạng JPEG, PNG, WebP hoặc file .xlsx.',
+  UNSUPPORTED_MEDIA_TYPE: 'Định dạng gửi lên không hợp lệ (yêu cầu FormData).',
+};
+
 function toFieldErrors(raw: unknown): Record<string, string> | undefined {
   if (!raw) return undefined;
   if (!Array.isArray(raw)) {
@@ -50,7 +67,8 @@ export function parseApiError(
         }
       | undefined;
     const raw = data?.message;
-    const rawMessage = Array.isArray(raw) ? raw.join(', ') : raw || fallback;
+    const localizedMessage = (data?.code && ERROR_CODE_MESSAGES[data.code]) || undefined;
+    const rawMessage = localizedMessage || (Array.isArray(raw) ? raw.join(', ') : raw || fallback);
     const status = error.response?.status;
     const requestId = (error.response?.headers?.['x-request-id'] ||
       error.response?.headers?.['X-Request-Id']) as string | undefined;

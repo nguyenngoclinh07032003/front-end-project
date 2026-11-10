@@ -9,7 +9,7 @@ import { Container } from '@/components/common/container';
 import { AccountUserTable } from './components/account-user-table';
 
 export function AccountsPage() {
-  const { canReadCustomers: canViewAccounts } = usePermission();
+  const { canReadAccounts: canViewAccounts } = usePermission();
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>

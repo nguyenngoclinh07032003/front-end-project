@@ -9,7 +9,12 @@ export function BrandedLayout() {
         <Link to="/">
           <img
             src={toAbsoluteUrl('/media/app/LogoHRMSS.png')}
-            className="h-24 w-auto max-w-full shrink-0 object-contain"
+            className="h-24 w-auto max-w-full shrink-0 object-contain dark:hidden"
+            alt="Logo HRMSS"
+          />
+          <img
+            src={toAbsoluteUrl('/media/app/logoHRMSS_dark.png')}
+            className="h-24 w-auto max-w-full shrink-0 object-contain hidden dark:block"
             alt="Logo HRMSS"
           />
         </Link>

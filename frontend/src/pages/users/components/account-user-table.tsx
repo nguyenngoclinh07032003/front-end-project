@@ -639,7 +639,7 @@ export function AccountUserTable() {
         {meta && meta.total > 0 && (
           <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">
             <div className="flex flex-wrap items-center gap-3">
-              <span>{meta.total} tài khoản</span>
+              <span>{meta.total} khách hàng</span>
               <label
                 htmlFor="accounts-page-size"
                 className="text-xs font-medium sm:text-sm"

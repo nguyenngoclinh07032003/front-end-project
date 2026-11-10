@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { parseApiError } from '@/lib/api-error';
 import { queryKeys } from '@/lib/query-keys';
@@ -89,13 +90,19 @@ export function ServiceBulkDialog({
             )}
           </div>
         )}
-        <DialogFooter className="mt-5">
+        <DialogFooter className="mt-5 flex gap-2">
           <Button variant="outline" disabled={pending} onClick={onClose}>
             {result ? 'Đóng' : 'Hủy'}
           </Button>
           {!result && (
-            <Button disabled={pending} onClick={() => void run()}>
-              {pending ? 'Đang xử lý…' : 'Xác nhận'}
+            <Button
+              disabled={pending}
+              variant={active ? 'primary' : 'destructive'}
+              className="gap-1.5"
+              onClick={() => void run()}
+            >
+              {pending && <Loader2 className="size-4 animate-spin" />}
+              {active ? 'Xác nhận' : 'Xác nhận'}
             </Button>
           )}
         </DialogFooter>

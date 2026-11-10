@@ -1,78 +1,254 @@
-import { api } from '@/lib/axios.config';
+import { apiClient, hrmss } from '@/lib/axios.config';
+import { toBody } from '@/lib/media';
 import {
-  adminServicesSchema,
-  categoriesSchema,
-  categoryDetailSchema,
-  parseServiceCatalog,
-  serviceDetailSchema,
-} from './services-response';
+  AdminServiceDetail,
+  AdminServiceDetailSchema,
+  AdminServiceList,
+  AdminServiceListSchema,
+  ImportResult,
+  ImportResultSchema,
+  ServiceFormValues,
+  ServiceImagesSchema,
+  ServiceWriteResultSchema,
+} from '@/schemas/service.schemas';
+import {
+  Category,
+  CategoryFormValues,
+  CategoryList,
+  CategoryListSchema,
+  CategoryResultSchema,
+} from '@/schemas/service-category.schemas';
 
-export interface CategoryInput {
-  type_icon?: string | null;
-  color_icon?: string | null;
-  category_name: string;
-  description: string | null;
-  is_active: boolean;
+export interface ServiceListFilterParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  category_id?: string;
+  is_active?: boolean;
 }
-export interface ServiceInput {
-  category_id: string;
-  service_name: string;
-  description: string | null;
-  base_price: string;
-  is_active: boolean;
+
+export interface CategoryListFilterParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  is_active?: boolean;
 }
-export const servicesApi = {
-  list: async (signal?: AbortSignal) =>
-    parseServiceCatalog(await api.get<unknown>('/services', { signal })),
-  adminList: async (
-    page: number,
-    filters: { search?: string; category_id?: string; limit?: number },
-    signal?: AbortSignal,
-  ) =>
-    adminServicesSchema.parse(
-      await api.get<unknown>('/admin/services', {
-        signal,
-        params: { page, limit: 20, ...filters },
-      }),
-    ).data,
-  detail: async (id: string | number) =>
-    serviceDetailSchema.parse(await api.get<unknown>('/admin/services/' + id))
-      .data.service,
-  save: (body: ServiceInput, id?: string | number) =>
-    id === undefined
-      ? api.post('/admin/services', {
-          ...body,
-          description: body.description ?? undefined,
-        })
-      : api.patch('/admin/services/' + id, body),
-  status: (id: string | number, is_active: boolean) =>
-    api.patch('/admin/services/' + id + '/status', { is_active }),
-  categories: async (signal?: AbortSignal) => {
-    const items = [];
-    for (let page = 1; ; page++) {
-      const result = categoriesSchema.parse(
-        await api.get<unknown>('/admin/service-categories', {
-          signal,
-          params: { page, limit: 100 },
-        }),
-      ).data;
-      items.push(...result.items);
-      if (page >= result.pagination.totalPages) return items;
+
+export interface ServiceSavePayload {
+  id?: string | number;
+  values?: Partial<ServiceFormValues>;
+  files?: File[];
+}
+
+export interface CategorySavePayload {
+  id?: string | number;
+  values: CategoryFormValues;
+}
+
+/** Tải file Excel danh sách dịch vụ (nhị phân Blob) */
+export async function downloadServicesExcel(): Promise<void> {
+  try {
+    const res = await apiClient.get<Blob>('/services/export', {
+      responseType: 'blob',
+    });
+    const header =
+      res.headers['content-disposition'] || res.headers['Content-Disposition'] || '';
+    const match = /filename="?([^";]+)"?/.exec(header);
+    const fileName = match?.[1] || 'services.xlsx';
+
+    const url = URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', fileName);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  } catch (error: any) {
+    if (error?.response?.data instanceof Blob) {
+      try {
+        const text = await error.response.data.text();
+        error.response.data = JSON.parse(text);
+      } catch {
+        // keep original blob
+      }
     }
+    throw error;
+  }
+}
+
+export const servicesApi = {
+  /**
+   * Danh sách dịch vụ quản trị (GET /services có quyền service.manage)
+   */
+  adminList: async (
+    params: ServiceListFilterParams = {},
+    signal?: AbortSignal,
+  ): Promise<AdminServiceList> => {
+    const raw = await hrmss.get<unknown>('/services', {
+      params: {
+        page: params.page ?? 1,
+        limit: params.limit ?? 20,
+        search: params.search?.trim() || undefined,
+        category_id: params.category_id || undefined,
+        is_active: params.is_active,
+      },
+      signal,
+    });
+    return AdminServiceListSchema.parse(raw);
   },
-  categoryDetail: async (id: string | number) =>
-    categoryDetailSchema.parse(
-      await api.get<unknown>('/admin/service-categories/' + id),
-    ).data.category,
-  saveCategory: (body: CategoryInput, id?: string | number) =>
-    id === undefined
-      ? api.post('/admin/service-categories', {
-          ...body,
-          description: body.description ?? undefined,
-        })
-      : api.patch('/admin/service-categories/' + id, body),
-  categoryStatus: (id: string | number, is_active: boolean) =>
-    api.patch('/admin/service-categories/' + id + '/status', {
+
+  /**
+   * Chi tiết dịch vụ quản trị (GET /services/:id)
+   */
+  detail: async (
+    id: string | number,
+    signal?: AbortSignal,
+  ): Promise<AdminServiceDetail> => {
+    const raw = await hrmss.get<unknown>(`/services/${id}`, { signal });
+    return AdminServiceDetailSchema.parse(raw).service;
+  },
+
+  /**
+   * Tạo / Sửa dịch vụ trong 1 request (JSON hoặc multipart nếu có files)
+   */
+  save: async ({ id, values, files = [] }: ServiceSavePayload) => {
+    const body = toBody(values, files, 'files');
+    const raw = id
+      ? await hrmss.patch<unknown>(`/services/${id}`, body)
+      : await hrmss.post<unknown>('/services', body);
+    return ServiceWriteResultSchema.parse(raw).service;
+  },
+
+  /**
+   * Bật / Tắt dịch vụ (PATCH /services/:id/status)
+   */
+  status: async (id: string | number, is_active: boolean) => {
+    const raw = await hrmss.patch<unknown>(`/services/${id}/status`, {
       is_active,
-    }),
+    });
+    return ServiceWriteResultSchema.parse(raw).service;
+  },
+
+  /**
+   * Tải ảnh mới lên gallery của dịch vụ (POST /services/:id/images)
+   */
+  uploadImages: async (serviceId: string | number, files: File[]) => {
+    const body = toBody(undefined, files, 'files');
+    const raw = await hrmss.post<unknown>(`/services/${serviceId}/images`, body);
+    return ServiceImagesSchema.parse(raw).images;
+  },
+
+  /**
+   * Đặt ảnh đại diện (PATCH /services/:id/images/:imageId)
+   */
+  setPrimaryImage: async (
+    serviceId: string | number,
+    imageId: string | number,
+  ) => {
+    const raw = await hrmss.patch<unknown>(
+      `/services/${serviceId}/images/${imageId}`,
+      { is_primary: true },
+    );
+    return ServiceImagesSchema.parse(raw).images;
+  },
+
+  /**
+   * Đổi thứ tự hiển thị ảnh (PATCH /services/:id/images/:imageId)
+   */
+  reorderImage: async (
+    serviceId: string | number,
+    imageId: string | number,
+    sort_order: number,
+  ) => {
+    const raw = await hrmss.patch<unknown>(
+      `/services/${serviceId}/images/${imageId}`,
+      { sort_order },
+    );
+    return ServiceImagesSchema.parse(raw).images;
+  },
+
+  /**
+   * Xóa ảnh khỏi gallery (DELETE /services/:id/images/:imageId)
+   */
+  removeImage: async (serviceId: string | number, imageId: string | number) => {
+    const raw = await hrmss.delete<unknown>(
+      `/services/${serviceId}/images/${imageId}`,
+    );
+    return ServiceImagesSchema.parse(raw).images;
+  },
+
+  /**
+   * Nhập dịch vụ từ file Excel (POST /services/import)
+   */
+  importExcel: async (file: File): Promise<ImportResult> => {
+    const form = new FormData();
+    form.append('file', file);
+    const raw = await hrmss.post<unknown>('/services/import', form);
+    return ImportResultSchema.parse(raw);
+  },
+
+  /**
+   * Danh sách loại dịch vụ (GET /service-categories)
+   */
+  categories: async (
+    params: CategoryListFilterParams = {},
+    signal?: AbortSignal,
+  ): Promise<CategoryList> => {
+    const raw = await hrmss.get<unknown>('/service-categories', {
+      params: {
+        page: params.page ?? 1,
+        limit: params.limit ?? 20,
+        search: params.search?.trim() || undefined,
+        is_active: params.is_active,
+      },
+      signal,
+    });
+    return CategoryListSchema.parse(raw);
+  },
+
+  /**
+   * Lấy toàn bộ danh mục hoạt động cho dropdown (GET /service-categories?limit=100)
+   */
+  activeCategoryOptions: async (signal?: AbortSignal) => {
+    const raw = await hrmss.get<unknown>('/service-categories', {
+      params: { limit: 100, is_active: true },
+      signal,
+    });
+    return CategoryListSchema.parse(raw).items;
+  },
+
+  /**
+   * Chi tiết loại dịch vụ (GET /service-categories/:id)
+   */
+  categoryDetail: async (
+    id: string | number,
+    signal?: AbortSignal,
+  ): Promise<Category> => {
+    const raw = await hrmss.get<unknown>(`/service-categories/${id}`, {
+      signal,
+    });
+    return CategoryResultSchema.parse(raw).category;
+  },
+
+  /**
+   * Tạo / Sửa loại dịch vụ (POST /service-categories hoặc PATCH /service-categories/:id)
+   */
+  saveCategory: async ({ id, values }: CategorySavePayload): Promise<Category> => {
+    const raw = id
+      ? await hrmss.patch<unknown>(`/service-categories/${id}`, values)
+      : await hrmss.post<unknown>('/service-categories', values);
+    return CategoryResultSchema.parse(raw).category;
+  },
+
+  /**
+   * Bật / Tắt loại dịch vụ (PATCH /service-categories/:id/status)
+   */
+  categoryStatus: async (id: string | number, is_active: boolean) => {
+    const raw = await hrmss.patch<unknown>(
+      `/service-categories/${id}/status`,
+      { is_active },
+    );
+    return CategoryResultSchema.parse(raw).category;
+  },
 };

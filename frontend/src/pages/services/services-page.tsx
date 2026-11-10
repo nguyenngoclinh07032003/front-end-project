@@ -11,13 +11,22 @@ import { Container } from '@/components/common/container';
 import { ServiceCategoriesTab } from './components/service-categories-tab';
 import { ServicesTab } from './components/services-tab';
 
-export function ServicesPage() {
-  const { canManageCategories } = usePermission();
+export function ServicesPage({
+  defaultTab,
+}: {
+  defaultTab?: 'services' | 'categories';
+} = {}) {
+  const { canManageServices, canManageCategories } = usePermission();
   const [params, setParams] = useSearchParams();
+
+  const rawTab = params.get('tab') || defaultTab;
   const tab =
-    params.get('tab') === 'categories' && canManageCategories
+    rawTab === 'categories' && canManageCategories
       ? 'categories'
-      : 'services';
+      : canManageServices
+        ? 'services'
+        : 'categories';
+
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>
@@ -41,14 +50,18 @@ export function ServicesPage() {
         className="space-y-5"
       >
         <TabsList variant="line" aria-label="Danh mục dịch vụ">
-          <TabsTrigger value="services">Dịch vụ</TabsTrigger>
+          {canManageServices && (
+            <TabsTrigger value="services">Dịch vụ</TabsTrigger>
+          )}
           {canManageCategories && (
             <TabsTrigger value="categories">Loại dịch vụ</TabsTrigger>
           )}
         </TabsList>
-        <TabsContent value="services">
-          <ServicesTab />
-        </TabsContent>
+        {canManageServices && (
+          <TabsContent value="services">
+            <ServicesTab />
+          </TabsContent>
+        )}
         {canManageCategories && (
           <TabsContent value="categories">
             <ServiceCategoriesTab />

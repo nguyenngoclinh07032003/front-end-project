@@ -5,6 +5,7 @@ import { tokenStore } from '@/auth/services/token-store';
 import { queryClient } from '@/providers/query-client';
 import { queryKeys } from '@/lib/query-keys';
 import { LoginDataSchema } from '@/schemas/auth.schemas';
+import { createHttpClient } from './http-client';
 import type { z } from 'zod';
 import axios, {
   type AxiosError,
@@ -25,15 +26,7 @@ export const API_URL = import.meta.env.VITE_API_URL || '';
  * Axios Client instance configured for INJ Admin Backend
  * withCredentials: true ensures httpOnly refresh cookie is sent automatically.
  */
-export const apiClient: AxiosInstance = axios.create({
-  baseURL: API_URL,
-  timeout: 30000,
-  withCredentials: true,
-  headers: {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-  },
-});
+export const apiClient: AxiosInstance = createHttpClient(API_URL);
 
 // Callbacks for coordination with React Auth State
 let onAuthFailureCallback: (() => void) | null = null;

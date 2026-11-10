@@ -83,6 +83,7 @@ export interface SessionItem {
 
 export interface UserProfile {
   id: number;
+  avatar?: string;
   username: string;
   email: string;
   emailVerified?: boolean;

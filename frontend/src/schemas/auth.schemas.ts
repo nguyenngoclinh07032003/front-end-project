@@ -35,6 +35,7 @@ export const MeSchema = z.object({
       phone: z.string().nullable(),
       address: z.string().nullable(),
       ava_storage_reference: z.string().nullable(),
+      avatar_url: z.string().nullable().optional(),
       created_at: DateTimeSchema,
       updated_at: DateTimeSchema,
     })

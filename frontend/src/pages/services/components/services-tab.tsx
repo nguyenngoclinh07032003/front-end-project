@@ -1,14 +1,17 @@
-import { useMemo, useState } from 'react';
-import { usePermission } from '@/hooks/use-permission';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import {
   Ban,
+  Download,
   Eye,
   MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  Upload,
 } from 'lucide-react';
+import { usePermission } from '@/hooks/use-permission';
 import { parseApiError } from '@/lib/api-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,11 +39,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { ServiceItem } from '../api/services-response';
-import { servicesApi } from '../api/services.api';
-import { useServiceCategories, useServices } from '../api/services.queries';
+import type { AdminServiceListItem } from '@/schemas/service.schemas';
+import { downloadServicesExcel, servicesApi } from '../api/services.api';
+import {
+  useActiveCategoriesQuery,
+  useServicesQuery,
+} from '../api/services.queries';
 import { ServiceBulkDialog } from '../service-bulk-dialog';
 import { ServiceDetailsDialog } from '../service-details-dialog';
+import { ServiceImportDialog } from '../service-import-dialog';
 import {
   ServiceEditor,
   StatusDialog,
@@ -58,10 +65,18 @@ export function ServicesTab() {
   const [category, setCategory] = useState('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [selected, setSelected] = useState<Map<string, ServiceItem>>(new Map());
+  const [selected, setSelected] = useState<Map<string, AdminServiceListItem>>(
+    new Map(),
+  );
   const [selectingAll, setSelectingAll] = useState(false);
-  const [bulk, setBulk] = useState<{ items: ServiceItem[]; active: boolean }>();
-  function toggleItem(item: ServiceItem, checked: boolean) {
+  const [bulk, setBulk] = useState<{
+    items: AdminServiceListItem[];
+    active: boolean;
+  }>();
+  const [isExporting, setIsExporting] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
+
+  function toggleItem(item: AdminServiceListItem, checked: boolean) {
     setSelected((previous) => {
       const next = new Map(previous);
       if (checked) next.set(String(item.service_id), item);
@@ -69,13 +84,16 @@ export function ServicesTab() {
       return next;
     });
   }
+
   async function selectAllMatches() {
     setSelectingAll(true);
     setDetailError('');
     try {
-      const next = new Map<string, ServiceItem>();
+      const next = new Map<string, AdminServiceListItem>();
       for (let current = 1; ; current++) {
-        const result = await servicesApi.adminList(current, {
+        const result = await servicesApi.adminList({
+          page: current,
+          limit: 100,
           search: search.trim() || undefined,
           category_id: category === 'all' ? undefined : category,
         });
@@ -89,27 +107,32 @@ export function ServicesTab() {
       setSelectingAll(false);
     }
   }
+
   const [action, setAction] = useState<ServiceAction>();
   const [detailId, setDetailId] = useState<string | number>();
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
-  const services = useServices(
-    managementAllowed,
-    page,
+
+  const services = useServicesQuery(
     {
+      page,
+      limit: pageSize,
       search: search.trim() || undefined,
       category_id: category === 'all' ? undefined : category,
     },
-    pageSize,
+    managementAllowed,
   );
-  const categoryQuery = useServiceCategories(managementAllowed);
-  async function editService(item: ServiceItem) {
+
+  const categoriesQuery = useActiveCategoriesQuery(managementAllowed);
+
+  async function editService(item: AdminServiceListItem) {
     setDetailLoading(true);
     setDetailError('');
     try {
+      const fullDetail = await servicesApi.detail(item.service_id);
       setAction({
         kind: 'service',
-        item: await servicesApi.detail(item.service_id),
+        item: fullDetail,
       });
     } catch (error) {
       setDetailError(parseApiError(error).message);
@@ -117,63 +140,40 @@ export function ServicesTab() {
       setDetailLoading(false);
     }
   }
-  const categories = useMemo(
-    () =>
-      Array.from(
-        new Map(
-          (services.data?.items ?? []).map((item) => [
-            String(item.category_id),
-            item.category_name,
-          ]),
-        ).entries(),
-      ),
-    [services.data],
-  );
-  const filtered = useMemo(
-    () =>
-      (services.data?.items ?? []).filter((item) => {
-        if (managementAllowed) return true;
-        const matchesCategory =
-          category === 'all' || String(item.category_id) === category;
-        const term = search.trim().toLocaleLowerCase('vi');
-        return (
-          matchesCategory &&
-          (!term ||
-            [
-              item.service_name,
-              item.description ?? '',
-              item.category_name,
-            ].some((value) => value.toLocaleLowerCase('vi').includes(term)))
-        );
-      }),
-    [services.data, category, search, managementAllowed],
-  );
 
-  const total = managementAllowed
-    ? (services.data?.pagination.total ?? 0)
-    : filtered.length;
-  const totalPages = managementAllowed
-    ? Math.max(1, services.data?.pagination.totalPages ?? 1)
-    : Math.max(1, Math.ceil(total / pageSize));
-  const visibleItems = managementAllowed
-    ? filtered
-    : filtered.slice((page - 1) * pageSize, page * pageSize);
+  async function handleExportExcel() {
+    setIsExporting(true);
+    try {
+      await downloadServicesExcel();
+      toast.success('Đã tải xuống file Excel danh sách dịch vụ');
+    } catch (error) {
+      toast.error(parseApiError(error).message);
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
+  const items = services.data?.items ?? [];
+  const total = services.data?.pagination.total ?? 0;
+  const totalPages = Math.max(1, services.data?.pagination.totalPages ?? 1);
 
   return (
     <>
-      {(detailError || (managementAllowed && categoryQuery.error)) && (
+      {(detailError || (managementAllowed && categoriesQuery.error)) && (
         <p role="alert" className="text-sm text-destructive">
-          {detailError || parseApiError(categoryQuery.error).message}
+          {detailError || parseApiError(categoriesQuery.error).message}
         </p>
       )}
+
       <Card className="overflow-hidden">
+        {/* Thanh công cụ tìm kiếm và các nút tác vụ */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
               <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 aria-label="Tìm dịch vụ"
-                placeholder="Tìm tên dịch vụ hoặc mô tả…"
+                placeholder="Tìm tên dịch vụ…"
                 disabled={selectingAll}
                 value={search}
                 onChange={(event) => {
@@ -198,21 +198,16 @@ export function ServicesTab() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tất cả loại dịch vụ</SelectItem>
-                {(managementAllowed
-                  ? (categoryQuery.data ?? []).map((item) => [
-                      String(item.category_id),
-                      item.category_name,
-                    ])
-                  : categories
-                ).map(([id, name]) => (
-                  <SelectItem key={id} value={id}>
-                    {name}
+                {(categoriesQuery.data ?? []).map((cat) => (
+                  <SelectItem key={cat.category_id} value={String(cat.category_id)}>
+                    {cat.category_name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          <div className="flex flex-wrap gap-2">
+
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               onClick={() => void services.refetch()}
@@ -223,19 +218,42 @@ export function ServicesTab() {
               />
               Làm mới
             </Button>
+
             {managementAllowed && (
-              <Button
-                disabled={
-                  categoryQuery.isPending || Boolean(categoryQuery.error)
-                }
-                onClick={() => setAction({ kind: 'service' })}
-              >
-                <Plus className="size-4" />
-                Thêm dịch vụ
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  onClick={handleExportExcel}
+                  disabled={isExporting || services.isFetching}
+                >
+                  <Download className="size-4" />
+                  {isExporting ? 'Đang xuất…' : 'Xuất Excel'}
+                </Button>
+
+                <Button
+                  variant="outline"
+                  onClick={() => setShowImportDialog(true)}
+                  disabled={services.isFetching}
+                >
+                  <Upload className="size-4" />
+                  Nhập Excel
+                </Button>
+
+                <Button
+                  disabled={
+                    categoriesQuery.isPending || Boolean(categoriesQuery.error)
+                  }
+                  onClick={() => setAction({ kind: 'service' })}
+                >
+                  <Plus className="size-4" />
+                  Thêm dịch vụ
+                </Button>
+              </>
             )}
           </div>
         </div>
+
+        {/* Thanh chọn hàng loạt */}
         {managementAllowed && (
           <div className="flex flex-wrap items-center gap-2 border-b p-3 text-sm">
             <span>Đã chọn {selected.size} dịch vụ</span>
@@ -283,6 +301,8 @@ export function ServicesTab() {
             </Button>
           </div>
         )}
+
+        {/* Bảng dữ liệu dịch vụ */}
         {services.error ? (
           <p role="alert" className="p-6 text-sm text-destructive">
             {parseApiError(services.error).message}
@@ -299,15 +319,15 @@ export function ServicesTab() {
                         disabled={
                           selectingAll ||
                           services.isFetching ||
-                          filtered.length === 0
+                          items.length === 0
                         }
                         checked={
-                          filtered.length > 0 &&
-                          filtered.every((item) =>
+                          items.length > 0 &&
+                          items.every((item) =>
                             selected.has(String(item.service_id)),
                           )
                             ? true
-                            : filtered.some((item) =>
+                            : items.some((item) =>
                                   selected.has(String(item.service_id)),
                                 )
                               ? 'indeterminate'
@@ -316,7 +336,7 @@ export function ServicesTab() {
                         onCheckedChange={(checked) => {
                           setSelected((previous) => {
                             const next = new Map(previous);
-                            filtered.forEach((item) => {
+                            items.forEach((item) => {
                               if (checked === true)
                                 next.set(String(item.service_id), item);
                               else next.delete(String(item.service_id));
@@ -332,11 +352,14 @@ export function ServicesTab() {
                     'Loại dịch vụ',
                     'Giá cơ bản',
                     'Trạng thái',
+                    'Cập nhật lúc',
                     ...(managementAllowed ? ['Thao tác'] : []),
                   ].map((label) => (
                     <TableHead
                       key={label}
-                      className={`h-10 text-xs font-normal uppercase tracking-wider text-accent-foreground${label === 'Thao tác' ? ' text-center' : ''}`}
+                      className={`h-10 text-xs font-normal uppercase tracking-wider text-accent-foreground${
+                        label === 'Thao tác' ? ' text-center' : ''
+                      }`}
                     >
                       {label}
                     </TableHead>
@@ -347,23 +370,23 @@ export function ServicesTab() {
                 {services.isPending ? (
                   <TableRow>
                     <TableCell
-                      colSpan={managementAllowed ? 6 : 4}
+                      colSpan={managementAllowed ? 7 : 5}
                       className="py-12 text-center"
                     >
                       Đang tải dịch vụ…
                     </TableCell>
                   </TableRow>
-                ) : filtered.length === 0 ? (
+                ) : items.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={managementAllowed ? 6 : 4}
+                      colSpan={managementAllowed ? 7 : 5}
                       className="py-12 text-center text-muted-foreground"
                     >
-                      Không tìm thấy dịch vụ.
+                      Không tìm thấy dịch vụ nào.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  visibleItems.map((item) => (
+                  items.map((item) => (
                     <TableRow
                       key={item.service_id}
                       data-state={
@@ -386,12 +409,22 @@ export function ServicesTab() {
                       )}
                       <TableCell className="max-w-lg">
                         <p className="font-medium">{item.service_name}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.description}
-                        </p>
                       </TableCell>
                       <TableCell className="text-sm">
-                        {item.category_name}
+                        <span
+                          className={
+                            item.category.is_active === false
+                              ? 'line-through text-muted-foreground'
+                              : ''
+                          }
+                        >
+                          {item.category.category_name}
+                        </span>
+                        {item.category.is_active === false && (
+                          <span className="ms-1.5 text-xs text-destructive">
+                            (Đã tắt)
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-medium">
                         {currency.format(Number(item.base_price))}
@@ -399,28 +432,21 @@ export function ServicesTab() {
                       <TableCell>
                         <Badge
                           variant={
-                            item.is_active === true &&
-                            item.category_is_active !== false
+                            item.is_active && item.category.is_active !== false
                               ? 'success'
                               : 'secondary'
                           }
                           appearance="light"
                         >
-                          {item.is_active === undefined
-                            ? 'Chưa có thông tin'
-                            : item.is_active
-                              ? item.category_is_active === false
-                                ? 'Loại dịch vụ đã ngừng cung cấp'
-                                : 'Đang cung cấp'
-                              : 'Ngừng cung cấp'}
+                          {item.is_active
+                            ? item.category.is_active === false
+                              ? 'Loại dịch vụ đã ngừng'
+                              : 'Đang cung cấp'
+                            : 'Ngừng cung cấp'}
                         </Badge>
-                        {item.category_is_active === false && (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {item.is_active
-                              ? 'Dịch vụ vẫn bật, đang ẩn khỏi danh mục công khai.'
-                              : 'Loại dịch vụ cũng đã ngừng cung cấp.'}
-                          </p>
-                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                        {new Date(item.updated_at).toLocaleDateString('vi-VN')}
                       </TableCell>
                       {managementAllowed && (
                         <TableCell className="text-center">
@@ -474,6 +500,7 @@ export function ServicesTab() {
                 )}
               </TableBody>
             </Table>
+
             {!services.isPending && (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">
                 <div className="flex flex-wrap items-center gap-3">
@@ -508,37 +535,36 @@ export function ServicesTab() {
                     </SelectContent>
                   </Select>
                 </div>
-                {
-                  <div className="flex items-center gap-3">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={page <= 1 || services.isFetching}
-                      onClick={() => setPage((p) => p - 1)}
-                    >
-                      Trước
-                    </Button>
-                    <span>
-                      Trang {page} / {totalPages}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={services.isFetching || page >= totalPages}
-                      onClick={() => setPage((p) => p + 1)}
-                    >
-                      Sau
-                    </Button>
-                  </div>
-                }
+                <div className="flex items-center gap-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={page <= 1 || services.isFetching}
+                    onClick={() => setPage((p) => p - 1)}
+                  >
+                    Trước
+                  </Button>
+                  <span>
+                    Trang {page} / {totalPages}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={services.isFetching || page >= totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Sau
+                  </Button>
+                </div>
               </div>
             )}
           </>
         )}
       </Card>
+
       {managementAllowed && bulk && (
         <ServiceBulkDialog
-          items={bulk.items}
+          items={bulk.items as any}
           active={bulk.active}
           onClose={() => setBulk(undefined)}
           onComplete={(ids) =>
@@ -550,21 +576,28 @@ export function ServicesTab() {
           }
         />
       )}
+
       {managementAllowed && detailId !== undefined && (
         <ServiceDetailsDialog
           id={detailId}
           onClose={() => setDetailId(undefined)}
         />
       )}
+
       {managementAllowed && action?.kind === 'service' && (
         <ServiceEditor
           action={action}
-          categories={categoryQuery.data ?? []}
+          categories={categoriesQuery.data ?? []}
           onClose={() => setAction(undefined)}
         />
       )}
+
       {managementAllowed && action?.kind === 'status' && (
         <StatusDialog action={action} onClose={() => setAction(undefined)} />
+      )}
+
+      {managementAllowed && showImportDialog && (
+        <ServiceImportDialog onClose={() => setShowImportDialog(false)} />
       )}
     </>
   );
