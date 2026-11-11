@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
 import { usePermission } from '@/hooks/use-permission';
+import { useMinDelay } from '@/hooks/use-min-delay';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -209,8 +210,11 @@ export function UserTable() {
 
   const { data, isLoading, refetch, isFetching } = useUsers(queryParams);
 
-  const showInitialSkeleton = isLoading && !data;
-  const isTableLoading = showInitialSkeleton;
+  const { showInitialSkeleton, isTableLoading } = useMinDelay({
+    isLoading,
+    isFetching,
+    hasData: Boolean(data),
+  });
 
   const items = useMemo(
     () =>
@@ -661,11 +665,13 @@ export function UserTable() {
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
-              onClick={() => refetch()}
-              disabled={isFetching}
+              onClick={() => void refetch()}
+              disabled={isTableLoading}
               title="Làm mới"
             >
-              <RefreshCw className="size-4" />
+              <RefreshCw
+                className={`size-4 ${isTableLoading ? 'animate-spin' : ''}`}
+              />
               Làm mới
             </Button>
             {canCreate && (

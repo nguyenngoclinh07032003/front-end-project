@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
+import { useMinDelay } from '@/hooks/use-min-delay';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -165,9 +166,11 @@ export function AccountUserTable() {
   const { data, error, isLoading, refetch, isFetching } =
     useAccounts(queryParams);
 
-  // Keep existing rows visible while another page is fetched.
-  const showInitialSkeleton = isLoading && !data;
-  const isTableLoading = showInitialSkeleton;
+  const { showInitialSkeleton, isTableLoading } = useMinDelay({
+    isLoading,
+    isFetching,
+    hasData: Boolean(data),
+  });
 
   const items = data?.items || [];
   const meta = data?.meta;
@@ -601,9 +604,11 @@ export function AccountUserTable() {
           <Button
             variant="outline"
             onClick={() => void refetch()}
-            disabled={isFetching}
+            disabled={isTableLoading}
           >
-            <RefreshCw className="size-4" />
+            <RefreshCw
+              className={`size-4 ${isTableLoading ? 'animate-spin' : ''}`}
+            />
             Làm mới
           </Button>
         </div>

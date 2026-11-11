@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
+import { useMinDelay } from '@/hooks/use-min-delay';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -106,6 +107,16 @@ export function ShopCustomersPage() {
 
   const { data, isLoading, isFetching, refetch } = useShopCustomers(params, {
     enabled: canView,
+  });
+
+  const { isTableLoading } = useMinDelay({
+    isLoading,
+    isFetching,
+    hasData: Boolean(data),
+    options: {
+      initialDelay: 800,
+      subsequentDelay: 650,
+    },
   });
   const items = data?.items ?? [];
   const meta = data?.meta;
@@ -402,10 +413,11 @@ export function ShopCustomersPage() {
                   size="sm"
                   className="h-9 px-2.5"
                   onClick={() => refetch()}
-                  disabled={isFetching}
+                  disabled={isTableLoading}
                   aria-label="Làm mới"
+                  title="Làm mới"
                 >
-                  <RefreshCw className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`} />
                 </Button>
               </div>
             </CardHeader>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
+import { useMinDelay } from '@/hooks/use-min-delay';
 import {
   Toolbar,
   ToolbarDescription,
@@ -20,6 +21,7 @@ import {
 } from '@tanstack/react-table';
 import {
   Lock,
+  RefreshCw,
   Search,
   ShieldAlert,
   UserCheck,
@@ -116,7 +118,7 @@ export function AdminCustomersPage() {
     statusFilter,
   ]);
 
-  const { data, error, isLoading, isFetching } = useQuery({
+  const { data, error, isLoading, isFetching, refetch } = useQuery({
     queryKey: queryKeys.customers.list(queryParams),
     queryFn: async ({ signal }) =>
       AccountListSchema.parse(
@@ -127,6 +129,16 @@ export function AdminCustomersPage() {
     enabled: canReadCustomers,
     retry: false,
     meta: { handleErrorLocally: true },
+  });
+
+  const { isTableLoading } = useMinDelay({
+    isLoading,
+    isFetching,
+    hasData: Boolean(data),
+    options: {
+      initialDelay: 800,
+      subsequentDelay: 650,
+    },
   });
 
   // Prefetch next page
@@ -338,6 +350,19 @@ export function AdminCustomersPage() {
               }}
             >
               Đã khóa
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => void refetch()}
+              disabled={isTableLoading}
+              title="Làm mới"
+            >
+              <RefreshCw
+                className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`}
+              />
+              Làm mới
             </Button>
           </div>
         </CardHeader>

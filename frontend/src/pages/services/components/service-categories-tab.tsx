@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMinDelay } from '@/hooks/use-min-delay';
 import type { CategoryListItem } from '@/schemas/service-category.schemas';
 import {
   Ban,
@@ -107,6 +108,16 @@ export function ServiceCategoriesTab() {
     canReadCategories,
   );
 
+  const { isTableLoading } = useMinDelay({
+    isLoading: categories.isLoading,
+    isFetching: categories.isFetching,
+    hasData: Boolean(categories.data),
+    options: {
+      initialDelay: 800,
+      subsequentDelay: 650,
+    },
+  });
+
   const items = categories.data?.items ?? [];
   const total = categories.data?.pagination.total ?? 0;
   const totalPages = Math.max(1, categories.data?.pagination.totalPages ?? 1);
@@ -171,11 +182,12 @@ export function ServiceCategoriesTab() {
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
-              disabled={categories.isFetching}
+              disabled={isTableLoading}
               onClick={() => void categories.refetch()}
+              title="Làm mới"
             >
               <RefreshCw
-                className={`size-4 ${categories.isFetching ? 'animate-spin' : ''}`}
+                className={`size-4 ${isTableLoading ? 'animate-spin' : ''}`}
               />
               Làm mới
             </Button>

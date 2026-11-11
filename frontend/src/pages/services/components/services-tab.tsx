@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMinDelay } from '@/hooks/use-min-delay';
 import type { AdminServiceListItem } from '@/schemas/service.schemas';
 import {
   Ban,
@@ -153,6 +154,16 @@ export function ServicesTab() {
     canReadServices,
   );
 
+  const { isTableLoading } = useMinDelay({
+    isLoading: services.isLoading,
+    isFetching: services.isFetching,
+    hasData: Boolean(services.data),
+    options: {
+      initialDelay: 800,
+      subsequentDelay: 650,
+    },
+  });
+
   const categoriesQuery = useServiceCategoryOptionsQuery(canReadCategories);
 
   async function editService(item: AdminServiceListItem) {
@@ -264,10 +275,11 @@ export function ServicesTab() {
             <Button
               variant="outline"
               onClick={() => void services.refetch()}
-              disabled={services.isFetching}
+              disabled={isTableLoading}
+              title="Làm mới"
             >
               <RefreshCw
-                className={`size-4 ${services.isFetching ? 'animate-spin' : ''}`}
+                className={`size-4 ${isTableLoading ? 'animate-spin' : ''}`}
               />
               Làm mới
             </Button>
