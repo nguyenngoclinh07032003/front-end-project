@@ -1,4 +1,5 @@
 import { api, apiClient } from '@/lib/axios.config';
+import { toBody } from '@/lib/media';
 import {
   ChangePasswordPayload,
   EmailVerificationConfirmResponse,
@@ -33,15 +34,23 @@ export const profileApi = {
    * PATCH /users/me
    * Updates current user's profile (4 fields: phone, avatarUrl, dateOfBirth, address)
    */
-  updateMyProfile: (payload: UpdateMyProfileDto) =>
-    api.patch<UserProfileResponse>('/users/me', payload),
+  updateMyProfile: (payload: UpdateMyProfileDto, avatarFile?: File | null) => {
+    const body = avatarFile ? toBody(payload, [avatarFile], 'avatar') : payload;
+    return api.patch<UserProfileResponse>('/users/me', body);
+  },
 
   /**
    * PATCH /users/:id
    * Admin updates user profile (7 fields, requires 'users:update')
    */
-  updateUserProfile: (id: number | string, payload: UpdateUserProfileDto) =>
-    api.patch<UserProfileResponse>(`/users/${id}`, payload),
+  updateUserProfile: (
+    id: number | string,
+    payload: UpdateUserProfileDto,
+    avatarFile?: File | null,
+  ) => {
+    const body = avatarFile ? toBody(payload, [avatarFile], 'avatar') : payload;
+    return api.patch<UserProfileResponse>(`/users/${id}`, body);
+  },
 
   /**
    * GET /auth/sessions

@@ -9,6 +9,8 @@ import {
   ImportResultSchema,
   ServiceFormValues,
   ServiceImagesSchema,
+  ServiceProcedure,
+  ServiceProcedureSchema,
   ServiceWriteResultSchema,
 } from '@/schemas/service.schemas';
 import {
@@ -107,6 +109,20 @@ export const servicesApi = {
   ): Promise<AdminServiceDetail> => {
     const raw = await hrmss.get<unknown>(`/services/${id}`, { signal });
     return AdminServiceDetailSchema.parse(raw).service;
+  },
+
+  /**
+   * Xem quy trình thực hiện chuẩn của dịch vụ (GET /customer/services/:id/procedure)
+   */
+  procedure: async (
+    id: string | number,
+    signal?: AbortSignal,
+  ): Promise<ServiceProcedure> => {
+    const raw = await hrmss.get<unknown>(
+      `/customer/services/${id}/procedure`,
+      { signal },
+    );
+    return ServiceProcedureSchema.parse(raw);
   },
 
   /**

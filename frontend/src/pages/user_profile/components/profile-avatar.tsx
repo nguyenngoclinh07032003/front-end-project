@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getAvatarColor, getInitials } from '../utils';
+import { mediaUrl } from '@/lib/media';
 
 interface ProfileAvatarProps {
   id: number | string | undefined | null;
@@ -38,9 +39,10 @@ export function ProfileAvatar({
   const validUrl = avatarUrl && avatarUrl.trim() !== '' && !hasError;
 
   if (validUrl) {
+    const src = mediaUrl(avatarUrl.trim()) || avatarUrl.trim();
     return (
       <img
-        src={avatarUrl.trim()}
+        src={src}
         alt={fullName || username || 'Avatar'}
         onError={() => setHasError(true)}
         className={`rounded-full object-cover shrink-0 border-2 border-background shadow-xs ${sizeClasses} ${className}`}

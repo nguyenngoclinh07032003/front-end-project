@@ -33,13 +33,20 @@ export interface HrmssMe {
 export function normalizeMe(data: HrmssMe) {
   if (!data?.account)
     throw new Error('Backend không trả về account trong /auth/me.');
+  const rawAvatar =
+    data.profile?.avatar_url ||
+    data.profile?.ava_storage_reference ||
+    (data.account as any)?.ava_storage_reference ||
+    (data.account as any)?.avatar_url;
+  const resolvedAvatar = mediaUrl(rawAvatar) ?? undefined;
   const identity = {
     ...data.account,
     full_name: data.profile?.full_name ?? data.account.full_name,
-    avatar: mediaUrl(data.profile?.avatar_url) ?? undefined,
+    avatar: resolvedAvatar,
   };
   return {
     ...normalizeUser(identity),
+    avatar: resolvedAvatar,
     sessionId: '',
     jti: '',
     audience: '',
@@ -47,6 +54,7 @@ export function normalizeMe(data: HrmssMe) {
     permissions: data.permissions ?? [],
     profile: {
       ...normalizeProfile(identity),
+      avatar: resolvedAvatar,
       isActive: data.account.account_status === 'ACTIVE',
       createdAt: data.account.created_at ?? '',
     },
@@ -76,7 +84,7 @@ export function normalizeToken(data: HrmssToken) {
   return { accessToken: data.access_token, expiresIn: data.expires_in };
 }
 
-export function normalizeUser(user: HrmssUser): AuthUser {
+export function normalizeUser(user: HrmssUser & { avatar?: string }): AuthUser {
   if (
     !user ||
     user.user_id == null ||
@@ -92,6 +100,7 @@ export function normalizeUser(user: HrmssUser): AuthUser {
     username: user.username ?? '',
     email: user.email ?? '',
     fullName: user.full_name || user.username || '',
+    avatar: user.avatar,
   };
 }
 

@@ -69,7 +69,7 @@ export function UserStatusDialog({
             {user.fullName || user.username} (@{user.username})?
             {locking
               ? ' Tài khoản sẽ bị chặn đăng nhập.'
-              : ' Thao tác này không thay đổi trạng thái làm việc của nhân viên.'}
+              : ' Thao tác này sẽ cho phép tài khoản đăng nhập trở lại.'}
           </DialogDescription>
         </DialogHeader>
         {isSelf && (
@@ -97,7 +97,7 @@ export function UserStatusDialog({
             className="gap-1.5"
           >
             {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-            {locking ? 'Xác nhận' : 'Xác nhận'}
+            {locking ? 'Xác nhận & Khóa tài khoản' : 'Xác nhận & Mở khóa tài khoản'}
           </Button>
         </DialogFooter>
       </DialogContent>

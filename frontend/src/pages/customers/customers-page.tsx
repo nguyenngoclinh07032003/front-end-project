@@ -332,6 +332,12 @@ export function ShopCustomersPage() {
           table={table}
           recordCount={meta?.total ?? 0}
           isLoading={isLoading || (isFetching && !data)}
+          tableLayout={{
+            cellBorder: true,
+            rowBorder: true,
+            headerBorder: true,
+            headerBackground: true,
+          }}
           emptyMessage={
             <InventoryEmptyState
               filtered={hasFilters}

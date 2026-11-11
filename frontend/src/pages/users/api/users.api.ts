@@ -1,4 +1,5 @@
 import { api } from '@/lib/axios.config';
+import { toBody } from '@/lib/media';
 import type {
   CreateUserDto,
   Position,
@@ -36,10 +37,15 @@ export const usersApi = {
   getNextEmployeeCode: (signal?: AbortSignal) =>
     api.get<{ code: string }>('/users/next-employee-code', { signal }),
 
-  create: (dto: CreateUserDto) => api.post<UserListItem>('/users', dto),
+  create: (dto: CreateUserDto, avatarFile?: File | null) => {
+    const body = avatarFile ? toBody(dto, [avatarFile], 'avatar') : dto;
+    return api.post<UserListItem>('/users', body);
+  },
 
-  update: (id: number, dto: UpdateUserDto) =>
-    api.patch<UserListItem>(`/users/${id}`, dto),
+  update: (id: number, dto: UpdateUserDto, avatarFile?: File | null) => {
+    const body = avatarFile ? toBody(dto, [avatarFile], 'avatar') : dto;
+    return api.patch<UserListItem>(`/users/${id}`, body);
+  },
 
   updateStatus: (id: number, dto: UpdateUserStatusDto) =>
     api.patch<UserListItem>(`/users/${id}/status`, dto),

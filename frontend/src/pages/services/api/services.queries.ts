@@ -1,3 +1,7 @@
+import type {
+  AdminServiceDetail,
+  ServiceImage,
+} from '@/schemas/service.schemas';
 import {
   keepPreviousData,
   useMutation,
@@ -5,7 +9,6 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
-import type { AdminServiceDetail, ServiceImage } from '@/schemas/service.schemas';
 import {
   servicesApi,
   type CategoryListFilterParams,
@@ -45,7 +48,8 @@ export function useServices(
     page,
     limit: pageSize,
     search: filters.search?.trim() || undefined,
-    category_id: filters.category_id === 'all' ? undefined : filters.category_id,
+    category_id:
+      filters.category_id === 'all' ? undefined : filters.category_id,
   };
 
   return useQuery({
@@ -75,6 +79,48 @@ export function useServiceDetailQuery(
     queryKey: queryKeys.services.detail(String(id)),
     queryFn: ({ signal }) => servicesApi.detail(id!, signal),
     enabled: enabled && id !== undefined && id !== '',
+    staleTime: 60_000,
+    retry: false,
+    meta: { handleErrorLocally: true },
+  });
+}
+
+/**
+ * Xem quy trình thực hiện chuẩn của dịch vụ (GET /customer/services/:id/procedure)
+ */
+export function useServiceProcedureQuery(
+  id: string | number | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['service-procedure', String(id)],
+    queryFn: ({ signal }) => servicesApi.procedure(id!, signal),
+    enabled: enabled && id !== undefined && id !== '',
+    staleTime: 60_000,
+    retry: false,
+    meta: { handleErrorLocally: true },
+  });
+}
+
+/** All categories for internal filtering, including inactive categories. */
+export function useServiceCategoryOptionsQuery(enabled = true) {
+  return useQuery({
+    queryKey: [
+      ...queryKeys.serviceCategories.options(),
+      { includeInactive: true },
+    ],
+    queryFn: async ({ signal }) => {
+      const items = [];
+      for (let page = 1; ; page++) {
+        const result = await servicesApi.categories(
+          { page, limit: 100 },
+          signal,
+        );
+        items.push(...result.items);
+        if (page >= result.pagination.totalPages) return items;
+      }
+    },
+    enabled,
     staleTime: 60_000,
     retry: false,
     meta: { handleErrorLocally: true },

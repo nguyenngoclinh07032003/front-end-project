@@ -196,13 +196,9 @@ export function AccountCreateDialog({ open, onOpenChange, onSuccess }: Props) {
             >
               Hủy
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Check className="size-4" />
-              )}
-              Lưu tài khoản
+            <Button type="submit" disabled={isSubmitting} className="gap-1.5">
+              {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+              Xác nhận & Lưu
             </Button>
           </DialogFooter>
         </form>

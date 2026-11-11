@@ -71,7 +71,8 @@ export const BACKEND_MODULE_CONFIG: Record<
   employee_management: {
     label: 'Quản lý nhân sự',
     iconName: 'users',
-    description: 'Tài khoản nhân viên, hồ sơ nhân sự, chức vụ và phân quyền nội bộ',
+    description:
+      'Tài khoản nhân viên, hồ sơ nhân sự, chức vụ và phân quyền nội bộ',
   },
   role_permission: {
     label: 'Vai trò & Phân quyền',
@@ -91,7 +92,8 @@ export const BACKEND_MODULE_CONFIG: Record<
   technicians: {
     label: 'Kỹ thuật viên & Chuyên môn',
     iconName: 'wrench',
-    description: 'Chuyên môn thợ, ca làm việc, định vị GPS và phân công công việc',
+    description:
+      'Chuyên môn thợ, ca làm việc, định vị GPS và phân công công việc',
   },
   attendance: {
     label: 'Chấm công & Ca làm việc',
@@ -137,6 +139,8 @@ export const PERMISSION_MODULE_MAP: Record<string, string> = {
   'role.permission.manage': 'role_permission',
 
   // 4. Cài đặt hệ thống & Dịch vụ
+  'service.read': 'system_settings',
+  'category.read': 'system_settings',
   'service.manage': 'system_settings',
   'category.manage': 'system_settings',
   'menu.manage': 'system_settings',
@@ -200,6 +204,8 @@ export const PERMISSION_ORDER_MAP: Record<string, number> = {
   'role.permission.manage': 40,
 
   // 4. Cài đặt hệ thống & Dịch vụ
+  'service.read': 8,
+  'category.read': 18,
   'service.manage': 10,
   'category.manage': 20,
   'menu.manage': 30,
@@ -234,9 +240,7 @@ export function generateRoleKeyFromDescription(desc: string): string {
     .replace(/Đ/g, 'd')
     .toLowerCase();
 
-  const slug = normalized
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+  const slug = normalized.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
   if (!slug) return '';
   if (/^[0-9]/.test(slug)) {
@@ -338,6 +342,15 @@ export const PERMISSION_METADATA: Record<string, PermissionMeta> = {
   },
 
   // --- 3. Cài đặt Hệ thống & Dịch vụ ---
+  'service.read': {
+    title: 'Xem dịch vụ',
+    description: 'Xem danh sách và chi tiết, bao gồm dịch vụ ngừng cung cấp.',
+  },
+  'category.read': {
+    title: 'Xem loại dịch vụ',
+    description:
+      'Xem danh sách và chi tiết, bao gồm loại dịch vụ ngừng cung cấp.',
+  },
   'service.manage': {
     title: 'Quản lý danh mục dịch vụ',
     description: 'Thêm, sửa, cập nhật giá, bật/tắt dịch vụ và xuất nhập Excel',
@@ -348,7 +361,8 @@ export const PERMISSION_METADATA: Record<string, PermissionMeta> = {
   },
   'menu.manage': {
     title: 'Quản trị menu điều hướng',
-    description: 'Cấu hình cây menu sidebar, thứ tự hiển thị và phân quyền menu',
+    description:
+      'Cấu hình cây menu sidebar, thứ tự hiển thị và phân quyền menu',
   },
 
   // --- 4. Đơn hàng & Yêu cầu dịch vụ ---
@@ -380,7 +394,8 @@ export const PERMISSION_METADATA: Record<string, PermissionMeta> = {
   },
   'visit.update.assigned': {
     title: 'Cập nhật tiến độ khảo sát',
-    description: 'Ghi nhận kết quả kiểm tra, khảo sát và tiến độ xử lý ngoài thực tế',
+    description:
+      'Ghi nhận kết quả kiểm tra, khảo sát và tiến độ xử lý ngoài thực tế',
   },
   'specialty.read': {
     title: 'Xem chuyên môn kỹ thuật',

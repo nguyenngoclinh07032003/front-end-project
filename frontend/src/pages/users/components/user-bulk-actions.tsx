@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { parseApiError } from '@/lib/api-error';
 import { queryKeys } from '@/lib/query-keys';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,8 @@ export function useUserBulkSelection(
   currentUserId: number | undefined,
   enabled: boolean,
   loading: boolean,
+  showSelection: boolean = true,
+  toggleShowSelection?: (value?: boolean) => void,
 ) {
   const [state, setState] = useState<{
     scope: string;
@@ -56,70 +59,121 @@ export function useUserBulkSelection(
       return { scope, items: next };
     });
   }
-  const column: ColumnDef<UserListItem> = {
-    id: 'bulk_select',
-    enableSorting: false,
-    size: 48,
-    meta: {
-      headerClassName: 'w-12 text-center',
-      cellClassName: 'w-12 text-center',
-    },
-    header: ({ table }) => {
-      const rows = table
-        .getRowModel()
-        .rows.map((row) => row.original)
-        .filter(selectable);
-      return (
-        <Checkbox
-          aria-label="Chọn tất cả trên trang (trừ tài khoản của bạn)"
-          disabled={loading || rows.length === 0}
-          checked={
-            rows.length > 0 && rows.every((row) => selected.has(String(row.id)))
-              ? true
-              : rows.some((row) => selected.has(String(row.id)))
-                ? 'indeterminate'
-                : false
-          }
-          onCheckedChange={(checked) => {
-            setState((previous) => {
-              const next =
-                previous.scope === scope
-                  ? new Map(previous.items)
-                  : new Map<string, UserListItem>();
-              rows.forEach((row) => {
-                if (checked === true) next.set(String(row.id), row);
-                else next.delete(String(row.id));
+  const column: ColumnDef<UserListItem> = showSelection
+    ? {
+        id: 'bulk_select',
+        enableSorting: false,
+        size: 56,
+        meta: {
+          headerClassName: 'w-14 text-center',
+          cellClassName: 'w-14 text-center',
+        },
+        header: ({ table }) => {
+          const rows = table
+            .getRowModel()
+            .rows.map((row) => row.original)
+            .filter(selectable);
+          return (
+            <div className="flex items-center justify-center gap-1">
+              <Checkbox
+                aria-label="Chọn tất cả trên trang (trừ tài khoản của bạn)"
+                disabled={loading || rows.length === 0}
+                checked={
+                  rows.length > 0 &&
+                  rows.every((row) => selected.has(String(row.id)))
+                    ? true
+                    : rows.some((row) => selected.has(String(row.id)))
+                      ? 'indeterminate'
+                      : false
+                }
+                onCheckedChange={(checked) => {
+                  setState((previous) => {
+                    const next =
+                      previous.scope === scope
+                        ? new Map(previous.items)
+                        : new Map<string, UserListItem>();
+                    rows.forEach((row) => {
+                      if (checked === true) next.set(String(row.id), row);
+                      else next.delete(String(row.id));
+                    });
+                    return { scope, items: next };
+                  });
+                }}
+              />
+              {toggleShowSelection && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-5 p-0 text-muted-foreground hover:text-foreground"
+                  title="Ẩn cột tích chọn"
+                  onClick={() => toggleShowSelection(false)}
+                >
+                  <ChevronLeft className="size-3.5" />
+                </Button>
+              )}
+            </div>
+          );
+        },
+        cell: ({ row }) => (
+          <Checkbox
+            aria-label={
+              selectable(row.original)
+                ? 'Chọn ' + row.original.username
+                : 'Không thể chọn tài khoản của bạn'
+            }
+            disabled={loading || !selectable(row.original)}
+            checked={selected.has(String(row.original.id))}
+            onCheckedChange={(checked) => {
+              setState((previous) => {
+                const next =
+                  previous.scope === scope
+                    ? new Map(previous.items)
+                    : new Map<string, UserListItem>();
+                if (checked === true)
+                  next.set(String(row.original.id), row.original);
+                else next.delete(String(row.original.id));
+                return { scope, items: next };
               });
-              return { scope, items: next };
-            });
-          }}
-        />
-      );
-    },
-    cell: ({ row }) => (
-      <Checkbox
-        aria-label={
-          selectable(row.original)
-            ? 'Chọn ' + row.original.username
-            : 'Không thể chọn tài khoản của bạn'
-        }
-        disabled={loading || !selectable(row.original)}
-        checked={selected.has(String(row.original.id))}
-        onCheckedChange={(checked) => {
-          setState((previous) => {
-            const next =
-              previous.scope === scope
-                ? new Map(previous.items)
-                : new Map<string, UserListItem>();
-            if (checked === true)
-              next.set(String(row.original.id), row.original);
-            else next.delete(String(row.original.id));
-            return { scope, items: next };
-          });
-        }}
-      />
-    ),
-  };
+            }}
+          />
+        ),
+      }
+    : {
+        id: 'bulk_select',
+        enableSorting: false,
+        size: 32,
+        meta: {
+          headerClassName: 'w-8 px-1 text-center',
+          cellClassName: 'w-8 px-1 text-center',
+        },
+        header: () => (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-5 p-0 text-muted-foreground hover:text-foreground"
+            title="Hiện cột tích chọn"
+            onClick={() => toggleShowSelection?.(true)}
+          >
+            <ChevronRight className="size-3.5" />
+          </Button>
+        ),
+        cell: ({ row }) => (
+          <div
+            className="size-full flex items-center justify-center cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleShowSelection?.(true);
+            }}
+            title="Nhấp để hiện cột chọn"
+          >
+            {selected.has(String(row.original.id)) && (
+              <div className="size-2 rounded-full bg-primary mx-auto" />
+            )}
+          </div>
+        ),
+      };
   return { selected, column, replace, remove, scope };
 }
 type Selection = ReturnType<typeof useUserBulkSelection>;
@@ -295,7 +349,7 @@ function UserBulkStatusDialog({
           </DialogTitle>
           <DialogDescription>
             Xác nhận {active ? 'mở khóa' : 'khóa'} {items.length} tài khoản đã
-            chọn. Trạng thái làm việc và vai trò không thay đổi.
+            chọn. Vai trò và quyền hạn của các tài khoản không thay đổi.
             {!active ? ' Các tài khoản bị khóa sẽ mất quyền đăng nhập.' : ''}
           </DialogDescription>
         </DialogHeader>

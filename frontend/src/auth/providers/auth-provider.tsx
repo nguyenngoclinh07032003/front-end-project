@@ -69,6 +69,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         roles: me.roles,
         permissions: me.permissions,
         is_admin: me.roles?.includes('ADMIN'),
+        avatar: (me as any).avatar,
       };
 
       // Also try fetching profile in background to get fullName & email
@@ -78,6 +79,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
         userModel.email = userProfile.email || undefined;
         userModel.fullName = userProfile.fullName || me.username;
         userModel.fullname = userProfile.fullName || me.username;
+        userModel.avatar =
+          userProfile.avatar ||
+          (userProfile as any)?.avatarUrl ||
+          (me as any).avatar ||
+          userModel.avatar;
       } catch {
         // Ignore profile fetch failure if minimal permissions
       }
@@ -169,6 +175,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
       userModel.username = userProfile.username || userModel.username;
       userModel.fullName = userProfile.fullName || userModel.fullName;
       userModel.fullname = userModel.fullName;
+      userModel.avatar =
+        userProfile.avatar ||
+        (userProfile as any)?.avatarUrl ||
+        (me as any).avatar ||
+        userModel.avatar;
       setUser({ ...userModel });
     } catch {
       // Optional
@@ -265,8 +276,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const refreshProfile = async (): Promise<UserProfile | null> => {
     try {
-      const p = await authService.getProfile();
+      const me = await authService.getMe();
+      const p = me.profile ?? (await authService.getProfile());
       setProfile(p);
+      const newAvatar =
+        p?.avatar || (p as any)?.avatarUrl || (me as any)?.avatar;
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              fullName: p?.fullName || prev.fullName,
+              fullname: p?.fullName || prev.fullname,
+              email: p?.email || prev.email,
+              avatar: newAvatar ?? prev.avatar,
+            }
+          : undefined,
+      );
       return p;
     } catch {
       return null;

@@ -21,7 +21,6 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -51,7 +50,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useRoleOptions, useUsers } from '../api';
 import { usersApi } from '../api/users.api';
 import {
-  EmploymentStatus,
   formatRoleName,
   UserFilterParams,
   UserListItem,
@@ -63,7 +61,6 @@ import {
   useUserBulkSelection,
 } from './user-bulk-actions';
 import { UserCreateDialog } from './user-create-dialog';
-import { UserDeleteDialog } from './user-delete-dialog';
 import { UserDetailsDialog } from './user-details-dialog';
 import { UserEditDialog } from './user-edit-dialog';
 import { UserResetPasswordDialog } from './user-reset-password-dialog';
@@ -102,7 +99,6 @@ export function UserTable() {
     canCreateUser: canCreate,
     canUnlockOrEditUser: canUpdate,
     canAssignRole: canAssignRoles,
-    canDeleteAccount: canDelete,
   } = usePermission();
 
   // Dialog States
@@ -112,7 +108,6 @@ export function UserTable() {
   const [rolesUser, setRolesUser] = useState<UserListItem | null>(null);
   const [resetPasswordUser, setResetPasswordUser] =
     useState<UserListItem | null>(null);
-  const [deleteUser, setDeleteUser] = useState<UserListItem | null>(null);
   const [detailsUser, setDetailsUser] = useState<UserListItem | null>(null);
 
   // TanStack Table Pagination & Sorting
@@ -140,8 +135,6 @@ export function UserTable() {
   }, [searchInputValue]);
 
   // Filter States
-  const [employmentStatusFilter, setEmploymentStatusFilter] =
-    useState<string>('all');
   const [isActiveFilter, setIsActiveFilter] = useState<string>('all');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [unassignedOnly, setUnassignedOnly] = useState<boolean>(false);
@@ -174,7 +167,6 @@ export function UserTable() {
   const handleResetFilters = () => {
     setSearchInputValue('');
     setDebouncedSearch('');
-    setEmploymentStatusFilter('all');
     setIsActiveFilter('all');
     setRoleFilter('all');
     setUnassignedOnly(false);
@@ -199,11 +191,6 @@ export function UserTable() {
   } else {
     queryParams.sortBy = 'created_at';
     queryParams.order = 'desc';
-  }
-
-  // Employment status filter
-  if (employmentStatusFilter !== 'all') {
-    queryParams.employmentStatus = employmentStatusFilter as EmploymentStatus;
   }
 
   // IsActive filter
@@ -473,91 +460,30 @@ export function UserTable() {
           skeleton: <Skeleton className="h-4 w-16 rounded" />,
         },
       },
-      {
-        id: 'actions',
-        header: () => <span className={headerClass}>Thao tác</span>,
-        cell: ({ row }) => {
-          const user = row.original;
-          const isSelf = user.id === currentUserId;
-
-          return (
-            <div className="flex justify-center">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="size-7 p-0 text-muted-foreground hover:text-foreground"
-                  >
-                    <MoreHorizontal className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuItem onClick={() => setDetailsUser(user)}>
-                    <Eye className="size-4 mr-2" /> View Details
-                  </DropdownMenuItem>
-
-                  {canUpdate && (
-                    <DropdownMenuItem onClick={() => setEditUser(user)}>
-                      <Edit className="size-4 mr-2" /> Cập nhật tài khoản
-                    </DropdownMenuItem>
-                  )}
-
-                  {canUpdate && (
-                    <DropdownMenuItem
-                      onClick={() => !isSelf && setStatusUser(user)}
-                      disabled={isSelf}
-                    >
-                      <Power className="size-4 mr-2" />
-                      {user.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-                    </DropdownMenuItem>
-                  )}
-
-                  {canAssignRoles && (
-                    <DropdownMenuItem onClick={() => setRolesUser(user)}>
-                      <ShieldCheck className="size-4 mr-2" /> Gán vai trò
-                    </DropdownMenuItem>
-                  )}
-
-                  {canCreate && !isSelf && (
-                    <DropdownMenuItem
-                      onClick={() => setResetPasswordUser(user)}
-                    >
-                      <KeyRound className="size-4 mr-2" /> Đặt lại mật khẩu
-                    </DropdownMenuItem>
-                  )}
-
-                  {canDelete && !isSelf && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => setDeleteUser(user)}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        <Trash2 className="size-4 mr-2" /> Xoá vĩnh viễn
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          );
-        },
-        enableSorting: false,
-        size: 100,
-        meta: {
-          headerClassName: 'w-[100px] min-w-[100px] text-center',
-          cellClassName: 'w-[100px] min-w-[100px] text-center',
-          skeleton: (
-            <div className="flex justify-center">
-              <Skeleton className="size-6 rounded" />
-            </div>
-          ),
-        },
-      },
     ],
-    [currentUserId, canUpdate, canAssignRoles, canCreate, canDelete],
+    [currentUserId],
   );
+
+  const [showSelection, setShowSelection] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('users_show_selection');
+      return saved !== null ? saved === 'true' : false;
+    } catch {
+      return false;
+    }
+  });
+
+  function toggleShowSelection(value?: boolean) {
+    setShowSelection((prev) => {
+      const next = typeof value === 'boolean' ? value : !prev;
+      try {
+        localStorage.setItem('users_show_selection', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
 
   const bulkFilters = { ...queryParams, page: undefined, limit: undefined };
   const bulkScope = JSON.stringify({
@@ -570,6 +496,8 @@ export function UserTable() {
     currentUserId,
     canUpdate,
     isFetching,
+    showSelection,
+    toggleShowSelection,
   );
   const columns = canUpdate
     ? [bulkSelection.column, ...baseColumns]
@@ -592,7 +520,6 @@ export function UserTable() {
 
   const hasActiveFilters =
     debouncedSearch ||
-    employmentStatusFilter !== 'all' ||
     isActiveFilter !== 'all' ||
     roleFilter !== 'all' ||
     unassignedOnly;
@@ -606,6 +533,7 @@ export function UserTable() {
       table={table}
       recordCount={meta?.total || 0}
       isLoading={isTableLoading}
+      onRowClick={(row) => setDetailsUser(row)}
       emptyMessage="No employees found"
       tableLayout={{
         cellBorder: true,
@@ -656,29 +584,6 @@ export function UserTable() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              {/* Employment Status Filter */}
-              <div className="w-44">
-                <Select
-                  value={employmentStatusFilter}
-                  onValueChange={(val) => {
-                    setEmploymentStatusFilter(val);
-                    setPagination((p) => ({ ...p, pageIndex: 0 }));
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Trạng thái làm việc" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">
-                      Tất cả trạng thái làm việc
-                    </SelectItem>
-                    <SelectItem value="active">Đang làm việc</SelectItem>
-                    <SelectItem value="on_leave">Nghỉ phép</SelectItem>
-                    <SelectItem value="terminated">Đã nghỉ việc</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
               {/* IsActive Login Filter */}
               <div className="w-44">
                 <Select
@@ -777,7 +682,7 @@ export function UserTable() {
         </div>
 
         {/* DataGrid Table */}
-        {canUpdate && (
+        {canUpdate && (showSelection || bulkSelection.selected.size > 0) && (
           <UserBulkActions
             selection={bulkSelection}
             fetchPage={(page) =>
@@ -803,7 +708,7 @@ export function UserTable() {
               <span>{meta.total} nhân viên</span>
               <label
                 htmlFor="employees-page-size"
-                className="text-xs font-medium sm:text-sm"
+                className="text-xs font-medium text-muted-foreground"
               >
                 Số dòng trên mỗi trang
               </label>
@@ -887,13 +792,6 @@ export function UserTable() {
         open={Boolean(resetPasswordUser)}
         onOpenChange={(open) => !open && setResetPasswordUser(null)}
         isSelf={resetPasswordUser?.id === currentUserId}
-      />
-
-      <UserDeleteDialog
-        user={deleteUser}
-        open={Boolean(deleteUser)}
-        onOpenChange={(open) => !open && setDeleteUser(null)}
-        isSelf={deleteUser?.id === currentUserId}
       />
 
       <UserDetailsDialog

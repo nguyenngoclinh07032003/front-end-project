@@ -1,12 +1,12 @@
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -28,6 +28,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { formatRoleName, UserListItem } from '../types';
+import { mediaUrl } from '@/lib/media';
 import { useUserDetail } from '../api';
 
 interface Props {
@@ -113,13 +114,13 @@ export function UserDetailsDialog({
   const profile = detailedUser?.profile;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl max-h-[90vh] flex flex-col p-0">
-        <DialogHeader className="p-6 pb-2">
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full sm:max-w-xl h-full flex flex-col p-0">
+        <SheetHeader className="p-6 pb-2">
           <div className="flex items-center gap-3">
             {profile?.avatarUrl ? (
               <img
-                src={profile.avatarUrl}
+                src={mediaUrl(profile.avatarUrl) || profile.avatarUrl}
                 alt={activeUser.fullName}
                 className="size-11 rounded-full object-cover border border-border shrink-0"
                 onError={(e) => {
@@ -132,23 +133,23 @@ export function UserDetailsDialog({
               </div>
             )}
             <div className="flex flex-col text-start">
-              <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
+              <SheetTitle className="text-base font-bold text-foreground flex items-center gap-2">
                 {activeUser.fullName}
                 {isSelf && (
                   <Badge variant="secondary" size="xs">
                     Bạn
                   </Badge>
                 )}
-              </DialogTitle>
-              <DialogDescription className="text-xs font-mono text-muted-foreground">
+              </SheetTitle>
+              <SheetDescription className="text-xs font-mono text-muted-foreground">
                 @{activeUser.username}{' '}
                 {activeUser.employeeCode ? `• ${activeUser.employeeCode}` : ''}
-              </DialogDescription>
+              </SheetDescription>
             </div>
           </div>
-        </DialogHeader>
+        </SheetHeader>
 
-        <DialogBody className="space-y-4 px-6 py-2 overflow-y-auto text-xs">
+        <SheetBody className="space-y-4 px-6 py-2 overflow-y-auto text-xs">
           {isLoadingDetail ? (
             <div className="flex flex-col items-center justify-center py-10 gap-2 text-muted-foreground">
               <Loader2 className="size-6 animate-spin text-primary" />
@@ -157,47 +158,22 @@ export function UserDetailsDialog({
           ) : (
             <>
               {/* Status Overview Card */}
-              <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-muted/30 border border-border">
-                <div className="flex flex-col gap-1">
-                  <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-                    Trạng thái việc làm
-                  </span>
-                  <div>
-                    {activeUser.employmentStatus === 'active' && (
-                      <Badge variant="success" appearance="light" size="sm">
-                        Đang làm việc
-                      </Badge>
-                    )}
-                    {activeUser.employmentStatus === 'on_leave' && (
-                      <Badge variant="warning" appearance="light" size="sm">
-                        Nghỉ phép
-                      </Badge>
-                    )}
-                    {activeUser.employmentStatus === 'terminated' && (
-                      <Badge variant="destructive" appearance="light" size="sm">
-                        Đã thôi việc
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-                    Quyền đăng nhập
-                  </span>
-                  <div>
-                    {activeUser.isActive ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        <span className="size-1.5 rounded-full bg-emerald-500" />
-                        Đang hoạt động
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-destructive/10 text-destructive border border-destructive/20">
-                        <span className="size-1.5 rounded-full bg-destructive" />
-                        Đã khoá / Vô hiệu
-                      </span>
-                    )}
-                  </div>
+              <div className="flex items-center justify-between p-3.5 rounded-xl bg-muted/30 border border-border">
+                <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
+                  Trạng thái tài khoản
+                </span>
+                <div>
+                  {activeUser.isActive ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      <span className="size-1.5 rounded-full bg-emerald-500" />
+                      Đang hoạt động
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-destructive/10 text-destructive border border-destructive/20">
+                      <span className="size-1.5 rounded-full bg-destructive" />
+                      Đã khoá / Vô hiệu
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -386,60 +362,63 @@ export function UserDetailsDialog({
               </div>
             </>
           )}
-        </DialogBody>
+        </SheetBody>
 
-        <DialogFooter className="p-6 pt-3 flex flex-wrap gap-2 justify-between sm:justify-between border-t border-border">
-          <div className="flex gap-2">
-            {canUpdate && onEdit && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onOpenChange(false);
-                  onEdit();
-                }}
-                className="gap-1.5 text-xs h-8"
-              >
-                <Edit3 className="size-3.5" /> Sửa thông tin
-              </Button>
-            )}
-            {canUpdate && onToggleStatus && !isSelf && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onOpenChange(false);
-                  onToggleStatus();
-                }}
-                className="gap-1.5 text-xs h-8"
-              >
-                <Power className="size-3.5" /> Trạng thái
-              </Button>
-            )}
-            {canCreate && onResetPassword && !isSelf && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onOpenChange(false);
-                  onResetPassword();
-                }}
-                className="gap-1.5 text-xs h-8"
-              >
-                <KeyRound className="size-3.5" /> Đổi mật khẩu
-              </Button>
-            )}
-          </div>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            className="h-8 text-xs"
-          >
-            Đóng
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <SheetFooter className="p-6 pt-3 flex flex-wrap gap-2 justify-start sm:justify-start border-t border-border mt-auto">
+          {canUpdate && onEdit && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onOpenChange(false);
+                onEdit();
+              }}
+              className="gap-1.5 text-xs h-8"
+            >
+              <Edit3 className="size-3.5" /> Sửa thông tin
+            </Button>
+          )}
+          {canAssignRoles && onAssignRoles && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onOpenChange(false);
+                onAssignRoles();
+              }}
+              className="gap-1.5 text-xs h-8"
+            >
+              <ShieldCheck className="size-3.5" /> Gán vai trò
+            </Button>
+          )}
+          {canUpdate && onToggleStatus && !isSelf && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onOpenChange(false);
+                onToggleStatus();
+              }}
+              className="gap-1.5 text-xs h-8"
+            >
+              <Power className="size-3.5" /> {activeUser.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+            </Button>
+          )}
+          {canCreate && onResetPassword && !isSelf && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onOpenChange(false);
+                onResetPassword();
+              }}
+              className="gap-1.5 text-xs h-8"
+            >
+              <KeyRound className="size-3.5" /> Đổi mật khẩu
+            </Button>
+          )}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

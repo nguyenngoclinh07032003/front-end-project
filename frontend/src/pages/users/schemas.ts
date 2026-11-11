@@ -115,29 +115,29 @@ export const updateUserSchema = z.object({
   fullName: z
     .string()
     .trim()
-    .min(1, 'Full name is required')
-    .max(100, 'Full name cannot exceed 100 characters'),
+    .min(1, 'Họ và tên là bắt buộc')
+    .max(100, 'Họ và tên không được vượt quá 100 ký tự'),
   email: z
-    .string({ required_error: 'Email is required' })
+    .string({ required_error: 'Email là bắt buộc' })
     .trim()
-    .min(1, 'Email is required')
-    .email('Invalid email address format'),
+    .min(1, 'Email là bắt buộc')
+    .email('Định dạng email không hợp lệ'),
   employeeCode: z
     .string()
     .trim()
-    .max(50, 'Employee code cannot exceed 50 characters')
+    .max(50, 'Mã nhân viên không được vượt quá 50 ký tự')
     .optional()
     .default(''),
   department: z
     .string()
     .trim()
-    .max(100, 'Department cannot exceed 100 characters')
+    .max(100, 'Phòng ban không được vượt quá 100 ký tự')
     .optional()
     .default(''),
   positionId: z.coerce.number().nullable().optional(),
   hireDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải theo định dạng YYYY-MM-DD')
     .or(z.literal(''))
     .optional()
     .default(''),

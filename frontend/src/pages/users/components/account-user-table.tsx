@@ -642,7 +642,7 @@ export function AccountUserTable() {
               <span>{meta.total} khách hàng</span>
               <label
                 htmlFor="accounts-page-size"
-                className="text-xs font-medium sm:text-sm"
+                className="text-xs font-medium text-muted-foreground"
               >
                 Số dòng trên mỗi trang
               </label>
@@ -721,9 +721,13 @@ export function AccountUserTable() {
         user={detailsUser}
         open={Boolean(detailsUser)}
         onOpenChange={(open) => !open && setDetailsUser(null)}
+        onToggleStatus={() => {
+          if (detailsUser) setStatusUser(detailsUser);
+        }}
         onResetPassword={() => {
           if (detailsUser) setResetPasswordUser(detailsUser);
         }}
+        canUpdate={canChangeStatus}
         canCreate={canCreate}
         isSelf={detailsUser?.id === currentUserId}
       />

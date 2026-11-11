@@ -1,4 +1,5 @@
 import type { MenuConfig, MenuItem } from '@/config/types';
+import { serviceAccess } from './service-access';
 
 interface MenuAccess {
   isAdmin: boolean;
@@ -8,8 +9,19 @@ interface MenuAccess {
 function canView(item: MenuItem, access: MenuAccess): boolean {
   const { isAdmin, isManager, can } = access;
   const path = item.path?.split(/[?#]/)[0].replace(/\/$/, '') || item.path;
-  if (path === '/service-categories' || item.key === 'service_categories')
-    return isAdmin || isManager;
+  const services = serviceAccess(can);
+  if (
+    path === '/service-categories' ||
+    path === '/admin/service-categories' ||
+    item.key === 'service_categories'
+  )
+    return services.canReadCategories;
+  if (
+    path === '/services' ||
+    path === '/admin/services' ||
+    item.key === 'service_catalog'
+  )
+    return services.canReadServices || services.canReadCategories;
   if (path === '/accounts' || item.key === 'user_accounts') return isAdmin;
   if (
     path === '/users' ||

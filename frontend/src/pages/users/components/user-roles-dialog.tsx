@@ -185,11 +185,11 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
             onClick={() => onOpenChange(false)}
             disabled={isSubmitting}
           >
-            Cancel
+            Hủy
           </Button>
           <Button onClick={handleSave} disabled={isSubmitting} className="gap-1.5">
             {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-            Save Role Changes
+            Xác nhận & Lưu
           </Button>
         </DialogFooter>
       </DialogContent>

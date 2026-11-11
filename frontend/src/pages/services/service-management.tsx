@@ -557,8 +557,9 @@ export function ServiceEditor({
             >
               Hủy
             </Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? 'Đang lưu…' : 'Lưu'}
+            <Button type="submit" disabled={isPending} className="gap-1.5">
+              {isPending && <Loader2 className="size-4 animate-spin" />}
+              Xác nhận & Lưu
             </Button>
           </DialogFooter>
         </form>

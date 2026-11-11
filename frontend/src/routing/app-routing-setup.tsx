@@ -1,8 +1,7 @@
 import { AuthRouting } from '@/auth/auth-routing';
 import { OnboardingGuard } from '@/auth/components/onboarding-guard';
-import { RequireAuth } from '@/auth/require-auth';
 import { RequirePermission } from '@/auth/components/require-permission';
-import { PERMISSIONS } from '@/config/permissions';
+import { RequireAuth } from '@/auth/require-auth';
 import { ErrorRouting } from '@/errors/error-routing';
 import { Demo1Layout } from '@/layouts/demo1/layout';
 import {
@@ -34,6 +33,7 @@ import { ServicesPage } from '@/pages/services/services-page';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
 import { Navigate, Route, Routes } from 'react-router';
+import { PERMISSIONS } from '@/config/permissions';
 
 export function AppRoutingSetup() {
   return (
@@ -114,7 +114,14 @@ export function AppRoutingSetup() {
             <Route
               path="/admin/services"
               element={
-                <RequirePermission code={PERMISSIONS.SERVICE_MANAGE}>
+                <RequirePermission
+                  anyOf={[
+                    PERMISSIONS.SERVICE_READ,
+                    PERMISSIONS.SERVICE_MANAGE,
+                    PERMISSIONS.CATEGORY_READ,
+                    PERMISSIONS.CATEGORY_MANAGE,
+                  ]}
+                >
                   <ServicesPage />
                 </RequirePermission>
               }
@@ -122,7 +129,12 @@ export function AppRoutingSetup() {
             <Route
               path="/admin/service-categories"
               element={
-                <RequirePermission code={PERMISSIONS.CATEGORY_MANAGE}>
+                <RequirePermission
+                  anyOf={[
+                    PERMISSIONS.CATEGORY_READ,
+                    PERMISSIONS.CATEGORY_MANAGE,
+                  ]}
+                >
                   <ServicesPage defaultTab="categories" />
                 </RequirePermission>
               }
@@ -148,10 +160,22 @@ export function AppRoutingSetup() {
             <Route path="/customers" element={<ShopCustomersPage />} />
 
             {/* BACKWARD COMPATIBILITY REDIRECTS FOR LEGACY PATHS */}
-            <Route path="/settings/menus" element={<Navigate to="/admin/menus" replace />} />
-            <Route path="/users" element={<Navigate to="/admin/employees" replace />} />
-            <Route path="/accounts" element={<Navigate to="/admin/customers" replace />} />
-            <Route path="/services" element={<Navigate to="/admin/services" replace />} />
+            <Route
+              path="/settings/menus"
+              element={<Navigate to="/admin/menus" replace />}
+            />
+            <Route
+              path="/users"
+              element={<Navigate to="/admin/employees" replace />}
+            />
+            <Route
+              path="/accounts"
+              element={<Navigate to="/admin/customers" replace />}
+            />
+            <Route
+              path="/services"
+              element={<Navigate to="/admin/services" replace />}
+            />
             <Route
               path="/service-categories"
               element={<Navigate to="/admin/service-categories" replace />}
@@ -168,7 +192,10 @@ export function AppRoutingSetup() {
               path="/users/new"
               element={<Navigate to="/admin/employees" replace />}
             />
-            <Route path="/roles" element={<Navigate to="/admin/roles" replace />} />
+            <Route
+              path="/roles"
+              element={<Navigate to="/admin/roles" replace />}
+            />
 
             {/* ATTENDANCE (CHẤM CÔNG & DUYỆT CA) */}
             <Route path="/attendance/me" element={<MyAttendancePage />} />

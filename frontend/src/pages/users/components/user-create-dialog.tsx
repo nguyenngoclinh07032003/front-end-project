@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -15,8 +15,10 @@ import {
   MapPin,
   Phone,
   ShieldAlert,
+  Upload,
   UserPlus,
   Wand2,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
@@ -48,7 +50,7 @@ import {
   useRoleOptions,
 } from '../api';
 import { createUserSchema } from '../schemas';
-import { CreateUserDto, EmploymentStatus, formatRoleName } from '../types';
+import { CreateUserDto, formatRoleName } from '../types';
 
 interface Props {
   open: boolean;
@@ -91,13 +93,14 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
   const [department, setDepartment] = useState('');
   const [positionId, setPositionId] = useState<string>('');
   const [hireDate, setHireDate] = useState('');
-  const [employmentStatus, setEmploymentStatus] =
-    useState<EmploymentStatus>('active');
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
 
   // Profile fields (Thông tin cá nhân)
   const [phone, setPhone] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [idCardNumber, setIdCardNumber] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [address, setAddress] = useState('');
@@ -165,6 +168,52 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     }
   };
 
+  const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5 MB
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        avatar: 'Chỉ chấp nhận file ảnh (JPEG, PNG, WebP, GIF)',
+      }));
+      return;
+    }
+
+    if (file.size > MAX_AVATAR_SIZE) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        avatar: 'Dung lượng ảnh tối đa 5 MB',
+      }));
+      return;
+    }
+
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next.avatar;
+      delete next.avatarUrl;
+      return next;
+    });
+
+    setAvatarFile(file);
+    const previewUrl = URL.createObjectURL(file);
+    setAvatarPreview(previewUrl);
+  };
+
+  const handleRemoveAvatar = () => {
+    setAvatarFile(null);
+    if (avatarPreview) {
+      URL.revokeObjectURL(avatarPreview);
+      setAvatarPreview(null);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const resetForm = () => {
     setUsername('');
     setPassword('');
@@ -176,11 +225,18 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     setDepartment('');
     setPositionId('');
     setHireDate('');
-    setEmploymentStatus('active');
     setSelectedRoleIds([]);
 
     setPhone('');
     setAvatarUrl('');
+    if (avatarPreview) {
+      URL.revokeObjectURL(avatarPreview);
+      setAvatarPreview(null);
+    }
+    setAvatarFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     setIdCardNumber('');
     setDateOfBirth('');
     setAddress('');
@@ -204,6 +260,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     const cleanBankAccount = bankAccount.replace(/[\s-]+/g, '');
     const hasProfileData = Boolean(
       phone.trim() ||
+      avatarFile ||
       avatarUrl.trim() ||
       idCardNumber.trim() ||
       dateOfBirth.trim() ||
@@ -233,7 +290,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
       department: department.trim() || undefined,
       positionId: positionId ? Number(positionId) : undefined,
       hireDate: hireDate.trim() || undefined,
-      employmentStatus,
+      employmentStatus: 'active',
       roleIds: selectedRoleIds,
       profile,
     });
@@ -297,6 +354,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
       const cleanBankAccount = bankAccount.replace(/[\s-]+/g, '');
       const hasProfileData = Boolean(
         phone.trim() ||
+        avatarFile ||
         avatarUrl.trim() ||
         idCardNumber.trim() ||
         dateOfBirth.trim() ||
@@ -325,7 +383,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         username: username.trim(),
         password,
         fullName: fullName.trim(),
-        employmentStatus,
+        employmentStatus: 'active',
         email: email.trim(),
         ...(employeeCode.trim() ? { employeeCode: employeeCode.trim() } : {}),
         ...(department.trim() ? { department: department.trim() } : {}),
@@ -335,7 +393,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         ...(profilePayload ? { profile: profilePayload } : {}),
       };
 
-      await createMutation.mutateAsync(payload);
+      await createMutation.mutateAsync({ dto: payload, file: avatarFile });
       toast.success('Employee account created successfully!');
       onSuccess?.();
 
@@ -740,29 +798,6 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                       disabled={isSubmitting}
                     />
                   </div>
-
-                  {/* Employment Status */}
-                  <div className="flex flex-col gap-1.5">
-                    <Label className="text-xs font-semibold">
-                      Trạng thái làm việc
-                    </Label>
-                    <Select
-                      value={employmentStatus}
-                      onValueChange={(val) =>
-                        setEmploymentStatus(val as EmploymentStatus)
-                      }
-                      disabled={isSubmitting}
-                    >
-                      <SelectTrigger className="h-9 text-xs">
-                        <SelectValue placeholder="Select status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="on_leave">On Leave</SelectItem>
-                        <SelectItem value="terminated">Terminated</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
                 </>
               </div>
 
@@ -875,28 +910,78 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                             )}
                           </div>
 
-                          {/* Avatar URL */}
+                          {/* Avatar Upload */}
                           <div className="flex flex-col gap-1.5">
                             <Label className="text-xs font-semibold">
-                              Link ảnh đại diện (Avatar URL)
+                              Ảnh đại diện (Tùy chọn)
                             </Label>
-                            <div className="relative">
-                              <ImageIcon className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2" />
-                              <Input
-                                value={avatarUrl}
-                                onChange={(e) => setAvatarUrl(e.target.value)}
-                                placeholder="https://.../avatar.jpg"
-                                className={`h-9 text-xs ps-8 ${
-                                  fieldErrors.avatarUrl
-                                    ? 'border-destructive focus-visible:ring-destructive/30'
-                                    : ''
-                                }`}
-                                disabled={isSubmitting}
-                              />
+                            <input
+                              type="file"
+                              ref={fileInputRef}
+                              accept="image/jpeg,image/png,image/webp,image/gif"
+                              className="hidden"
+                              onChange={handleAvatarFileChange}
+                              disabled={isSubmitting}
+                            />
+                            <div className="flex items-center gap-3">
+                              <div
+                                onClick={() => !isSubmitting && fileInputRef.current?.click()}
+                                className="size-14 rounded-full border-2 border-dashed border-border hover:border-primary/60 bg-muted/40 overflow-hidden shrink-0 flex items-center justify-center cursor-pointer transition-colors group relative"
+                                title="Nhấp để tải ảnh từ máy lên"
+                              >
+                                {avatarPreview ? (
+                                  <img
+                                    src={avatarPreview}
+                                    alt="Xem trước avatar"
+                                    className="size-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex flex-col items-center justify-center text-muted-foreground group-hover:text-primary transition-colors">
+                                    <Upload className="size-4" />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 text-xs gap-1.5"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    disabled={isSubmitting}
+                                  >
+                                    <Upload className="size-3.5" />
+                                    {avatarFile ? 'Đổi ảnh khác' : 'Tải ảnh từ máy lên'}
+                                  </Button>
+                                  {avatarFile && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-8 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1 px-2"
+                                      onClick={handleRemoveAvatar}
+                                      disabled={isSubmitting}
+                                    >
+                                      <X className="size-3.5" />
+                                      Xóa
+                                    </Button>
+                                  )}
+                                </div>
+                                {avatarFile ? (
+                                  <span className="text-[11px] font-medium text-foreground truncate">
+                                    {avatarFile.name} ({(avatarFile.size / 1024).toFixed(0)} KB)
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] text-muted-foreground">
+                                    Hỗ trợ JPG, PNG, WebP (tối đa 5 MB). Có thể để trống và cập nhật sau.
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                            {fieldErrors.avatarUrl && (
+                            {fieldErrors.avatar && (
                               <span className="text-[11px] text-destructive">
-                                {fieldErrors.avatarUrl}
+                                {fieldErrors.avatar}
                               </span>
                             )}
                           </div>

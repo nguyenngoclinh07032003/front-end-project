@@ -1,4 +1,3 @@
-import { usePermission } from '@/hooks/use-permission';
 import {
   Toolbar,
   ToolbarDescription,
@@ -6,6 +5,7 @@ import {
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
 import { useSearchParams } from 'react-router';
+import { usePermission } from '@/hooks/use-permission';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Container } from '@/components/common/container';
 import { ServiceCategoriesTab } from './components/service-categories-tab';
@@ -16,14 +16,14 @@ export function ServicesPage({
 }: {
   defaultTab?: 'services' | 'categories';
 } = {}) {
-  const { canManageServices, canManageCategories } = usePermission();
+  const { canReadServices, canReadCategories } = usePermission();
   const [params, setParams] = useSearchParams();
 
   const rawTab = params.get('tab') || defaultTab;
   const tab =
-    rawTab === 'categories' && canManageCategories
+    rawTab === 'categories' && canReadCategories
       ? 'categories'
-      : canManageServices
+      : canReadServices
         ? 'services'
         : 'categories';
 
@@ -50,19 +50,19 @@ export function ServicesPage({
         className="space-y-5"
       >
         <TabsList variant="line" aria-label="Danh mục dịch vụ">
-          {canManageServices && (
+          {canReadServices && (
             <TabsTrigger value="services">Dịch vụ</TabsTrigger>
           )}
-          {canManageCategories && (
+          {canReadCategories && (
             <TabsTrigger value="categories">Loại dịch vụ</TabsTrigger>
           )}
         </TabsList>
-        {canManageServices && (
+        {canReadServices && (
           <TabsContent value="services">
             <ServicesTab />
           </TabsContent>
         )}
-        {canManageCategories && (
+        {canReadCategories && (
           <TabsContent value="categories">
             <ServiceCategoriesTab />
           </TabsContent>

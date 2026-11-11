@@ -19,13 +19,9 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import {
-  Eye,
   Lock,
-  MoreHorizontal,
   Search,
   ShieldAlert,
-  Trash2,
-  Unlock,
   UserCheck,
   UserX,
   X,
@@ -46,13 +42,6 @@ import {
 } from '@/components/ui/card';
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridTable } from '@/components/ui/data-grid-table';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import {
@@ -66,7 +55,6 @@ import { Container } from '@/components/common/container';
 import { CustomerDeleteDialog } from './components/customer-delete-dialog';
 import { CustomerDetailsDialog } from './components/customer-details-dialog';
 import { CustomerStatusDialog } from './components/customer-status-dialog';
-import { canDeleteCustomer, customerStatusTarget } from './customer-status';
 
 function formatDateVN(dateStr: string | null | undefined): string {
   if (!dateStr) return '—';
@@ -161,22 +149,17 @@ export function AdminCustomersPage() {
   const columns = useMemo<ColumnDef<AccountListItem>[]>(
     () => [
       {
-        accessorKey: 'user_id',
-        header: 'Mã TK',
-        cell: ({ row }) => (
-          <span className="font-mono text-xs text-muted-foreground">
-            #{row.original.user_id}
-          </span>
-        ),
-      },
-      {
         accessorKey: 'full_name',
         header: 'Họ và tên',
         cell: ({ row }) => {
           const item = row.original;
           return (
             <div className="flex flex-col">
-              <span className="font-medium text-foreground">
+              <span
+                onClick={() => setDetailsId(item.user_id)}
+                className="font-semibold text-foreground hover:text-primary transition-colors cursor-pointer"
+                title="Bấm để xem chi tiết"
+              >
                 {item.full_name || 'Chưa cập nhật'}
               </span>
               <span className="text-xs text-muted-foreground">
@@ -243,87 +226,8 @@ export function AdminCustomersPage() {
           </span>
         ),
       },
-      {
-        id: 'actions',
-        header: () => <span>Thao tác</span>,
-        enableSorting: false,
-        size: 100,
-        meta: {
-          headerClassName: 'w-[100px] min-w-[100px] text-center',
-          cellClassName: 'w-[100px] min-w-[100px] text-center',
-        },
-        cell: ({ row }) => {
-          const account = row.original;
-          const target = customerStatusTarget(account, {
-            currentUserId,
-            isAdmin,
-            isManager,
-            canLock: canLockUser,
-            canUnlock: canUnlockOrEditUser,
-          });
-          return (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="size-8 p-0"
-                  disabled={isFetching}
-                  aria-label={`Thao tác cho ${account.username}`}
-                >
-                  <MoreHorizontal className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setDetailsId(account.user_id)}>
-                  <Eye className="size-4" />
-                  Xem chi tiết
-                </DropdownMenuItem>
-                {target && (
-                  <DropdownMenuItem
-                    onClick={() => setStatusAction({ account, status: target })}
-                  >
-                    {target === 'LOCKED' ? (
-                      <Lock className="size-4" />
-                    ) : (
-                      <Unlock className="size-4" />
-                    )}
-                    {target === 'LOCKED'
-                      ? 'Khóa tài khoản'
-                      : 'Mở khóa tài khoản'}
-                  </DropdownMenuItem>
-                )}
-                {canDeleteCustomer(account, {
-                  currentUserId,
-                  isAdmin,
-                  canDelete: canDeleteAccount,
-                }) && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      className="text-destructive focus:text-destructive"
-                      onClick={() => setDeleteAccount(account)}
-                    >
-                      <Trash2 className="size-4" />
-                      Xóa vĩnh viễn
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          );
-        },
-      },
     ],
-    [
-      currentUserId,
-      isAdmin,
-      isManager,
-      canLockUser,
-      canUnlockOrEditUser,
-      canDeleteAccount,
-      isFetching,
-    ],
+    [],
   );
 
   const tableData = useMemo(() => data?.items ?? [], [data?.items]);
@@ -447,11 +351,21 @@ export function AdminCustomersPage() {
           table={table}
           recordCount={data?.pagination?.total ?? 0}
           isLoading={isLoading}
+          onRowClick={(row) => setDetailsId(row.user_id)}
           emptyMessage={
             error
               ? 'Không tải được danh sách khách hàng.'
               : 'Chưa có khách hàng phù hợp.'
           }
+          tableLayout={{
+            cellBorder: true,
+            rowBorder: true,
+            headerBorder: true,
+            headerBackground: true,
+          }}
+          tableClassNames={{
+            headerRow: 'text-xs uppercase tracking-wider bg-muted',
+          }}
         >
           <CardTable>
             <ScrollArea>
@@ -466,7 +380,7 @@ export function AdminCustomersPage() {
                 <span>{data.pagination.total} khách hàng</span>
                 <label
                   htmlFor="customers-page-size"
-                  className="text-xs font-medium sm:text-sm"
+                  className="text-xs font-medium text-muted-foreground"
                 >
                   Số dòng trên mỗi trang
                 </label>
@@ -540,6 +454,15 @@ export function AdminCustomersPage() {
         <CustomerDetailsDialog
           id={detailsId}
           onClose={() => setDetailsId(undefined)}
+          onToggleStatus={(account, status) => {
+            setStatusAction({ account, status });
+          }}
+          onDeleteAccount={(account) => {
+            setDeleteAccount(account);
+          }}
+          canLock={canLockUser && (isAdmin || isManager)}
+          canUnlock={canUnlockOrEditUser && isAdmin}
+          canDelete={canDeleteAccount && isAdmin}
         />
       )}
       {statusAction && (

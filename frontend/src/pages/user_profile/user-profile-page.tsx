@@ -240,6 +240,7 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
           onOpenChange={setEditDialogOpen}
           user={user}
           isMyProfile={isMyProfile}
+          onSuccess={refetch}
         />
       )}
 

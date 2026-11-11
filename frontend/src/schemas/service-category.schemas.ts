@@ -10,18 +10,28 @@ import {
 export const CategoryListItemSchema = z.object({
   category_id: IdSchema,
   category_name: z.string(),
-  type_icon: z.string().nullable(), // mã icon app mobile, vd "may-lanh"
-  icon: z.string().nullable(), // Lucide kebab-case, vd "air-vent"
-  color_icon: z.string().nullable(), // "#rrggbb"
-  is_active: z.boolean(),
-  updated_at: DateTimeSchema,
+  type_icon: z.string().nullable().optional().default(null), // mã icon app mobile, vd "may-lanh"
+  icon: z.string().nullable().optional().default(null), // Lucide kebab-case, vd "air-vent"
+  color_icon: z.string().nullable().optional().default(null), // "#rrggbb"
+  is_active: z.boolean().optional().default(true),
+  updated_at: DateTimeSchema.optional().nullable(),
 });
 export type CategoryListItem = z.infer<typeof CategoryListItemSchema>;
 
-export const CategoryListSchema = z.object({
-  items: z.array(CategoryListItemSchema),
-  pagination: PaginationSchema,
-});
+export const CategoryListSchema = z
+  .object({
+    items: z.array(CategoryListItemSchema).default([]),
+    pagination: PaginationSchema.optional(),
+  })
+  .transform((data) => ({
+    items: data.items,
+    pagination: data.pagination ?? {
+      page: 1,
+      limit: data.items.length || 100,
+      total: data.items.length,
+      totalPages: 1,
+    },
+  }));
 export type CategoryList = z.infer<typeof CategoryListSchema>;
 
 // --- Category Service Item (trong GET /service-categories/:id) ---

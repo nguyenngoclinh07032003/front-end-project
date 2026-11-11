@@ -25,7 +25,12 @@ import {
 export function useCreateUser() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (dto: CreateUserDto) => usersApi.create(dto),
+    mutationFn: (args: CreateUserDto | { dto: CreateUserDto; file?: File | null }) => {
+      if ('dto' in args) {
+        return usersApi.create(args.dto, args.file);
+      }
+      return usersApi.create(args);
+    },
     onSuccess: () =>
       invalidate(
         queryKeys.users.all,
@@ -39,8 +44,8 @@ export function useCreateUser() {
 export function useUpdateUser() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, dto }: { id: number; dto: UpdateUserDto }) =>
-      usersApi.update(id, dto),
+    mutationFn: ({ id, dto, file }: { id: number; dto: UpdateUserDto; file?: File | null }) =>
+      usersApi.update(id, dto, file),
     onSuccess: () =>
       invalidate(
         queryKeys.users.all,

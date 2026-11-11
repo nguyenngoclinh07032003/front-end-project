@@ -1,5 +1,6 @@
 import { useAuth } from '@/auth/context/auth-context';
 import { PERMISSIONS } from '@/config/permissions';
+import { serviceAccess } from '@/lib/service-access';
 
 export function usePermission() {
   const { can } = useAuth();
@@ -14,11 +15,9 @@ export function usePermission() {
     canUnlockOrEditUser: can(P.USER_MANAGE),
     canAssignRole: can(P.USER_ROLE_ASSIGN),
     canDeleteAccount: can(P.ACCOUNT_DELETE),
-    canManageServices: can(P.SERVICE_MANAGE),
-    canManageCategories: can(P.CATEGORY_MANAGE),
+    ...serviceAccess(can),
     canManageRoles: can(P.ROLE_MANAGE),
     canEditPermissionMatrix: can(P.ROLE_PERMISSION_MANAGE),
     canManageMenu: can(P.MENU_MANAGE),
   };
 }
-

@@ -14,10 +14,11 @@ export const PERMISSIONS = {
   ROLE_PERMISSION_MANAGE: 'role.permission.manage',
   MENU_MANAGE: 'menu.manage',
   SERVICE_MANAGE: 'service.manage',
+  SERVICE_READ: 'service.read',
   CATEGORY_MANAGE: 'category.manage',
+  CATEGORY_READ: 'category.read',
   SPECIALTY_READ: 'specialty.read',
   SPECIALTY_MANAGE: 'specialty.manage',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
-

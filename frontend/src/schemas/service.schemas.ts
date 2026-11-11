@@ -24,49 +24,77 @@ export const ServiceImagesSchema = z.object({
 export const CategoryRefSchema = z.object({
   category_id: IdSchema,
   category_name: z.string(),
-  is_active: z.boolean(),
+  is_active: z.boolean().default(true),
 });
 export type CategoryRef = z.infer<typeof CategoryRefSchema>;
 
-// --- Admin Service List (GET /services - có quyền service.manage) ---
-export const AdminServiceListItemSchema = z.object({
-  service_id: IdSchema,
-  service_name: z.string(),
-  base_price: MoneySchema,
-  is_active: z.boolean(),
-  category: CategoryRefSchema,
-  updated_at: DateTimeSchema,
-});
+// --- Admin Service List (GET /services - hỗ trợ cả bản quản trị lẫn bản danh mục công khai) ---
+export const AdminServiceListItemSchema = z
+  .object({
+    service_id: IdSchema,
+    service_name: z.string(),
+    base_price: MoneySchema,
+    is_active: z.boolean().optional().default(true),
+    category: CategoryRefSchema.optional(),
+    category_id: IdSchema.optional(),
+    category_name: z.string().optional(),
+    category_is_active: z.boolean().optional(),
+    updated_at: DateTimeSchema.optional().nullable(),
+  })
+  .transform((item) => ({
+    service_id: item.service_id,
+    service_name: item.service_name,
+    base_price: item.base_price,
+    is_active: item.is_active ?? true,
+    category: item.category ?? {
+      category_id: item.category_id ?? 0,
+      category_name: item.category_name ?? 'Chưa phân loại',
+      is_active: item.category_is_active ?? true,
+    },
+    updated_at: item.updated_at ?? new Date().toISOString(),
+  }));
 export type AdminServiceListItem = z.infer<typeof AdminServiceListItemSchema>;
 
-export const AdminServiceListSchema = z.object({
-  items: z.array(AdminServiceListItemSchema),
-  pagination: PaginationSchema,
-});
+export const AdminServiceListSchema = z
+  .object({
+    items: z.array(AdminServiceListItemSchema).default([]),
+    pagination: PaginationSchema.optional(),
+  })
+  .transform((data) => ({
+    items: data.items,
+    pagination: data.pagination ?? {
+      page: 1,
+      limit: data.items.length || 20,
+      total: data.items.length,
+      totalPages: 1,
+    },
+  }));
 export type AdminServiceList = z.infer<typeof AdminServiceListSchema>;
 
 // --- Admin Service Detail (GET /services/:id) ---
 export const AdminServiceSchema = z.object({
   service_id: IdSchema,
-  category_id: IdSchema,
+  category_id: IdSchema.optional(),
   service_name: z.string(),
-  description: z.string().nullable(),
+  description: z.string().nullable().optional().default(null),
   base_price: MoneySchema,
-  is_active: z.boolean(),
-  category: CategoryRefSchema.nullable(),
-  created_at: DateTimeSchema,
-  updated_at: DateTimeSchema,
+  is_active: z.boolean().optional().default(true),
+  category: CategoryRefSchema.nullable().optional(),
+  created_at: DateTimeSchema.optional().nullable(),
+  updated_at: DateTimeSchema.optional().nullable(),
 });
 export type AdminService = z.infer<typeof AdminServiceSchema>;
 
 export const AdminServiceDetailSchema = z.object({
   service: AdminServiceSchema.extend({
-    images: z.array(ServiceImageSchema),
-    booking_count: z.number().int(),
-    rating: z.object({
-      average: z.number().nullable(),
-      count: z.number().int(),
-    }),
+    images: z.array(ServiceImageSchema).default([]),
+    booking_count: z.number().int().default(0),
+    rating: z
+      .object({
+        average: z.number().nullable().default(null),
+        count: z.number().int().default(0),
+      })
+      .default({ average: null, count: 0 }),
   }),
 });
 export type AdminServiceDetail = z.infer<
@@ -97,6 +125,30 @@ export const ServiceFormSchema = z
   })
   .strict();
 export type ServiceFormValues = z.infer<typeof ServiceFormSchema>;
+
+// --- Service Procedure (GET /customer/services/:id/procedure) ---
+export const ProcedureMeasureSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  unit: z.string().optional(),
+});
+export type ProcedureMeasure = z.infer<typeof ProcedureMeasureSchema>;
+
+export const ProcedureStepSchema = z.object({
+  step_no: z.number().int(),
+  title: z.string(),
+  items: z.array(z.string()).default([]),
+  measures: z.array(ProcedureMeasureSchema).default([]),
+  require_photo: z.boolean().default(false),
+  is_required: z.boolean().default(false),
+});
+export type ProcedureStep = z.infer<typeof ProcedureStepSchema>;
+
+export const ServiceProcedureSchema = z.object({
+  service_id: IdSchema,
+  steps: z.array(ProcedureStepSchema).default([]),
+});
+export type ServiceProcedure = z.infer<typeof ServiceProcedureSchema>;
 
 // --- Import Excel Result ---
 export const ImportResultSchema = z.object({

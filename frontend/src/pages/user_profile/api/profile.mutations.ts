@@ -23,7 +23,16 @@ import { profileApi } from './profile.api';
 export function useUpdateMyProfile() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (payload: UpdateMyProfileDto) => profileApi.updateMyProfile(payload),
+    mutationFn: (
+      args:
+        | UpdateMyProfileDto
+        | { payload: UpdateMyProfileDto; file?: File | null },
+    ) => {
+      if ('payload' in args) {
+        return profileApi.updateMyProfile(args.payload, args.file);
+      }
+      return profileApi.updateMyProfile(args);
+    },
     onSuccess: () => invalidate(queryKeys.users.all),
     meta: LOCAL_ERROR_META,
   });
@@ -32,8 +41,15 @@ export function useUpdateMyProfile() {
 export function useUpdateUserProfile() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, payload }: { id: number | string; payload: UpdateUserProfileDto }) =>
-      profileApi.updateUserProfile(id, payload),
+    mutationFn: ({
+      id,
+      payload,
+      file,
+    }: {
+      id: number | string;
+      payload: UpdateUserProfileDto;
+      file?: File | null;
+    }) => profileApi.updateUserProfile(id, payload, file),
     onSuccess: () => invalidate(queryKeys.users.all, queryKeys.positions.all),
     meta: LOCAL_ERROR_META,
   });

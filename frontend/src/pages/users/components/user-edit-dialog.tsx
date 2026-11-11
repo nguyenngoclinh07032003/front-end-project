@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Building,
@@ -12,9 +12,13 @@ import {
   Loader2,
   MapPin,
   Phone,
+  Upload,
+  X,
 } from 'lucide-react';
+import { mediaUrl } from '@/lib/media';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
+import { useAuth } from '@/auth/context/auth-context';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import {
@@ -38,11 +42,10 @@ import {
 import {
   usePositions,
   useUpdateUser,
-  useUpdateUserStatus,
   useUserDetail,
 } from '../api';
 import { updateUserSchema } from '../schemas';
-import { EmploymentStatus, UpdateUserDto, UserListItem } from '../types';
+import { UpdateUserDto, UserListItem } from '../types';
 
 interface Props {
   user: UserListItem | null;
@@ -52,6 +55,7 @@ interface Props {
 }
 
 export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
+  const { user: currentUser, refreshProfile } = useAuth();
   // Basic user fields
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -59,18 +63,67 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   const [department, setDepartment] = useState('');
   const [positionId, setPositionId] = useState<string>('');
   const [hireDate, setHireDate] = useState('');
-  const [employmentStatus, setEmploymentStatus] = useState<
-    EmploymentStatus | ''
-  >('');
 
   // Profile fields
   const [phone, setPhone] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [removeAvatar, setRemoveAvatar] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [idCardNumber, setIdCardNumber] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [address, setAddress] = useState('');
   const [bankAccount, setBankAccount] = useState('');
   const [bankName, setBankName] = useState('');
+
+  const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5 MB
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        avatar: 'Chỉ chấp nhận file ảnh (JPEG, PNG, WebP, GIF)',
+      }));
+      return;
+    }
+
+    if (file.size > MAX_AVATAR_SIZE) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        avatar: 'Dung lượng ảnh tối đa 5 MB',
+      }));
+      return;
+    }
+
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next.avatar;
+      delete next.avatarUrl;
+      return next;
+    });
+
+    setAvatarFile(file);
+    const previewUrl = URL.createObjectURL(file);
+    setAvatarPreview(previewUrl);
+    setRemoveAvatar(false);
+  };
+
+  const handleRemoveAvatar = () => {
+    setAvatarFile(null);
+    if (avatarPreview && avatarPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(avatarPreview);
+    }
+    setAvatarPreview(null);
+    setRemoveAvatar(true);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   // Profile visibility permission & collapse state
   const [hasProfilePermission, setHasProfilePermission] = useState(false);
@@ -79,8 +132,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   const [detailedUser, setDetailedUser] = useState<UserListItem | null>(null);
 
   const updateMutation = useUpdateUser();
-  const statusMutation = useUpdateUserStatus();
-  const isSubmitting = updateMutation.isPending || statusMutation.isPending;
+  const isSubmitting = updateMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -120,7 +172,6 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     setEmail(data.email || '');
     setEmployeeCode(data.employeeCode || '');
     setDepartment(data.department || '');
-    setEmploymentStatus(data.employmentStatus || '');
     setPositionId(data.positionId ? String(data.positionId) : '');
     setHireDate(data.hireDate ? data.hireDate.substring(0, 10) : '');
 
@@ -131,6 +182,14 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     const profile = hasPerm ? data.profile : null;
     setPhone(profile?.phone || '');
     setAvatarUrl(profile?.avatarUrl || '');
+    setAvatarFile(null);
+    setAvatarPreview(
+      profile?.avatarUrl ? mediaUrl(profile.avatarUrl) || profile.avatarUrl : null,
+    );
+    setRemoveAvatar(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     setIdCardNumber(profile?.idCardNumber || '');
     setDateOfBirth(
       profile?.dateOfBirth ? profile.dateOfBirth.substring(0, 10) : '',
@@ -211,7 +270,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       if (!trimmedEmail) {
         setFieldErrors((prev) => ({
           ...prev,
-          email: 'Email is required and cannot be deleted',
+          email: 'Email là bắt buộc và không thể xóa trống',
         }));
         return;
       }
@@ -260,9 +319,17 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       const origPhone = origProfile.phone || null;
       if (newPhone !== origPhone) dirtyProfile.phone = newPhone;
 
-      const newAvatar = avatarUrl.trim() || null;
-      const origAvatar = origProfile.avatarUrl || null;
-      if (newAvatar !== origAvatar) dirtyProfile.avatarUrl = newAvatar;
+      if (avatarFile) {
+        dirtyProfile.avatarUrl = avatarFile.name;
+        hasChanges = true;
+      } else if (removeAvatar && origProfile.avatarUrl) {
+        dirtyProfile.avatarUrl = null;
+        hasChanges = true;
+      } else {
+        const newAvatar = avatarUrl.trim() || null;
+        const origAvatar = origProfile.avatarUrl || null;
+        if (newAvatar !== origAvatar) dirtyProfile.avatarUrl = newAvatar;
+      }
 
       const newIdCard = idCardNumber.trim() || null;
       const origIdCard = origProfile.idCardNumber || null;
@@ -294,67 +361,45 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       }
     }
 
-    const statusChanged = Boolean(
-      employmentStatus && employmentStatus !== detailedUser?.employmentStatus,
-    );
-    if (!hasChanges && !statusChanged) {
-      toast.info('No changes to save');
+    if (!hasChanges) {
+      toast.info('Không có thay đổi nào để lưu');
       onOpenChange(false);
       return;
     }
 
     try {
-      if (hasChanges) {
-        await updateMutation.mutateAsync({ id: user.id, dto: payload });
-        // Retain the saved baseline if the separate status request fails.
-        setDetailedUser((prev) =>
-          prev
-            ? {
-                ...prev,
-                ...payload,
-                fullName: payload.fullName ?? prev.fullName,
-                profile: payload.profile
-                  ? { ...prev.profile, ...payload.profile }
-                  : prev.profile,
-              }
-            : prev,
-        );
-      }
-      if (statusChanged && employmentStatus) {
+      await updateMutation.mutateAsync({
+        id: user.id,
+        dto: payload,
+        file: avatarFile,
+      });
+      if (currentUser?.id === user.id) {
         try {
-          await statusMutation.mutateAsync({
-            id: user.id,
-            dto: { employmentStatus },
-          });
-        } catch (err) {
-          setErrorMsg(
-            (hasChanges
-              ? 'Thông tin nhân viên đã lưu, nhưng trạng thái làm việc chưa cập nhật. '
-              : '') + parseApiError(err).message,
-          );
-          return;
+          await refreshProfile();
+        } catch {
+          // ignore
         }
       }
-      toast.success('Employee updated successfully!');
+      toast.success('Cập nhật thông tin nhân viên thành công!');
       onSuccess?.();
       onOpenChange(false);
     } catch (e) {
       const error = parseApiError(
         e,
-        'An error occurred while updating the employee.',
+        'Đã có lỗi xảy ra khi cập nhật nhân viên.',
       );
 
       if (error.code === 'DUPLICATE_RESOURCE' && error.details?.fields) {
         const errs: Record<string, string> = {};
         for (const f of error.details.fields) {
           if (f === 'email')
-            errs.email = 'This email is already in use by another account';
+            errs.email = 'Email này đã được sử dụng bởi tài khoản khác';
           if (f === 'employeeCode')
-            errs.employeeCode = 'This employee code is already in use';
+            errs.employeeCode = 'Mã nhân viên này đã tồn tại';
         }
         setFieldErrors(errs);
         setErrorMsg(
-          'Duplicate information detected. Please check the highlighted fields.',
+          'Phát hiện thông tin trùng lặp. Vui lòng kiểm tra lại các trường được đánh dấu.',
         );
       } else {
         setErrorMsg(error.message);
@@ -378,11 +423,11 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
         <DialogHeader className="p-6 pb-2">
           <DialogTitle className="flex items-center gap-2">
             <Edit3 className="size-5 text-primary" />
-            Edit Employee Details
+            Chỉnh sửa thông tin nhân viên
           </DialogTitle>
           <DialogDescription>
-            Update job information and employee profile. Only changed fields
-            will be submitted.
+            Cập nhật thông tin công việc và hồ sơ nhân viên. Chỉ các trường có
+            thay đổi mới được lưu.
           </DialogDescription>
         </DialogHeader>
 
@@ -390,7 +435,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
           {isLoadingDetail ? (
             <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
               <Loader2 className="size-8 animate-spin text-primary" />
-              <p className="text-xs">Loading employee details...</p>
+              <p className="text-xs">Đang tải thông tin nhân viên...</p>
             </div>
           ) : (
             <>
@@ -398,7 +443,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
               <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
                 <div className="flex flex-col">
                   <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                    Username (Immutable)
+                    Tên đăng nhập (Cố định)
                   </span>
                   <span className="font-mono font-bold text-sm text-foreground">
                     {user.username}
@@ -406,21 +451,21 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                 </div>
                 <div className="flex items-center gap-1 text-[11px] text-muted-foreground italic">
                   <Info className="size-3.5 shrink-0" />
-                  Fixed per security policy
+                  Cố định theo chính sách bảo mật
                 </div>
               </div>
 
               {/* Job Information */}
               <div className="space-y-3">
                 <span className="text-xs font-bold text-foreground uppercase tracking-wider">
-                  Job Information
+                  Thông tin công việc
                 </span>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Full Name */}
                   <div className="flex flex-col gap-1 sm:col-span-2">
                     <Label className="text-xs font-semibold">
-                      Full Name <span className="text-destructive">*</span>
+                      Họ và tên <span className="text-destructive">*</span>
                     </Label>
                     <Input
                       value={fullName}
@@ -447,7 +492,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                   {/* Email */}
                   <div className="flex flex-col gap-1">
                     <Label className="text-xs font-semibold">
-                      Email Address <span className="text-destructive">*</span>
+                      Địa chỉ Email <span className="text-destructive">*</span>
                     </Label>
                     <Input
                       type="email"
@@ -458,7 +503,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                           setFieldErrors((prev) => ({ ...prev, email: '' }));
                         }
                       }}
-                      placeholder="Enter email address"
+                      placeholder="Nhập địa chỉ email"
                       className={`h-9 text-xs ${
                         fieldErrors.email
                           ? 'border-destructive focus-visible:ring-destructive/30'
@@ -467,7 +512,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       disabled={isSubmitting}
                     />
                     <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                      Changing someone's email changes their sign-in account.
+                      Thay đổi email sẽ thay đổi tài khoản đăng nhập của nhân viên.
                     </p>
                     {fieldErrors.email && (
                       <span className="text-[11px] text-destructive">
@@ -479,7 +524,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                   {/* Employee Code */}
                   <div className="flex flex-col gap-1">
                     <Label className="text-xs font-semibold">
-                      Employee Code
+                      Mã nhân viên
                     </Label>
                     <Input
                       value={employeeCode}
@@ -492,7 +537,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                           }));
                         }
                       }}
-                      placeholder="Leave blank to clear code"
+                      placeholder="Để trống nếu không gán mã"
                       className={`font-mono text-xs h-9 ${
                         fieldErrors.employeeCode
                           ? 'border-destructive focus-visible:ring-destructive/30'
@@ -509,11 +554,11 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
 
                   {/* Department */}
                   <div className="flex flex-col gap-1">
-                    <Label className="text-xs font-semibold">Department</Label>
+                    <Label className="text-xs font-semibold">Phòng ban</Label>
                     <Input
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
-                      placeholder="e.g. Sales, Engineering..."
+                      placeholder="VD: Kinh doanh, Kỹ thuật..."
                       className="h-9 text-xs"
                       disabled={isSubmitting}
                     />
@@ -521,7 +566,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
 
                   {/* Position Dropdown */}
                   <div className="flex flex-col gap-1">
-                    <Label className="text-xs font-semibold">Position</Label>
+                    <Label className="text-xs font-semibold">Chức vụ</Label>
                     <Select
                       value={positionId || 'none'}
                       onValueChange={(val) =>
@@ -530,11 +575,11 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       disabled={isSubmitting}
                     >
                       <SelectTrigger className="h-9 text-xs">
-                        <SelectValue placeholder="Select a position" />
+                        <SelectValue placeholder="Chọn chức vụ" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none" className="text-xs">
-                          -- No position assigned --
+                          -- Chưa gán chức vụ --
                         </SelectItem>
                         {positions.map((pos) => (
                           <SelectItem
@@ -549,40 +594,13 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                     </Select>
                   </div>
 
-                  <div className="flex flex-col gap-1">
-                    <Label className="text-xs font-semibold">
-                      Trạng thái làm việc
-                    </Label>
-                    <Select
-                      value={employmentStatus}
-                      onValueChange={(value) =>
-                        setEmploymentStatus(value as EmploymentStatus)
-                      }
-                      disabled={isSubmitting || !detailedUser?.employmentStatus}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Chưa có dữ liệu trạng thái" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="active">Đang làm việc</SelectItem>
-                        <SelectItem value="on_leave">Nghỉ phép</SelectItem>
-                        <SelectItem value="terminated">Đã nghỉ việc</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {employmentStatus === 'terminated' && (
-                      <p className="text-xs text-destructive">
-                        Chọn đã nghỉ việc có thể làm tài khoản bị chặn đăng nhập
-                        theo quy tắc backend.
-                      </p>
-                    )}
-                  </div>
                   {/* Hire Date */}
-                  <div className="flex flex-col gap-1 sm:col-span-2">
-                    <Label className="text-xs font-semibold">Hire Date</Label>
+                  <div className="flex flex-col gap-1">
+                    <Label className="text-xs font-semibold">Ngày vào làm</Label>
                     <DatePicker
                       value={hireDate}
                       onChange={setHireDate}
-                      className="h-9 text-xs max-w-xs"
+                      className="h-9 text-xs"
                       clearable
                       disabled={isSubmitting}
                     />
@@ -600,7 +618,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                     <div className="flex items-center gap-2">
                       <CreditCard className="size-4 text-primary" />
                       <span className="text-xs font-semibold text-foreground">
-                        Personal & Banking Profile
+                        Thông tin cá nhân & Ngân hàng
                       </span>
                       <span className="text-[11px] text-muted-foreground">
                         (user_profiles:view_private)
@@ -625,7 +643,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       <div className="flex flex-col gap-1">
                         <Label className="text-xs font-semibold flex items-center gap-1.5">
                           <Phone className="size-3.5 text-muted-foreground" />
-                          Phone Number
+                          Số điện thoại
                         </Label>
                         <Input
                           value={phone}
@@ -638,7 +656,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                               }));
                             }
                           }}
-                          placeholder="e.g. 09... or +84..."
+                          placeholder="VD: 09... hoặc +84..."
                           className={`h-9 text-xs font-mono ${
                             fieldErrors.phone
                               ? 'border-destructive focus-visible:ring-destructive/30'
@@ -653,34 +671,86 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                         )}
                       </div>
 
-                      {/* Avatar URL */}
-                      <div className="flex flex-col gap-1">
+                      {/* Avatar Upload */}
+                      <div className="flex flex-col gap-1.5">
                         <Label className="text-xs font-semibold flex items-center gap-1.5">
                           <ImageIcon className="size-3.5 text-muted-foreground" />
-                          Avatar URL
+                          Ảnh đại diện (Tùy chọn)
                         </Label>
-                        <Input
-                          value={avatarUrl}
-                          onChange={(e) => {
-                            setAvatarUrl(e.target.value);
-                            if (fieldErrors.avatarUrl) {
-                              setFieldErrors((prev) => ({
-                                ...prev,
-                                avatarUrl: '',
-                              }));
-                            }
-                          }}
-                          placeholder="https://.../avatar.jpg"
-                          className={`h-9 text-xs ${
-                            fieldErrors.avatarUrl
-                              ? 'border-destructive focus-visible:ring-destructive/30'
-                              : ''
-                          }`}
+                        <input
+                          type="file"
+                          ref={fileInputRef}
+                          accept="image/jpeg,image/png,image/webp,image/gif"
+                          className="hidden"
+                          onChange={handleAvatarFileChange}
                           disabled={isSubmitting}
                         />
-                        {fieldErrors.avatarUrl && (
+                        <div className="flex items-center gap-3">
+                          <div
+                            onClick={() => !isSubmitting && fileInputRef.current?.click()}
+                            className="size-14 rounded-full border-2 border-dashed border-border hover:border-primary/60 bg-muted/40 overflow-hidden shrink-0 flex items-center justify-center cursor-pointer transition-colors group relative"
+                            title="Nhấp để tải ảnh từ máy lên"
+                          >
+                            {avatarPreview ? (
+                              <img
+                                src={avatarPreview}
+                                alt="Xem trước avatar"
+                                className="size-full object-cover"
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display = 'none';
+                                }}
+                              />
+                            ) : (
+                              <div className="flex flex-col items-center justify-center text-muted-foreground group-hover:text-primary transition-colors">
+                                <Upload className="size-4" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-8 text-xs gap-1.5"
+                                onClick={() => fileInputRef.current?.click()}
+                                disabled={isSubmitting}
+                              >
+                                <Upload className="size-3.5" />
+                                {avatarFile || avatarPreview ? 'Đổi ảnh khác' : 'Tải ảnh từ máy lên'}
+                              </Button>
+                              {(avatarFile || avatarPreview) && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1 px-2"
+                                  onClick={handleRemoveAvatar}
+                                  disabled={isSubmitting}
+                                >
+                                  <X className="size-3.5" />
+                                  Xóa
+                                </Button>
+                              )}
+                            </div>
+                            {avatarFile ? (
+                              <span className="text-[11px] font-medium text-foreground truncate">
+                                {avatarFile.name} ({(avatarFile.size / 1024).toFixed(0)} KB)
+                              </span>
+                            ) : avatarPreview ? (
+                              <span className="text-[10px] text-muted-foreground">
+                                Đang dùng ảnh đại diện hiện tại. Nhấn để thay đổi hoặc xóa.
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground">
+                                Hỗ trợ JPG, PNG, WebP (tối đa 5 MB). Có thể để trống và cập nhật sau.
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {fieldErrors.avatar && (
                           <span className="text-[11px] text-destructive">
-                            {fieldErrors.avatarUrl}
+                            {fieldErrors.avatar}
                           </span>
                         )}
                       </div>
@@ -689,7 +759,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       <div className="flex flex-col gap-1">
                         <Label className="text-xs font-semibold flex items-center gap-1.5">
                           <CreditCard className="size-3.5 text-muted-foreground" />
-                          National ID / Citizen Card
+                          Số CCCD / CMND
                         </Label>
                         <Input
                           value={idCardNumber}
@@ -702,7 +772,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                               }));
                             }
                           }}
-                          placeholder="9 or 12 digits"
+                          placeholder="9 hoặc 12 chữ số"
                           maxLength={12}
                           className={`h-9 text-xs font-mono ${
                             fieldErrors.idCardNumber
@@ -721,7 +791,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       {/* Date of Birth */}
                       <div className="flex flex-col gap-1">
                         <Label className="text-xs font-semibold">
-                          Date of Birth
+                          Ngày sinh
                         </Label>
                         <DatePicker
                           value={dateOfBirth}
@@ -751,7 +821,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       <div className="flex flex-col gap-1 sm:col-span-2">
                         <Label className="text-xs font-semibold flex items-center gap-1.5">
                           <MapPin className="size-3.5 text-muted-foreground" />
-                          Residential Address
+                          Địa chỉ thường trú
                         </Label>
                         <Input
                           value={address}
@@ -764,7 +834,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                               }));
                             }
                           }}
-                          placeholder="Street address, ward, district, city..."
+                          placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố..."
                           className={`h-9 text-xs ${
                             fieldErrors.address
                               ? 'border-destructive focus-visible:ring-destructive/30'
@@ -783,7 +853,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       <div className="flex flex-col gap-1">
                         <Label className="text-xs font-semibold flex items-center gap-1.5">
                           <Building className="size-3.5 text-muted-foreground" />
-                          Bank Account Number
+                          Số tài khoản ngân hàng
                         </Label>
                         <Input
                           value={bankAccount}
@@ -796,7 +866,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                               }));
                             }
                           }}
-                          placeholder="Digits only (6 - 30 digits)"
+                          placeholder="Chỉ nhập số (6 - 30 ký tự)"
                           className={`h-9 text-xs font-mono ${
                             fieldErrors.bankAccount
                               ? 'border-destructive focus-visible:ring-destructive/30'
@@ -815,7 +885,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       <div className="flex flex-col gap-1">
                         <Label className="text-xs font-semibold flex items-center gap-1.5">
                           <Landmark className="size-3.5 text-muted-foreground" />
-                          Bank Name
+                          Tên ngân hàng
                         </Label>
                         <Input
                           value={bankName}
@@ -828,7 +898,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                               }));
                             }
                           }}
-                          placeholder="e.g. Vietcombank, Techcombank, Chase..."
+                          placeholder="VD: Vietcombank, Techcombank, MB..."
                           className={`h-9 text-xs ${
                             fieldErrors.bankName
                               ? 'border-destructive focus-visible:ring-destructive/30'
@@ -863,7 +933,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
             onClick={() => onOpenChange(false)}
             disabled={isSubmitting}
           >
-            Cancel
+            Hủy
           </Button>
           <Button
             onClick={handleSubmit}
@@ -871,7 +941,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
             className="gap-1.5"
           >
             {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-            Save Changes
+            Xác nhận & Lưu
           </Button>
         </DialogFooter>
       </DialogContent>

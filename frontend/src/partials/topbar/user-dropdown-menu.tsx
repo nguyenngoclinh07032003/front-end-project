@@ -57,8 +57,8 @@ export function UserDropdownMenu({ trigger }: { trigger: ReactNode }) {
 
   const displayEmail = profile?.email || user?.email || '';
   const displayAvatar =
-    mediaUrl(user?.avatar || profile?.avatar) ||
-    toAbsoluteUrl('/media/avatars/300-2.png');
+    mediaUrl(user?.avatar || profile?.avatar || (profile as any)?.avatarUrl) ||
+    toAbsoluteUrl('/media/avatars/blank.png');
 
   const handleLanguage = (lang: Language) => {
     changeLanguage(lang);

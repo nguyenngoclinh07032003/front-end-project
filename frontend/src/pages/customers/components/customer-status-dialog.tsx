@@ -105,7 +105,7 @@ export function CustomerStatusDialog({
             className="gap-1.5"
           >
             {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-            {locking ? 'Xác nhận' : 'Xác nhận'}
+            {locking ? 'Xác nhận & Khóa tài khoản' : 'Xác nhận & Mở khóa tài khoản'}
           </Button>
         </DialogFooter>
       </DialogContent>

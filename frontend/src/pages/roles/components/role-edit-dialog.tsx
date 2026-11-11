@@ -199,7 +199,7 @@ export function RoleEditDialog({
               className="flex items-center gap-1.5"
             >
               {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}
-              Lưu thay đổi
+              Xác nhận & Lưu
             </Button>
           </DialogFooter>
         </form>

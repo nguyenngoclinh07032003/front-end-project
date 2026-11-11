@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -15,9 +15,10 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { AlertCircle, Info, Loader2, UserCog } from 'lucide-react';
+import { AlertCircle, Image as ImageIcon, Info, Loader2, Upload, UserCog, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/context/auth-context';
+import { mediaUrl } from '@/lib/media';
 import {
   profileFormSchema,
   ProfileFormValues,
@@ -41,12 +42,65 @@ export function ProfileEditDialog({
   isMyProfile,
   onSuccess,
 }: ProfileEditDialogProps) {
-  const { can } = useAuth();
+  const { can, refreshProfile } = useAuth();
   const canEditAll = can('users:update');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { mutateAsync: updateMyProfile } = useUpdateMyProfile();
   const { mutateAsync: updateUserProfile } = useUpdateUserProfile();
   const [serverError, setServerError] = useState<string | null>(null);
+
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [removeAvatar, setRemoveAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5 MB
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+      setAvatarError('Chỉ chấp nhận file ảnh (JPEG, PNG, WebP, GIF)');
+      return;
+    }
+
+    if (file.size > MAX_AVATAR_SIZE) {
+      setAvatarError('Dung lượng ảnh tối đa 5 MB');
+      return;
+    }
+
+    setAvatarError(null);
+    setAvatarFile(file);
+    const previewUrl = URL.createObjectURL(file);
+    setAvatarPreview(previewUrl);
+    setRemoveAvatar(false);
+    form.setValue('avatarUrl', file.name, {
+      shouldValidate: true,
+      shouldDirty: true,
+      shouldTouch: true,
+    });
+  };
+
+  const handleRemoveAvatar = () => {
+    setAvatarFile(null);
+    if (avatarPreview && avatarPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(avatarPreview);
+    }
+    setAvatarPreview(null);
+    setRemoveAvatar(true);
+    setAvatarError(null);
+    form.setValue('avatarUrl', '', {
+      shouldValidate: true,
+      shouldDirty: true,
+      shouldTouch: true,
+    });
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   const profile = user.profile;
 
@@ -71,6 +125,15 @@ export function ProfileEditDialog({
   // Re-populate when dialog opens or user changes
   useEffect(() => {
     if (open) {
+      const currentAvatar = user.profile?.avatarUrl;
+      setAvatarFile(null);
+      setAvatarPreview(currentAvatar ? mediaUrl(currentAvatar) || currentAvatar : null);
+      setRemoveAvatar(false);
+      setAvatarError(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+
       form.reset({
         phone: user.profile?.phone || '',
         avatarUrl: user.profile?.avatarUrl || '',
@@ -91,11 +154,23 @@ export function ProfileEditDialog({
     try {
       const payload = sanitizeProfilePayload(values, canEditAll);
 
+      if (avatarFile) {
+        payload.profile.avatarUrl = avatarFile.name;
+      } else if (removeAvatar) {
+        payload.profile.avatarUrl = null;
+      }
+
       // Route chosen strictly by whether caller has 'users:update' permission
       if (canEditAll) {
-        await updateUserProfile({ id: user.id, payload });
+        await updateUserProfile({ id: user.id, payload, file: avatarFile });
       } else {
-        await updateMyProfile(payload);
+        await updateMyProfile({ payload, file: avatarFile });
+      }
+
+      try {
+        await refreshProfile();
+      } catch {
+        // ignore background refresh failure
       }
 
       toast.success('Cập nhật hồ sơ thành công!');
@@ -148,20 +223,85 @@ export function ProfileEditDialog({
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-1">
           {/* Section: Editable in both modes */}
           <div className="space-y-3">
-            <div className="space-y-1">
-              <Label htmlFor="avatarUrl">Đường dẫn ảnh đại diện (URL)</Label>
-              <Input
-                id="avatarUrl"
-                placeholder="https://example.com/avatar.jpg"
-                {...form.register('avatarUrl')}
+            {/* Avatar Upload from Computer */}
+            <div className="space-y-1.5">
+              <Label className="flex items-center gap-1.5 text-xs font-semibold">
+                <ImageIcon className="size-3.5 text-muted-foreground" />
+                Ảnh đại diện (Tùy chọn)
+              </Label>
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={handleAvatarFileChange}
+                disabled={isSubmitting}
               />
-              <p className="text-[11px] text-muted-foreground">
-                Dán đường dẫn ảnh hợp lệ trực tiếp từ bên ngoài.
-              </p>
-              {form.formState.errors.avatarUrl && (
-                <p className="text-xs text-destructive">
-                  {form.formState.errors.avatarUrl.message}
-                </p>
+              <div className="flex items-center gap-3">
+                <div
+                  onClick={() => !isSubmitting && fileInputRef.current?.click()}
+                  className="size-16 rounded-full border-2 border-dashed border-border hover:border-primary/60 bg-muted/40 overflow-hidden shrink-0 flex items-center justify-center cursor-pointer transition-colors group relative"
+                  title="Nhấp để tải ảnh từ máy lên"
+                >
+                  {avatarPreview ? (
+                    <img
+                      src={avatarPreview}
+                      alt="Xem trước avatar"
+                      className="size-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLElement).style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center text-muted-foreground group-hover:text-primary transition-colors">
+                      <Upload className="size-5" />
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs gap-1.5"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isSubmitting}
+                    >
+                      <Upload className="size-3.5" />
+                      {avatarFile || avatarPreview ? 'Đổi ảnh khác' : 'Tải ảnh từ máy lên'}
+                    </Button>
+                    {(avatarFile || avatarPreview) && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1 px-2"
+                        onClick={handleRemoveAvatar}
+                        disabled={isSubmitting}
+                      >
+                        <X className="size-3.5" />
+                        Xóa
+                      </Button>
+                    )}
+                  </div>
+                  {avatarFile ? (
+                    <span className="text-[11px] font-medium text-foreground truncate">
+                      {avatarFile.name} ({(avatarFile.size / 1024).toFixed(0)} KB)
+                    </span>
+                  ) : avatarPreview ? (
+                    <span className="text-[10px] text-muted-foreground">
+                      Đang dùng ảnh đại diện hiện tại. Nhấn để thay đổi hoặc xóa.
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-muted-foreground">
+                      Hỗ trợ JPG, PNG, WebP (tối đa 5 MB). Có thể để trống và cập nhật sau.
+                    </span>
+                  )}
+                </div>
+              </div>
+              {avatarError && (
+                <p className="text-xs text-destructive">{avatarError}</p>
               )}
             </div>
 
@@ -303,7 +443,10 @@ export function ProfileEditDialog({
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting || !form.formState.isDirty}
+              disabled={
+                isSubmitting ||
+                (!form.formState.isDirty && !avatarFile && !removeAvatar)
+              }
             >
               {isSubmitting && <Loader2 className="size-4 animate-spin mr-2" />}
               Lưu thay đổi

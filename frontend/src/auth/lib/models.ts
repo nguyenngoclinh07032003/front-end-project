@@ -11,6 +11,7 @@ export interface AuthUser {
   username: string;
   fullName: string;
   email: string;
+  avatar?: string;
   emailVerified?: boolean;
   mustChangePassword?: boolean;
 }

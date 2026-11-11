@@ -1,18 +1,21 @@
 import { ReactNode } from 'react';
-import { Navigate } from 'react-router';
 import { useAuth } from '@/auth/context/auth-context';
-import { ScreenLoader } from '@/components/common/screen-loader';
+import { Navigate } from 'react-router';
 import type { PermissionCode } from '@/config/permissions';
+import { ScreenLoader } from '@/components/common/screen-loader';
 
 export function RequirePermission({
   code,
+  anyOf,
   children,
 }: {
-  code: PermissionCode;
   children: ReactNode;
-}) {
+} & (
+  | { code: PermissionCode; anyOf?: never }
+  | { code?: never; anyOf: readonly PermissionCode[] }
+)) {
   const { can, loading } = useAuth();
   if (loading) return <ScreenLoader />;
-  return can(code) ? <>{children}</> : <Navigate to="/error/403" replace />;
+  const allowed = anyOf ? anyOf.some(can) : can(code!);
+  return allowed ? <>{children}</> : <Navigate to="/error/403" replace />;
 }
-
