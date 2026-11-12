@@ -82,9 +82,8 @@ export function AdminCustomersPage() {
     canUnlockOrEditUser,
     canDeleteAccount,
   } = usePermission();
-  const { user, isAdmin, hasRole } = useAuth();
+  const { isAdmin, hasRole } = useAuth();
   const isManager = hasRole('MANAGER');
-  const currentUserId = user?.id;
   const [statusAction, setStatusAction] = useState<{
     account: AccountListItem;
     status: 'LOCKED' | 'ACTIVE';

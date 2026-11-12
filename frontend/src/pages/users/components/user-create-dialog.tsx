@@ -9,7 +9,6 @@ import {
   CreditCard,
   Eye,
   EyeOff,
-  Image as ImageIcon,
   Landmark,
   Loader2,
   MapPin,

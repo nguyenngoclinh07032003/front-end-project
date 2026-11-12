@@ -53,7 +53,6 @@ export function ProcedureProgressCard({
               {svc.steps.map((step) => {
                 const isDone = step.status === 'DONE';
                 const isSkipped = step.status === 'SKIPPED';
-                const isPending = step.status === 'PENDING';
 
                 return (
                   <div

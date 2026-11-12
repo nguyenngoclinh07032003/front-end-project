@@ -11,17 +11,12 @@ import {
 } from '@tanstack/react-table';
 import {
   AlertTriangle,
-  Edit,
-  Eye,
   KeyRound,
   Loader2,
   Mail,
-  MoreHorizontal,
   Phone,
-  Power,
   RefreshCw,
   Search,
-  ShieldCheck,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -31,13 +26,6 @@ import { Card, CardFooter, CardTable } from '@/components/ui/card';
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
 import { DataGridTable } from '@/components/ui/data-grid-table';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import {

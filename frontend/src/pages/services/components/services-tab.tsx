@@ -2,13 +2,9 @@ import { useState } from 'react';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import type { AdminServiceListItem } from '@/schemas/service.schemas';
 import {
-  Ban,
   ChevronLeft,
   ChevronRight,
   Download,
-  Eye,
-  MoreHorizontal,
-  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -21,12 +17,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -140,7 +130,6 @@ export function ServicesTab() {
 
   const [action, setAction] = useState<ServiceAction>();
   const [detailId, setDetailId] = useState<string | number>();
-  const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
 
   const services = useServicesQuery(
@@ -168,7 +157,6 @@ export function ServicesTab() {
 
   async function editService(item: AdminServiceListItem) {
     if (!managementAllowed) return;
-    setDetailLoading(true);
     setDetailError('');
     try {
       const fullDetail = await servicesApi.detail(item.service_id);
@@ -178,8 +166,6 @@ export function ServicesTab() {
       });
     } catch (error) {
       setDetailError(parseApiError(error).message);
-    } finally {
-      setDetailLoading(false);
     }
   }
 

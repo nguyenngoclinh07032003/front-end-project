@@ -2,12 +2,8 @@ import { useState } from 'react';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import type { CategoryListItem } from '@/schemas/service-category.schemas';
 import {
-  Ban,
   ChevronLeft,
   ChevronRight,
-  Eye,
-  MoreHorizontal,
-  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -18,12 +14,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -95,7 +85,6 @@ export function ServiceCategoriesTab() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [action, setAction] = useState<ServiceAction>();
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const categories = useServiceCategoriesQuery(
@@ -124,7 +113,6 @@ export function ServiceCategoriesTab() {
 
   async function edit(item: CategoryListItem) {
     if (!canManageCategories) return;
-    setLoading(true);
     setError('');
     try {
       const detail = await servicesApi.categoryDetail(item.category_id);
@@ -134,8 +122,6 @@ export function ServiceCategoriesTab() {
       });
     } catch (e) {
       setError(parseApiError(e).message);
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -425,7 +411,9 @@ export function ServiceCategoriesTab() {
                     </Badge>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                    {new Date(item.updated_at).toLocaleDateString('vi-VN')}
+                    {item.updated_at
+                      ? new Date(item.updated_at).toLocaleDateString('vi-VN')
+                      : '—'}
                   </TableCell>
                 </TableRow>
               ))

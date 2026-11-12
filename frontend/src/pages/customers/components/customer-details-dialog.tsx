@@ -54,8 +54,14 @@ export function CustomerDetailsDialog({
     staleTime: 0,
     meta: { handleErrorLocally: true },
   });
-  const account = detail.data?.account;
   const profile = detail.data?.profile;
+  const account: AccountListItem | undefined = detail.data?.account
+    ? {
+        ...detail.data.account,
+        full_name: profile?.full_name ?? null,
+        phone: profile?.phone ?? null,
+      }
+    : undefined;
   const labels = {
     ACTIVE: 'Hoạt động',
     LOCKED: 'Đã khóa',

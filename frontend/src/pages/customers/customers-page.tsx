@@ -367,7 +367,6 @@ export function ShopCustomersPage() {
               }
             />
           }
-          tableLayout={{ headerBackground: true, rowBorder: true, headerBorder: true }}
         >
           <Card className="border border-border shadow-xs">
             <CardHeader className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
