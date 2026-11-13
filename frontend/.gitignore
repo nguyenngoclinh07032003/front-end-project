@@ -8,7 +8,7 @@ dist/
 dist-ssr/
 build/
 *.local
-
+docs
 # Environment variables
 .env
 .env.production
@@ -39,8 +39,6 @@ lerna-debug.log*
 *.sw?
 *.sublime-workspace
 *.sublime-project
-
-*.md
 
 
 # OS generated files

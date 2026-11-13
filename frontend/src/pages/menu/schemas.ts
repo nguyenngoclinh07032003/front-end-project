@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeMenuIcon } from './menu-icons';
 
 const baseMenuItemShape = {
   type: z.enum(['item', 'heading', 'separator']).default('item'),
@@ -14,7 +15,14 @@ const baseMenuItemShape = {
     .max(255, 'Path cannot exceed 255 characters')
     .optional()
     .default(''),
-  icon: z.string().nullable().optional(),
+  icon: z
+    .string()
+    .nullable()
+    .optional()
+    .refine(
+      (value) => !value?.trim() || normalizeMenuIcon(value) !== null,
+      'Chọn biểu tượng Lucide hợp lệ, ví dụ: layout-dashboard.',
+    ),
   badge: z
     .string()
     .max(50, 'Badge cannot exceed 50 characters')

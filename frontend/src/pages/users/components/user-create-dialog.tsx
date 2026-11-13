@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -13,10 +13,13 @@ import {
   Loader2,
   MapPin,
   Phone,
+  Plus,
   ShieldAlert,
+  Sparkles,
   Upload,
   UserPlus,
   Wand2,
+  Wrench,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,6 +27,7 @@ import { parseApiError } from '@/lib/api-error';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
 import {
   Dialog,
   DialogBody,
@@ -80,6 +84,26 @@ function generateStrongPassword(): string {
     .join('');
 }
 
+const DEFAULT_PRESET_SPECIALTIES = [
+  'Điều hòa - Máy lạnh',
+  'Tủ lạnh - Tủ đông',
+  'Máy giặt - Máy sấy',
+  'Bình nóng lạnh',
+  'Lò vi sóng - Bếp từ',
+  'Điện nước gia dụng',
+  'Bảo dưỡng & Vệ sinh thiết bị',
+];
+
+export function isTechnicianRoleName(name?: string | null): boolean {
+  if (!name) return false;
+  const lower = name.toLowerCase();
+  return (
+    lower.includes('technician') ||
+    lower.includes('kỹ thuật viên') ||
+    lower.includes('thợ')
+  );
+}
+
 export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
   // Form fields
   const [username, setUsername] = useState('');
@@ -93,6 +117,10 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
   const [positionId, setPositionId] = useState<string>('');
   const [hireDate, setHireDate] = useState('');
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
+
+  // Technician Specialties
+  const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
+  const [customSpecialtyInput, setCustomSpecialtyInput] = useState('');
 
   // Profile fields (Thông tin cá nhân)
   const [phone, setPhone] = useState('');
@@ -120,6 +148,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     username: string;
     password: string;
     fullName: string;
+    specialties?: string[];
   } | null>(null);
 
   const { isCopied, copyToClipboard } = useCopyToClipboard({
@@ -157,6 +186,50 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
       setEmployeeCode(nextEmpCodeData.code);
     }
   }, [open, isLoadingNextCode, nextEmpCodeData?.code, hasCustomEmployeeCode]);
+
+  // Check if any selected role is Technician
+  const isTechnicianSelected = selectedRoleIds.some((id) => {
+    const role = roles.find((r) => r.id === id);
+    return role ? isTechnicianRoleName(role.name) : false;
+  });
+
+  // Query active service categories for smart specialty suggestions
+  const { data: activeCategories } = useActiveCategoriesQuery(
+    open && isTechnicianSelected,
+  );
+
+  const availableSpecialties = useMemo(() => {
+    const set = new Set<string>(DEFAULT_PRESET_SPECIALTIES);
+    if (activeCategories && Array.isArray(activeCategories)) {
+      activeCategories.forEach((cat: any) => {
+        if (cat.name) set.add(cat.name);
+      });
+    }
+    return Array.from(set);
+  }, [activeCategories]);
+
+  const handleToggleSpecialty = (spec: string) => {
+    setSelectedSpecialties((prev) =>
+      prev.includes(spec) ? prev.filter((s) => s !== spec) : [...prev, spec],
+    );
+  };
+
+  const handleAddCustomSpecialty = () => {
+    const trimmed = customSpecialtyInput.trim();
+    if (!trimmed) return;
+    if (!selectedSpecialties.includes(trimmed)) {
+      setSelectedSpecialties((prev) => [...prev, trimmed]);
+    }
+    setCustomSpecialtyInput('');
+  };
+
+  const handleSelectAllSpecialties = () => {
+    setSelectedSpecialties([...availableSpecialties]);
+  };
+
+  const handleClearAllSpecialties = () => {
+    setSelectedSpecialties([]);
+  };
 
   const handleRefreshEmployeeCode = async () => {
     const res = await refetchNextEmpCode();
@@ -225,6 +298,8 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     setPositionId('');
     setHireDate('');
     setSelectedRoleIds([]);
+    setSelectedSpecialties([]);
+    setCustomSpecialtyInput('');
 
     setPhone('');
     setAvatarUrl('');
@@ -291,6 +366,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
       hireDate: hireDate.trim() || undefined,
       employmentStatus: 'active',
       roleIds: selectedRoleIds,
+      specialties: isTechnicianSelected ? selectedSpecialties : [],
       profile,
     });
 
@@ -393,7 +469,53 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
       };
 
       await createMutation.mutateAsync({ dto: payload, file: avatarFile });
-      toast.success('Employee account created successfully!');
+
+      // If technician, sync to local mock technician storage for Dispatch & Scheduling
+      if (isTechnicianSelected) {
+        try {
+          const STORAGE_KEY = 'hrmss_mock_technicians_v1';
+          const rawTechs = localStorage.getItem(STORAGE_KEY);
+          const currentTechs = rawTechs ? JSON.parse(rawTechs) : [];
+          const newTech = {
+            id: `tech_${Date.now()}`,
+            name: fullName.trim(),
+            employeeCode:
+              employeeCode.trim() || `KTV-${Math.floor(100 + Math.random() * 900)}`,
+            avatar: avatarPreview || 'media/avatars/300-1.png',
+            phone: phone.trim() || '—',
+            email: email.trim(),
+            status: 'AVAILABLE',
+            specialties:
+              selectedSpecialties.length > 0
+                ? selectedSpecialties
+                : ['Điều hòa - Máy lạnh'],
+            rating: 5.0,
+            completedJobs: 0,
+            currentLocation: {
+              district: address.includes('Quận')
+                ? address.split(',')[0].trim()
+                : 'Quận Cầu Giấy',
+              address: address.trim() || 'Hà Nội',
+              lat: 21.0285,
+              lng: 105.8542,
+            },
+            shift: {
+              name: 'Ca hành chính',
+              startTime: '08:00',
+              endTime: '17:30',
+            },
+            maxDailyCapacity: 4,
+            assignedJobsCount: 0,
+            assignedAppointments: [],
+          };
+          currentTechs.push(newTech);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(currentTechs));
+        } catch (syncErr) {
+          console.warn('Failed to sync new technician to mock storage', syncErr);
+        }
+      }
+
+      toast.success('Tạo tài khoản nhân viên thành công!');
       onSuccess?.();
 
       // Show credentials summary dialog so admin can copy credentials
@@ -401,6 +523,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         username: username.trim(),
         password,
         fullName: fullName.trim(),
+        specialties: isTechnicianSelected ? selectedSpecialties : undefined,
       });
     } catch (e) {
       const error = parseApiError(
@@ -423,6 +546,9 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         setErrorMsg(
           'Duplicate information detected. Please check the highlighted fields.',
         );
+      } else if (error.errors && Object.keys(error.errors).length > 0) {
+        setFieldErrors(error.errors);
+        setErrorMsg('Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường được đánh dấu.');
       } else {
         setErrorMsg(error.message);
       }
@@ -484,6 +610,24 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                   Yêu cầu khi đăng nhập lần đầu
                 </span>
               </div>
+              {createdSummary.specialties && createdSummary.specialties.length > 0 && (
+                <div className="flex flex-col gap-1.5 py-1 pt-2 border-t border-border/50">
+                  <span className="text-muted-foreground font-sans flex items-center gap-1.5">
+                    <Wrench className="size-3.5 text-primary" />
+                    Chuyên môn Kỹ thuật viên:
+                  </span>
+                  <div className="flex flex-wrap gap-1 font-sans">
+                    {createdSummary.specialties.map((spec) => (
+                      <span
+                        key={spec}
+                        className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium border border-primary/20"
+                      >
+                        {spec}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
@@ -1099,6 +1243,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                         {roles.map((role) => {
                           const isSelected = selectedRoleIds.includes(role.id);
+                          const isTech = isTechnicianRoleName(role.name);
                           return (
                             <div
                               key={role.id}
@@ -1119,8 +1264,13 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                                 {isSelected && <Check className="size-3" />}
                               </div>
                               <div className="flex flex-col">
-                                <span className="font-medium text-foreground">
+                                <span className="font-medium text-foreground flex items-center gap-1.5">
                                   {formatRoleName(role.name)}
+                                  {isTech && (
+                                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-medium border border-amber-500/20">
+                                      Kỹ thuật viên
+                                    </span>
+                                  )}
                                 </span>
                                 {role.description && (
                                   <span className="text-[10px] text-muted-foreground line-clamp-1">
@@ -1131,6 +1281,125 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                             </div>
                           );
                         })}
+                      </div>
+                    )}
+
+                    {/* Technician Specialties Selection Box */}
+                    {isTechnicianSelected && (
+                      <div className="mt-3 p-3.5 rounded-xl border border-primary/30 bg-primary/5 space-y-3 animate-in fade-in-50 duration-200">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <div className="flex items-center gap-2">
+                            <div className="size-6 rounded-md bg-primary/20 text-primary flex items-center justify-center shrink-0">
+                              <Wrench className="size-3.5" />
+                            </div>
+                            <div>
+                              <h5 className="text-xs font-semibold text-foreground flex items-center gap-2">
+                                Chuyên môn Kỹ thuật viên (Specialties)
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/20 text-primary font-medium">
+                                  {selectedSpecialties.length} đã chọn
+                                </span>
+                              </h5>
+                              <p className="text-[11px] text-muted-foreground">
+                                Chỉ định mảng dịch vụ và thiết bị thợ có tay nghề phụ trách để phục vụ điều phối lịch hẹn.
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 ms-auto">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-6 text-[11px] px-2"
+                              onClick={handleSelectAllSpecialties}
+                            >
+                              Chọn tất cả
+                            </Button>
+                            {selectedSpecialties.length > 0 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 text-[11px] px-2 text-muted-foreground hover:text-destructive"
+                                onClick={handleClearAllSpecialties}
+                              >
+                                Bỏ chọn
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Preset Chips */}
+                        <div className="flex flex-wrap gap-1.5">
+                          {availableSpecialties.map((spec) => {
+                            const isChosen = selectedSpecialties.includes(spec);
+                            return (
+                              <button
+                                key={spec}
+                                type="button"
+                                onClick={() => handleToggleSpecialty(spec)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
+                                  isChosen
+                                    ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                                    : 'bg-background hover:bg-muted/80 text-foreground border-border'
+                                }`}
+                              >
+                                {isChosen && <Check className="size-3 shrink-0" />}
+                                <span>{spec}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Custom Specialty Input */}
+                        <div className="flex items-center gap-2 pt-1">
+                          <Input
+                            value={customSpecialtyInput}
+                            onChange={(e) => setCustomSpecialtyInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleAddCustomSpecialty();
+                              }
+                            }}
+                            placeholder="Thêm chuyên môn khác (vd: Sửa khóa vân tay, Bơm ga máy lạnh...)"
+                            className="h-8 text-xs bg-background"
+                            disabled={isSubmitting}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs gap-1 shrink-0 px-3 font-medium"
+                            onClick={handleAddCustomSpecialty}
+                            disabled={!customSpecialtyInput.trim() || isSubmitting}
+                          >
+                            <Plus className="size-3" />
+                            Thêm
+                          </Button>
+                        </div>
+
+                        {/* Selected tags display */}
+                        {selectedSpecialties.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-primary/10">
+                            <span className="text-[11px] text-muted-foreground me-1 font-medium">Đã chọn:</span>
+                            {selectedSpecialties.map((s) => (
+                              <span
+                                key={s}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/15 text-primary text-[11px] font-medium"
+                              >
+                                {s}
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleSpecialty(s)}
+                                  className="hover:text-destructive cursor-pointer"
+                                  title="Xóa chuyên môn"
+                                >
+                                  <X className="size-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

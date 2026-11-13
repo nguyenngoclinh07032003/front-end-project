@@ -1,8 +1,8 @@
 import { AdminMenuItem } from './types';
 
 export interface FlattenedItem {
-  id: number;
-  parentId: number | null;
+  id: string | number;
+  parentId: string | number | null;
   depth: number; // 1, 2, or 3
   index: number;
   item: AdminMenuItem;
@@ -16,7 +16,7 @@ export interface FlattenedItem {
 export function flattenTree(
   items: AdminMenuItem[],
   depth: number = 1,
-  collapsedIds: Set<number> = new Set(),
+  collapsedIds: Set<string | number> = new Set(),
 ): FlattenedItem[] {
   const result: FlattenedItem[] = [];
 
@@ -33,7 +33,12 @@ export function flattenTree(
       childCount: children.length,
     });
 
-    if (children.length > 0 && !collapsedIds.has(item.id)) {
+    const isCollapsed =
+      collapsedIds.has(item.id) ||
+      collapsedIds.has(String(item.id)) ||
+      collapsedIds.has(Number(item.id));
+
+    if (children.length > 0 && !isCollapsed) {
       result.push(...flattenTree(children, depth + 1, collapsedIds));
     }
   }
@@ -46,10 +51,10 @@ export function flattenTree(
  */
 export function findItemInTree(
   items: AdminMenuItem[],
-  id: number,
+  id: string | number,
 ): AdminMenuItem | null {
   for (const item of items) {
-    if (item.id === id) return item;
+    if (String(item.id) === String(id)) return item;
     if (item.children && item.children.length > 0) {
       const found = findItemInTree(item.children, id);
       if (found) return found;
@@ -61,8 +66,8 @@ export function findItemInTree(
 /**
  * Gets all descendant IDs of a node (children, grandchildren, etc.).
  */
-export function getDescendantIds(item: AdminMenuItem): number[] {
-  const ids: number[] = [];
+export function getDescendantIds(item: AdminMenuItem): (string | number)[] {
+  const ids: (string | number)[] = [];
   if (!item.children || item.children.length === 0) return ids;
 
   for (const child of item.children) {
@@ -87,12 +92,12 @@ export function getSubtreeHeight(item: AdminMenuItem): number {
  */
 export function wouldCauseCycle(
   item: AdminMenuItem,
-  targetParentId: number | null,
+  targetParentId: string | number | null,
 ): boolean {
-  if (targetParentId === null) return false;
-  if (targetParentId === item.id) return true;
+  if (targetParentId === null || targetParentId === undefined) return false;
+  if (String(targetParentId) === String(item.id)) return true;
   const descendantIds = getDescendantIds(item);
-  return descendantIds.includes(targetParentId);
+  return descendantIds.some((id) => String(id) === String(targetParentId));
 }
 
 /**
@@ -112,7 +117,7 @@ export interface ProjectedPosition {
   depth: number;
   maxDepth: number;
   minDepth: number;
-  parentId: number | null;
+  parentId: string | number | null;
 }
 
 /**
@@ -125,13 +130,13 @@ export interface ProjectedPosition {
  */
 export function getProjection(
   items: FlattenedItem[],
-  activeId: number,
-  overId: number,
+  activeId: string | number,
+  overId: string | number,
   dragOffset: number,
   indentationWidth: number = 24,
 ): ProjectedPosition | null {
-  const activeIndex = items.findIndex((i) => i.id === activeId);
-  const overIndex = items.findIndex((i) => i.id === overId);
+  const activeIndex = items.findIndex((i) => String(i.id) === String(activeId));
+  const overIndex = items.findIndex((i) => String(i.id) === String(overId));
 
   if (activeIndex === -1 || overIndex === -1) return null;
 
@@ -164,7 +169,7 @@ export function getProjection(
   if (projectedDepth > maxDepth) projectedDepth = maxDepth;
   if (projectedDepth < minDepth) projectedDepth = minDepth;
 
-  let parentId: number | null = null;
+  let parentId: string | number | null = null;
   if (projectedDepth === 1) {
     parentId = null;
   } else if (previousItem && projectedDepth === previousItem.depth + 1) {
@@ -195,15 +200,19 @@ export function getProjection(
  */
 export function calculateReorderPayload(
   flatItems: FlattenedItem[],
-  activeId: number,
-  newParentId: number | null,
+  activeId: string | number,
+  newParentId: string | number | null,
   originalTree: AdminMenuItem[],
-): { id: number; parentId: number | null; sortOrder: number }[] {
+): { id: string | number; parentId: string | number | null; sortOrder: number }[] {
   const originalItem = findItemInTree(originalTree, activeId);
-  const oldParentId = originalItem ? originalItem.parentId : null;
+  const oldParentKey =
+    originalItem?.parentId == null ? null : String(originalItem.parentId);
+  const targetParentKey = newParentId == null ? null : String(newParentId);
 
   // Siblings in destination parent in their new order
-  const newSiblings = flatItems.filter((f) => f.parentId === newParentId);
+  const newSiblings = flatItems.filter(
+    (f) => (f.parentId == null ? null : String(f.parentId)) === targetParentKey,
+  );
   const newSiblingPayload = newSiblings.map((s, idx) => ({
     id: s.id,
     parentId: newParentId,
@@ -211,19 +220,20 @@ export function calculateReorderPayload(
   }));
 
   // If parent didn't change, only destination siblings were reordered
-  if (oldParentId === newParentId) {
+  if (oldParentKey === targetParentKey) {
     return newSiblingPayload;
   }
 
   // If parent changed, also renumber remaining siblings in the source parent
-  const oldSiblings = flatItems.filter((f) => f.parentId === oldParentId);
+  const oldSiblings = flatItems.filter(
+    (f) => (f.parentId == null ? null : String(f.parentId)) === oldParentKey,
+  );
   const oldSiblingPayload = oldSiblings.map((s, idx) => ({
     id: s.id,
-    parentId: oldParentId,
+    parentId: originalItem ? originalItem.parentId : null,
     sortOrder: (idx + 1) * 10,
   }));
 
-  // Both sets are disjoint because oldParentId !== newParentId
   return [...oldSiblingPayload, ...newSiblingPayload];
 }
 

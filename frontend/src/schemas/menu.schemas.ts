@@ -2,28 +2,60 @@ import { z } from 'zod';
 import { IdSchema } from './common.schemas';
 
 // --- Sidebar Menu Schemas (GET /menu) ---
-const MenuNodeBaseSchema = z.object({
-  key: z.string(),
-  title: z.string().optional(),
-  heading: z.string().optional(),
-  separator: z.literal(true).optional(),
-  path: z.string().optional(),
-  icon: z.string().optional(),
-  badge: z.string().optional(),
-  badgeVariant: z.string().optional(),
-  isExternal: z.literal(true).optional(),
-  collapse: z.literal(true).optional(),
-  collapseTitle: z.string().optional(),
-  expandTitle: z.string().optional(),
+const RawMenuNodeBase = z.object({
+  key: z.union([z.string(), z.number()]).transform(String),
+  title: z.string().nullish(),
+  heading: z.string().nullish(),
+  separator: z.union([z.boolean(), z.number(), z.string()]).nullish(),
+  path: z.string().nullish(),
+  icon: z.string().nullish(),
+  badge: z.string().nullish(),
+  badgeVariant: z.string().nullish(),
+  badge_variant: z.string().nullish(),
+  isExternal: z.union([z.boolean(), z.number(), z.string()]).nullish(),
+  is_external: z.union([z.boolean(), z.number(), z.string()]).nullish(),
+  collapse: z.union([z.boolean(), z.number(), z.string()]).nullish(),
+  is_collapse: z.union([z.boolean(), z.number(), z.string()]).nullish(),
+  isCollapse: z.union([z.boolean(), z.number(), z.string()]).nullish(),
+  collapseTitle: z.string().nullish(),
+  collapse_title: z.string().nullish(),
+  expandTitle: z.string().nullish(),
+  expand_title: z.string().nullish(),
 });
 
-export type MenuNode = z.infer<typeof MenuNodeBaseSchema> & {
+export type MenuNode = {
+  key: string;
+  title?: string;
+  heading?: string;
+  separator?: boolean;
+  path?: string;
+  icon?: string;
+  badge?: string;
+  badgeVariant?: string;
+  isExternal?: boolean;
+  collapse?: boolean;
+  collapseTitle?: string;
+  expandTitle?: string;
   children?: MenuNode[];
 };
 
-export const MenuNodeSchema: z.ZodType<MenuNode> = MenuNodeBaseSchema.extend({
-  children: z.lazy(() => z.array(MenuNodeSchema)).optional(),
-});
+export const MenuNodeSchema: z.ZodType<MenuNode> = RawMenuNodeBase.extend({
+  children: z.lazy(() => z.array(MenuNodeSchema)).nullish(),
+}).transform((raw) => ({
+  key: raw.key,
+  title: raw.title ?? undefined,
+  heading: raw.heading ?? undefined,
+  separator: Boolean(raw.separator),
+  path: raw.path ?? undefined,
+  icon: raw.icon ?? undefined,
+  badge: raw.badge ?? undefined,
+  badgeVariant: raw.badgeVariant ?? raw.badge_variant ?? undefined,
+  isExternal: Boolean(raw.isExternal ?? raw.is_external),
+  collapse: Boolean(raw.collapse ?? raw.isCollapse ?? raw.is_collapse),
+  collapseTitle: raw.collapseTitle ?? raw.collapse_title ?? undefined,
+  expandTitle: raw.expandTitle ?? raw.expand_title ?? undefined,
+  children: raw.children && raw.children.length > 0 ? raw.children : undefined,
+}));
 
 export const MenuTreeSchema = z.array(MenuNodeSchema);
 

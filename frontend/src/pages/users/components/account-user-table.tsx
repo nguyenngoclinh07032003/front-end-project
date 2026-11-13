@@ -419,7 +419,7 @@ export function AccountUserTable() {
                     <DropdownMenuItem
                       onClick={() => setResetPasswordUser(user)}
                     >
-                      <KeyRound className="size-4 mr-2" /> Reset Password
+                      <KeyRound className="size-4 mr-2" /> Đặt lại mật khẩu
                     </DropdownMenuItem>
                   )}
 

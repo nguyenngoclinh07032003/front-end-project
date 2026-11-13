@@ -43,16 +43,19 @@ export function toMenuForm(row: MenuAdminNode | MenuAdminRow): MenuFormValues {
 }
 
 export function useCreateMenuItem() {
-  const invalidate = useInvalidate();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (dto: MenuPayload) => menusApi.create(dto),
-    onSuccess: () => invalidate(queryKeys.menus.all),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: queryKeys.menus.all });
+      await qc.refetchQueries({ queryKey: queryKeys.menus.all });
+    },
     meta: LOCAL_ERROR_META,
   });
 }
 
 export function useUpdateMenuItem() {
-  const invalidate = useInvalidate();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({
       id,
@@ -61,29 +64,37 @@ export function useUpdateMenuItem() {
       id: string | number;
       dto: MenuPayload;
     }) => menusApi.update(id, dto),
-    onSuccess: () => invalidate(queryKeys.menus.all),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: queryKeys.menus.all });
+      await qc.refetchQueries({ queryKey: queryKeys.menus.all });
+    },
     meta: LOCAL_ERROR_META,
   });
 }
 
 export function useReorderMenu() {
-  const invalidate = useInvalidate();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (items: MenuOrderItem[]) => menusApi.reorder(items),
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: queryKeys.menus.list({ scope: 'admin' }) });
     },
-    onSettled: () => invalidate(queryKeys.menus.all),
+    onSettled: async () => {
+      await qc.invalidateQueries({ queryKey: queryKeys.menus.all });
+      await qc.refetchQueries({ queryKey: queryKeys.menus.all });
+    },
     meta: LOCAL_ERROR_META,
   });
 }
 
 export function useDeleteMenuItem() {
-  const invalidate = useInvalidate();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string | number) => menusApi.remove(id),
-    onSettled: () => invalidate(queryKeys.menus.all),
+    onSettled: async () => {
+      await qc.invalidateQueries({ queryKey: queryKeys.menus.all });
+      await qc.refetchQueries({ queryKey: queryKeys.menus.all });
+    },
     meta: LOCAL_ERROR_META,
   });
 }

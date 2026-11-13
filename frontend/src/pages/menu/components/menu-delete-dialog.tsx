@@ -34,18 +34,18 @@ export function MenuDeleteDialog({ item, open, onOpenChange, onConfirmDelete, on
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete Menu Item</DialogTitle>
+          <DialogTitle>Xóa mục menu</DialogTitle>
           <DialogDescription>
-            Are you sure you want to delete item "{item.title || item.key}"? This action cannot be undone.
+            Bạn có chắc chắn muốn xóa mục "{item.title || item.key}"? Thao tác này không thể hoàn tác.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3 py-2 text-xs">
-          <p>If you just want to temporarily hide this item, select <b>Hide from menu only</b> instead of deleting permanently.</p>
+          <p>Nếu bạn chỉ muốn ẩn tạm thời mục này, hãy chọn <b>Chỉ ẩn khỏi menu</b> thay vì xóa vĩnh viễn.</p>
         </div>
         <DialogFooter className="flex gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="secondary" onClick={handleDeactivate}>Hide from menu only</Button>
-          <Button variant="destructive" onClick={handleConfirm}>Delete Permanently</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Hủy</Button>
+          <Button variant="secondary" onClick={handleDeactivate}>Chỉ ẩn khỏi menu</Button>
+          <Button variant="destructive" onClick={handleConfirm}>Xóa vĩnh viễn</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

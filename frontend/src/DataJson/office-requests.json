@@ -1,0 +1,406 @@
+[
+  {
+    "request_id": 41,
+    "request_code": "REQ-20261112-001",
+    "request_type": "STANDARD",
+    "request_source": "HOTLINE",
+    "request_status": "PENDING_PAYMENT",
+    "status_label": "Sửa xong · chờ kiểm tra và thanh toán",
+    "original_request_id": null,
+    "customer": {
+      "customer_id": 7,
+      "customer_name": "Bà Đặng Mai Phương",
+      "has_account": false
+    },
+    "contact_name": "Bà Đặng Mai Phương",
+    "contact_phone": "0982998811",
+    "address_text": "Phòng 1204 Tòa R1, Royal City, 72 Nguyễn Trãi, Quận Thanh Xuân, Hà Nội",
+    "preferred_time": "2026-11-13T08:30:00.000Z",
+    "preferred_time_end": "2026-11-13T10:00:00.000Z",
+    "problem_description": "Điều hòa Daikin không mát, quạt dàn lạnh kêu to",
+    "assigned_technician": {
+      "technician_id": 1,
+      "technician_name": "Nguyễn Văn Hùng",
+      "technician_code": "KTV-001",
+      "phone": "0987112233"
+    },
+    "bill": {
+      "booked_amount": 300000,
+      "quotation_total": 450000,
+      "supplemental_total": 150000,
+      "external_purchase_total": 150000,
+      "voucher_discount_amount": 0,
+      "amount_due": 450000,
+      "paid_amount": 0,
+      "remaining_amount": 450000,
+      "payment_status": "UNPAID"
+    },
+    "quotations": [
+      {
+        "quotation_id": 101,
+        "type": "INITIAL",
+        "status": "APPROVED",
+        "items": [
+          {
+            "quotation_item_id": 201,
+            "item_type": "SERVICE",
+            "description_snapshot": "Bảo dưỡng & nạp gas điều hòa Daikin Inverter",
+            "quantity": 1,
+            "unit_price": "300000.00",
+            "is_external_purchase": false,
+            "receipt_attachment_id": null
+          }
+        ]
+      },
+      {
+        "quotation_id": 102,
+        "type": "SUPPLEMENTAL",
+        "status": "APPROVED",
+        "items": [
+          {
+            "quotation_item_id": 202,
+            "item_type": "MATERIAL",
+            "description_snapshot": "Tụ kích quạt dàn lạnh 2.5uF mua ngoài",
+            "quantity": 1,
+            "unit_price": "150000.00",
+            "is_external_purchase": true,
+            "receipt_attachment_id": 812
+          }
+        ]
+      }
+    ],
+    "timeline": [
+      { "status": "RECEIVED", "time": "2026-11-12T14:00:00.000Z", "changed_by": "NV Tổng đài" },
+      { "status": "ASSIGNED", "time": "2026-11-12T14:30:00.000Z", "changed_by": "Hệ thống" },
+      { "status": "IN_PROGRESS", "time": "2026-11-13T08:35:00.000Z", "changed_by": "KTV Nguyễn Văn Hùng" },
+      { "status": "DIAGNOSED_PENDING_QUOTATION", "time": "2026-11-13T08:50:00.000Z", "changed_by": "KTV Nguyễn Văn Hùng" },
+      { "status": "READY_FOR_REPAIR", "time": "2026-11-13T08:55:00.000Z", "changed_by": "Khách hàng duyệt" },
+      { "status": "PENDING_PAYMENT", "time": "2026-11-13T09:45:00.000Z", "changed_by": "KTV Nguyễn Văn Hùng (Nộp biên bản)" }
+    ],
+    "created_at": "2026-11-12T14:00:00.000Z",
+    "updated_at": "2026-11-13T09:45:00.000Z"
+  },
+  {
+    "request_id": 42,
+    "request_code": "REQ-20261112-002",
+    "request_type": "STANDARD",
+    "request_source": "APP",
+    "request_status": "READY_FOR_ACCEPTANCE",
+    "status_label": "Đã thanh toán · chờ nghiệm thu",
+    "original_request_id": null,
+    "customer": {
+      "customer_id": 8,
+      "customer_name": "Ông Hoàng Văn Thái",
+      "has_account": true
+    },
+    "contact_name": "Ông Hoàng Văn Thái",
+    "contact_phone": "0915667889",
+    "address_text": "Số 26 Ngõ 165 Cầu Giấy, Quận Cầu Giấy, Hà Nội",
+    "preferred_time": "2026-11-13T13:30:00.000Z",
+    "preferred_time_end": "2026-11-13T15:30:00.000Z",
+    "problem_description": "Tủ lạnh Hitachi không đông đá, ngăn mát không lạnh",
+    "assigned_technician": {
+      "technician_id": 1,
+      "technician_name": "Nguyễn Văn Hùng",
+      "technician_code": "KTV-001",
+      "phone": "0987112233"
+    },
+    "bill": {
+      "booked_amount": 400000,
+      "quotation_total": 400000,
+      "supplemental_total": 0,
+      "external_purchase_total": 0,
+      "voucher_discount_amount": 50000,
+      "amount_due": 350000,
+      "paid_amount": 350000,
+      "remaining_amount": 0,
+      "payment_status": "PAID"
+    },
+    "quotations": [
+      {
+        "quotation_id": 103,
+        "type": "INITIAL",
+        "status": "APPROVED",
+        "items": [
+          {
+            "quotation_item_id": 203,
+            "item_type": "SERVICE",
+            "description_snapshot": "Sửa tủ lạnh Hitachi không đông đá (Thay cảm biến âm)",
+            "quantity": 1,
+            "unit_price": "400000.00",
+            "is_external_purchase": false,
+            "receipt_attachment_id": null
+          }
+        ]
+      }
+    ],
+    "timeline": [
+      { "status": "RECEIVED", "time": "2026-11-12T15:00:00.000Z", "changed_by": "Khách hàng" },
+      { "status": "ASSIGNED", "time": "2026-11-12T15:05:00.000Z", "changed_by": "Hệ thống" },
+      { "status": "READY_FOR_ACCEPTANCE", "time": "2026-11-13T15:10:00.000Z", "changed_by": "Khách đã chuyển khoản VietQR đủ 350.000đ" }
+    ],
+    "created_at": "2026-11-12T15:00:00.000Z",
+    "updated_at": "2026-11-13T15:10:00.000Z"
+  },
+  {
+    "request_id": 43,
+    "request_code": "REQ-20261112-003",
+    "request_type": "STANDARD",
+    "request_source": "HOTLINE",
+    "request_status": "PARTIALLY_PAID_RECEIVABLE",
+    "status_label": "Đã trả một phần · còn thiếu tiền",
+    "original_request_id": null,
+    "customer": {
+      "customer_id": 9,
+      "customer_name": "Chị Lê Thúy Hằng",
+      "has_account": false
+    },
+    "contact_name": "Chị Lê Thúy Hằng",
+    "contact_phone": "0904551234",
+    "address_text": "15 Huỳnh Thúc Kháng, Quận Đống Đa, Hà Nội",
+    "preferred_time": "2026-11-13T08:00:00.000Z",
+    "preferred_time_end": "2026-11-13T09:30:00.000Z",
+    "problem_description": "Máy giặt Electrolux báo lỗi E20, không xả được nước",
+    "assigned_technician": {
+      "technician_id": 2,
+      "technician_name": "Trần Minh Tuấn",
+      "technician_code": "KTV-002",
+      "phone": "0912334455"
+    },
+    "bill": {
+      "booked_amount": 250000,
+      "quotation_total": 450000,
+      "supplemental_total": 200000,
+      "external_purchase_total": 200000,
+      "voucher_discount_amount": 0,
+      "amount_due": 450000,
+      "paid_amount": 250000,
+      "remaining_amount": 200000,
+      "payment_status": "PARTIALLY_PAID"
+    },
+    "quotations": [
+      {
+        "quotation_id": 104,
+        "type": "INITIAL",
+        "status": "APPROVED",
+        "items": [
+          {
+            "quotation_item_id": 204,
+            "item_type": "SERVICE",
+            "description_snapshot": "Sửa bơm xả máy giặt Electrolux",
+            "quantity": 1,
+            "unit_price": "250000.00",
+            "is_external_purchase": false,
+            "receipt_attachment_id": null
+          }
+        ]
+      },
+      {
+        "quotation_id": 105,
+        "type": "SUPPLEMENTAL",
+        "status": "APPROVED",
+        "items": [
+          {
+            "quotation_item_id": 205,
+            "item_type": "MATERIAL",
+            "description_snapshot": "Cụm mô tơ bơm xả chính hãng Electrolux mua ngoài",
+            "quantity": 1,
+            "unit_price": "200000.00",
+            "is_external_purchase": true,
+            "receipt_attachment_id": 813
+          }
+        ]
+      }
+    ],
+    "timeline": [
+      { "status": "RECEIVED", "time": "2026-11-12T11:00:00.000Z", "changed_by": "NV Hotline" },
+      { "status": "ASSIGNED", "time": "2026-11-12T11:05:00.000Z", "changed_by": "Hệ thống" },
+      { "status": "PARTIALLY_PAID_RECEIVABLE", "time": "2026-11-13T09:30:00.000Z", "changed_by": "Khách chuyển khoản thiếu 200.000đ" }
+    ],
+    "created_at": "2026-11-12T11:00:00.000Z",
+    "updated_at": "2026-11-13T09:30:00.000Z"
+  },
+  {
+    "request_id": 44,
+    "request_code": "REQ-20261112-004",
+    "request_type": "STANDARD",
+    "request_source": "APP",
+    "request_status": "RECEIVED",
+    "status_label": "Chờ điều phối kỹ thuật viên",
+    "original_request_id": null,
+    "customer": {
+      "customer_id": 10,
+      "customer_name": "Bà Triệu Thị Tuyết",
+      "has_account": true
+    },
+    "contact_name": "Bà Triệu Thị Tuyết",
+    "contact_phone": "0968332110",
+    "address_text": "Nhà 14 Ngõ 36 Giang Văn Minh, Quận Ba Đình, Hà Nội",
+    "preferred_time": "2026-11-13T09:30:00.000Z",
+    "preferred_time_end": "2026-11-13T11:00:00.000Z",
+    "problem_description": "Điều hòa Panasonic chảy nước vào tường trong phòng ngủ",
+    "assigned_technician": null,
+    "bill": {
+      "booked_amount": 200000,
+      "quotation_total": 200000,
+      "supplemental_total": 0,
+      "external_purchase_total": 0,
+      "voucher_discount_amount": 0,
+      "amount_due": 200000,
+      "paid_amount": 0,
+      "remaining_amount": 200000,
+      "payment_status": "UNPAID"
+    },
+    "quotations": [],
+    "timeline": [
+      { "status": "RECEIVED", "time": "2026-11-13T07:00:00.000Z", "changed_by": "Khách đặt trên App" }
+    ],
+    "created_at": "2026-11-13T07:00:00.000Z",
+    "updated_at": "2026-11-13T07:00:00.000Z"
+  },
+  {
+    "request_id": 45,
+    "request_code": "KP-20261112-005",
+    "request_type": "WARRANTY",
+    "request_source": "REWORK",
+    "request_status": "ASSIGNED",
+    "status_label": "Đơn khắc phục (3 ngày) · Đã phân công",
+    "original_request_id": 35,
+    "customer": {
+      "customer_id": 11,
+      "customer_name": "Anh Đỗ Quốc Trung",
+      "has_account": true
+    },
+    "contact_name": "Anh Đỗ Quốc Trung",
+    "contact_phone": "0945123789",
+    "address_text": "Tầng 5, Số 18 Lê Văn Lương, Quận Thanh Xuân, Hà Nội",
+    "preferred_time": "2026-11-14T09:00:00.000Z",
+    "preferred_time_end": "2026-11-14T11:00:00.000Z",
+    "problem_description": "Khắc phục: Mối nối ống nước âm tường rỉ lại sau 1 ngày hoàn thành đơn gốc REQ-0897",
+    "assigned_technician": {
+      "technician_id": 3,
+      "technician_name": "Lê Hoàng Long",
+      "technician_code": "KTV-003",
+      "phone": "0934556677"
+    },
+    "bill": {
+      "booked_amount": 0,
+      "quotation_total": 0,
+      "supplemental_total": 0,
+      "external_purchase_total": 0,
+      "voucher_discount_amount": 0,
+      "amount_due": 0,
+      "paid_amount": 0,
+      "remaining_amount": 0,
+      "payment_status": "NOTHING_TO_PAY"
+    },
+    "quotations": [],
+    "timeline": [
+      { "status": "RECEIVED", "time": "2026-11-12T16:00:00.000Z", "changed_by": "Văn phòng tạo đơn khắc phục" },
+      { "status": "ASSIGNED", "time": "2026-11-12T16:05:00.000Z", "changed_by": "Cử lại đúng thợ gốc Lê Hoàng Long" }
+    ],
+    "created_at": "2026-11-12T16:00:00.000Z",
+    "updated_at": "2026-11-12T16:05:00.000Z"
+  },
+  {
+    "request_id": 46,
+    "request_code": "REQ-20261111-006",
+    "request_type": "STANDARD",
+    "request_source": "HOTLINE",
+    "request_status": "COMPLETED",
+    "status_label": "Hoàn thành · Đã nghiệm thu",
+    "original_request_id": null,
+    "customer": {
+      "customer_id": 12,
+      "customer_name": "Chị Vũ Thị Mai",
+      "has_account": true
+    },
+    "contact_name": "Chị Vũ Thị Mai",
+    "contact_phone": "0983445667",
+    "address_text": "62 Tôn Đức Thắng, Quận Đống Đa, Hà Nội",
+    "preferred_time": "2026-11-11T15:30:00.000Z",
+    "preferred_time_end": "2026-11-11T16:30:00.000Z",
+    "problem_description": "Sửa bình nóng lạnh Ferroli nhảy rơle chống giật",
+    "assigned_technician": {
+      "technician_id": 2,
+      "technician_name": "Trần Minh Tuấn",
+      "technician_code": "KTV-002",
+      "phone": "0912334455"
+    },
+    "bill": {
+      "booked_amount": 300000,
+      "quotation_total": 300000,
+      "supplemental_total": 0,
+      "external_purchase_total": 0,
+      "voucher_discount_amount": 0,
+      "amount_due": 300000,
+      "paid_amount": 300000,
+      "remaining_amount": 0,
+      "payment_status": "PAID"
+    },
+    "quotations": [
+      {
+        "quotation_id": 106,
+        "type": "INITIAL",
+        "status": "APPROVED",
+        "items": [
+          {
+            "quotation_item_id": 206,
+            "item_type": "SERVICE",
+            "description_snapshot": "Thay rơle chống giật bình nóng lạnh",
+            "quantity": 1,
+            "unit_price": "300000.00",
+            "is_external_purchase": false,
+            "receipt_attachment_id": null
+          }
+        ]
+      }
+    ],
+    "timeline": [
+      { "status": "RECEIVED", "time": "2026-11-11T14:00:00.000Z", "changed_by": "Khách đặt" },
+      { "status": "COMPLETED", "time": "2026-11-11T17:00:00.000Z", "changed_by": "Văn phòng nghiệm thu" }
+    ],
+    "created_at": "2026-11-11T14:00:00.000Z",
+    "updated_at": "2026-11-11T17:00:00.000Z"
+  },
+  {
+    "request_id": 47,
+    "request_code": "REQ-20261110-007",
+    "request_type": "STANDARD",
+    "request_source": "APP",
+    "request_status": "CANCELLED_BY_STAFF",
+    "status_label": "Đã hủy bởi văn phòng",
+    "original_request_id": null,
+    "customer": {
+      "customer_id": 13,
+      "customer_name": "Anh Chu Đức Toàn",
+      "has_account": false
+    },
+    "contact_name": "Anh Chu Đức Toàn",
+    "contact_phone": "0913223998",
+    "address_text": "88 Láng Hạ, Quận Đống Đa, Hà Nội",
+    "preferred_time": "2026-11-10T14:00:00.000Z",
+    "preferred_time_end": "2026-11-10T15:00:00.000Z",
+    "problem_description": "Thay aptomat tổng gia đình",
+    "assigned_technician": null,
+    "bill": {
+      "booked_amount": 150000,
+      "quotation_total": 150000,
+      "supplemental_total": 0,
+      "external_purchase_total": 0,
+      "voucher_discount_amount": 0,
+      "amount_due": 150000,
+      "paid_amount": 0,
+      "remaining_amount": 150000,
+      "payment_status": "UNPAID"
+    },
+    "quotations": [],
+    "timeline": [
+      { "status": "RECEIVED", "time": "2026-11-10T13:00:00.000Z", "changed_by": "Khách đặt" },
+      { "status": "CANCELLED_BY_STAFF", "time": "2026-11-10T15:00:00.000Z", "changed_by": "Quá giờ hẹn chưa có thợ nhận (Hệ thống tự hủy)" }
+    ],
+    "created_at": "2026-11-10T13:00:00.000Z",
+    "updated_at": "2026-11-10T15:00:00.000Z"
+  }
+]
+

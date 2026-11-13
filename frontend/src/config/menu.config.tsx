@@ -84,6 +84,12 @@ export const MENU_SIDEBAR: MenuConfig = [
     path: '/admin/services',
   },
   {
+    key: 'technicians',
+    title: 'Điều phối & Lịch hẹn',
+    icon: 'lucide:calendar-check',
+    path: '/admin/technicians',
+  },
+  {
     key: 'service_categories',
     title: 'Quản lý loại dịch vụ',
     icon: 'lucide:folder-tree',

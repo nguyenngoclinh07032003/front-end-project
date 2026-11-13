@@ -43,7 +43,7 @@ interface Props {
   onSelect: (item: AdminMenuItem) => void;
   onOpenCreate: (targetParentId?: number | null) => void;
   onReorder: (
-    items: { id: number; parentId: number | null; sortOrder: number }[],
+    items: { id: string | number; parentId: string | number | null; sortOrder: number }[],
   ) => Promise<void>;
   isReordering: boolean;
 }
@@ -58,10 +58,10 @@ export function MenuTree({
   onReorder,
   isReordering,
 }: Props) {
-  const [collapsedIds, setCollapsedIds] = useState<Set<number>>(new Set());
+  const [collapsedIds, setCollapsedIds] = useState<Set<string | number>>(new Set());
 
-  const [activeId, setActiveId] = useState<number | null>(null);
-  const [overId, setOverId] = useState<number | null>(null);
+  const [activeId, setActiveId] = useState<string | number | null>(null);
+  const [overId, setOverId] = useState<string | number | null>(null);
   const [offsetLeft, setOffsetLeft] = useState<number>(0);
   const offsetLeftRef = useRef<number>(0);
 
@@ -88,7 +88,8 @@ export function MenuTree({
 
   const sortableItems = useMemo(() => {
     if (!activeId) return flattenedItems;
-    return flattenedItems.filter((i) => !descendantIds.includes(i.id));
+    const descIdSet = new Set(descendantIds.map(String));
+    return flattenedItems.filter((i) => !descIdSet.has(String(i.id)));
   }, [flattenedItems, descendantIds, activeId]);
 
   // Projected position while dragging (for live preview)
@@ -105,10 +106,10 @@ export function MenuTree({
 
   const activeFlatItem = useMemo(() => {
     if (!activeId) return null;
-    return flattenedItems.find((i) => i.id === activeId) || null;
+    return flattenedItems.find((i) => String(i.id) === String(activeId)) || null;
   }, [activeId, flattenedItems]);
 
-  const handleToggleCollapse = (id: number) => {
+  const handleToggleCollapse = (id: string | number) => {
     setCollapsedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -125,7 +126,7 @@ export function MenuTree({
       setCollapsedIds(new Set());
     } else {
       // Collect all item IDs that have children
-      const allParentIds = new Set<number>();
+      const allParentIds = new Set<string | number>();
       const collect = (list: AdminMenuItem[]) => {
         for (const it of list) {
           if (it.children && it.children.length > 0) {
@@ -140,7 +141,7 @@ export function MenuTree({
   };
 
   const handleDragStart = (event: DragStartEvent) => {
-    const id = Number(event.active.id);
+    const id = event.active.id as string | number;
     setActiveId(id);
     setOverId(id);
     setOffsetLeft(0);
@@ -153,7 +154,7 @@ export function MenuTree({
   };
 
   const handleDragOver = (event: DragOverEvent) => {
-    setOverId(event.over ? Number(event.over.id) : null);
+    setOverId(event.over ? (event.over.id as string | number) : null);
   };
 
   const handleDragCancel = () => {
@@ -174,27 +175,31 @@ export function MenuTree({
 
     if (!over) return;
 
-    const activeIdNum = Number(active.id);
-    const overIdNum = Number(over.id);
-    const activeItem = findItemInTree(items, activeIdNum);
+    const activeIdVal = active.id as string | number;
+    const overIdVal = over.id as string | number;
+    const activeItem = findItemInTree(items, activeIdVal);
     if (!activeItem) return;
 
     // Calculate projection synchronously at the exact drop moment
     const currentProjected = getProjection(
       sortableItems,
-      activeIdNum,
-      overIdNum,
+      activeIdVal,
+      overIdVal,
       dragOffset,
       INDENTATION_WIDTH,
     );
     if (!currentProjected) return;
 
-    const activeIndex = sortableItems.findIndex((i) => i.id === activeIdNum);
-    const overIndex = sortableItems.findIndex((i) => i.id === overIdNum);
+    const activeIndex = sortableItems.findIndex((i) => String(i.id) === String(activeIdVal));
+    const overIndex = sortableItems.findIndex((i) => String(i.id) === String(overIdVal));
     if (activeIndex === -1 || overIndex === -1) return;
 
     const didPositionChange = activeIndex !== overIndex;
-    const didParentChange = currentProjected.parentId !== activeItem.parentId;
+    const currentParentKey =
+      currentProjected.parentId == null ? null : String(currentProjected.parentId);
+    const activeParentKey =
+      activeItem.parentId == null ? null : String(activeItem.parentId);
+    const didParentChange = currentParentKey !== activeParentKey;
 
     if (!didPositionChange && !didParentChange) return;
 
@@ -203,19 +208,19 @@ export function MenuTree({
     reordered[overIndex] = {
       ...reordered[overIndex],
       depth: currentProjected.depth,
-      parentId: currentProjected.parentId,
+      parentId: currentProjected.parentId as any,
     };
 
     // Calculate all affected siblings for PATCH /menu/admin/order
     const payload = calculateReorderPayload(
       reordered,
-      activeIdNum,
+      activeIdVal,
       currentProjected.parentId,
       items,
     );
 
     if (payload.length > 0) {
-      await onReorder(payload);
+      await onReorder(payload as any);
     }
   };
 
@@ -225,16 +230,16 @@ export function MenuTree({
         <CardHeading>
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold">Menu Structure</h2>
+              <h2 className="text-sm font-semibold">Cấu trúc Menu</h2>
               <span className="text-xs text-muted-foreground font-normal">
-                ({flattenedItems.length} items)
+                ({flattenedItems.length} mục)
               </span>
               {isReordering && (
                 <Loader2 className="size-3.5 animate-spin text-primary ml-1" />
               )}
             </div>
             <span className="text-[11px] text-muted-foreground font-normal">
-              Drag handles to reorder & indent (up to 3 levels)
+              Kéo để đổi thứ tự & phân cấp (tối đa 3 cấp)
             </span>
           </div>
         </CardHeading>
@@ -246,16 +251,16 @@ export function MenuTree({
               className="h-8 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
               onClick={handleToggleAll}
               title={
-                collapsedIds.size > 0 ? 'Expand all menus' : 'Collapse all menus'
+                collapsedIds.size > 0 ? 'Mở rộng tất cả' : 'Thu gọn tất cả'
               }
             >
               {collapsedIds.size > 0 ? (
                 <>
-                  <ChevronsUpDown className="size-3.5" /> Expand
+                  <ChevronsUpDown className="size-3.5" /> Mở rộng
                 </>
               ) : (
                 <>
-                  <ChevronsDownUp className="size-3.5" /> Collapse
+                  <ChevronsDownUp className="size-3.5" /> Thu gọn
                 </>
               )}
             </Button>
@@ -266,9 +271,9 @@ export function MenuTree({
             className="h-8 px-2.5 text-xs gap-1"
             onClick={() => onOpenCreate(null)}
             disabled={isReordering}
-            title="Add new root menu item"
+            title="Thêm mục menu gốc mới"
           >
-            <Plus className="size-3.5" /> Add
+            <Plus className="size-3.5" /> Thêm
           </Button>
         </CardToolbar>
       </CardHeader>
@@ -277,8 +282,8 @@ export function MenuTree({
         <ScrollArea className="h-full pr-2">
           {items.length === 0 ? (
             <div className="text-center p-8 text-muted-foreground text-sm flex flex-col items-center justify-center h-full gap-2">
-              <p>No menu items yet.</p>
-              <p className="text-xs">Click the "Add" button to create one.</p>
+              <p>Chưa có mục menu nào.</p>
+              <p className="text-xs">Bấm nút "Thêm" để tạo mục menu mới.</p>
             </div>
           ) : (
             <DndContext
@@ -305,16 +310,16 @@ export function MenuTree({
                       key={item.id}
                       flatItem={item}
                       depth={
-                        item.id === activeId && projected
+                        String(item.id) === String(activeId) && projected
                           ? projected.depth
                           : item.depth
                       }
                       indentationWidth={INDENTATION_WIDTH}
-                      isSelected={selectedItem?.id === item.id}
+                      isSelected={String(selectedItem?.id) === String(item.id)}
                       onSelect={onSelect}
                       isCollapsed={collapsedIds.has(item.id)}
                       onToggleCollapse={() => handleToggleCollapse(item.id)}
-                      isDragging={item.id === activeId}
+                      isDragging={String(item.id) === String(activeId)}
                       disabled={isReordering}
                     />
                   ))}

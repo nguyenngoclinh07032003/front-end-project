@@ -19,6 +19,9 @@ export const PERMISSIONS = {
   CATEGORY_READ: 'category.read',
   SPECIALTY_READ: 'specialty.read',
   SPECIALTY_MANAGE: 'specialty.manage',
+  REQUEST_READ_ASSIGNED: 'request.read.assigned',
+  REQUEST_READ_ALL: 'request.read.all',
+  REQUEST_MANAGE: 'request.manage',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

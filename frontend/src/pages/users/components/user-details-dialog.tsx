@@ -414,7 +414,7 @@ export function UserDetailsDialog({
               }}
               className="gap-1.5 text-xs h-8"
             >
-              <KeyRound className="size-3.5" /> Đổi mật khẩu
+              <KeyRound className="size-3.5" /> Đặt lại mật khẩu
             </Button>
           )}
         </SheetFooter>

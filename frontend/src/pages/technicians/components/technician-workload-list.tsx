@@ -1,0 +1,259 @@
+import { useMemo } from 'react';
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Phone,
+  Star,
+  UserCheck,
+  UserX,
+  Wrench,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import {
+  Appointment,
+  Technician,
+} from '../types/dispatch.types';
+
+interface TechnicianWorkloadListProps {
+  technicians: Technician[];
+  appointments: Appointment[];
+  selectedDate: string;
+  onSelectTechnician?: (technician: Technician) => void;
+  onQuickAssign?: (technician: Technician) => void;
+  hasUnassignedSelected?: boolean;
+}
+
+export function TechnicianWorkloadList({
+  technicians,
+  appointments,
+  selectedDate,
+  onSelectTechnician,
+  onQuickAssign,
+  hasUnassignedSelected = false,
+}: TechnicianWorkloadListProps) {
+  // Map appointments by technician ID
+  const apptsByTech = useMemo(() => {
+    const map = new Map<string, Appointment[]>();
+    for (const appt of appointments) {
+      if (appt.assignedTechnicianId && appt.appointmentDate === selectedDate) {
+        const list = map.get(appt.assignedTechnicianId) || [];
+        list.push(appt);
+        map.set(appt.assignedTechnicianId, list);
+      }
+    }
+    return map;
+  }, [appointments, selectedDate]);
+
+  return (
+    <div className="space-y-4">
+      {technicians.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center text-muted-foreground">
+          <UserX className="size-10 mb-2 opacity-50" />
+          <p className="text-sm font-medium">Không tìm thấy kỹ thuật viên phù hợp</p>
+          <p className="text-xs">Vui lòng thử điều chỉnh bộ lọc tìm kiếm hoặc chuyên môn.</p>
+        </div>
+      ) : (
+        technicians.map((tech) => {
+          const techAppointments = (apptsByTech.get(tech.id) || []).sort(
+            (a, b) => a.timeSlot.start.localeCompare(b.timeSlot.start),
+          );
+          const assignedCount = techAppointments.length;
+          const maxCapacity = tech.maxDailyCapacity || 4;
+          const percent = Math.min(Math.round((assignedCount / maxCapacity) * 100), 100);
+
+          let workloadBadge = {
+            label: 'Rảnh rỗi',
+            color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+            barColor: 'bg-emerald-500',
+          };
+
+          if (tech.status === 'ON_LEAVE') {
+            workloadBadge = {
+              label: 'Nghỉ phép',
+              color: 'bg-muted text-muted-foreground border-border',
+              barColor: 'bg-muted-foreground/40',
+            };
+          } else if (assignedCount >= maxCapacity) {
+            workloadBadge = {
+              label: 'Đầy tải',
+              color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+              barColor: 'bg-amber-500',
+            };
+          } else if (assignedCount > maxCapacity) {
+            workloadBadge = {
+              label: 'Quá tải',
+              color: 'bg-destructive/10 text-destructive border-destructive/20',
+              barColor: 'bg-destructive',
+            };
+          } else if (assignedCount >= 2) {
+            workloadBadge = {
+              label: 'Tối ưu',
+              color: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
+              barColor: 'bg-sky-500',
+            };
+          }
+
+          return (
+            <Card
+              key={tech.id}
+              className="transition-all hover:border-primary/40 hover:shadow-xs"
+            >
+              <CardContent className="p-4 space-y-3.5">
+                {/* Header: Info & Status */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="relative">
+                      <div className="size-11 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm ring-2 ring-background shrink-0">
+                        {tech.name.split(' ').slice(-2).map((n) => n[0]).join('')}
+                      </div>
+                      <span
+                        className={`absolute bottom-0 right-0 size-3 rounded-full ring-2 ring-card ${
+                          tech.status === 'AVAILABLE'
+                            ? 'bg-emerald-500'
+                            : tech.status === 'BUSY'
+                            ? 'bg-amber-500'
+                            : 'bg-muted-foreground'
+                        }`}
+                        title={
+                          tech.status === 'AVAILABLE'
+                            ? 'Khả dụng'
+                            : tech.status === 'BUSY'
+                            ? 'Đang làm việc'
+                            : 'Nghỉ phép'
+                        }
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-sm text-foreground">
+                          {tech.name}
+                        </span>
+                        <span className="text-xs font-mono text-muted-foreground">
+                          ({tech.employeeCode})
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mt-0.5">
+                        <span className="flex items-center gap-1">
+                          <MapPin className="size-3 text-primary" />
+                          {tech.currentLocation.district}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Phone className="size-3" />
+                          {tech.phone}
+                        </span>
+                        <span className="flex items-center gap-1 text-amber-500 font-medium">
+                          <Star className="size-3 fill-amber-500 text-amber-500" />
+                          {tech.rating} ({tech.completedJobs} đơn)
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <Badge variant="outline" className={`text-xs ${workloadBadge.color}`}>
+                      {workloadBadge.label}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground font-mono">
+                      Ca: {tech.shift.startTime} - {tech.shift.endTime}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Specialties list */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {tech.specialties.map((spec, i) => (
+                    <Badge
+                      key={i}
+                      variant="secondary"
+                      className="text-[11px] font-normal py-0 px-2 bg-secondary/60 text-secondary-foreground"
+                    >
+                      <Wrench className="size-2.5 mr-1 opacity-70" />
+                      {spec}
+                    </Badge>
+                  ))}
+                </div>
+
+                {/* Workload Capacity Meter */}
+                <div className="rounded-lg bg-muted/40 p-2.5 border border-border/60 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-muted-foreground flex items-center gap-1.5">
+                      <Clock className="size-3.5 text-primary" />
+                      Tải công việc trong ngày
+                    </span>
+                    <span className="font-bold text-foreground">
+                      {assignedCount} / {maxCapacity} đơn ({percent}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-300 rounded-full ${workloadBadge.barColor}`}
+                      style={{ width: `${percent}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Schedule timeline slots */}
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium text-muted-foreground">
+                    Lịch trình ngày {selectedDate}:
+                  </div>
+                  {techAppointments.length === 0 ? (
+                    <div className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/5 rounded p-2 border border-emerald-500/20 flex items-center gap-1.5">
+                      <CheckCircle2 className="size-3.5" />
+                      Chưa có lịch hẹn nào — Sẵn sàng tiếp nhận đơn mới.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      {techAppointments.map((appt) => (
+                        <div
+                          key={appt.id}
+                          className="flex items-center justify-between p-2 rounded border border-border/80 bg-background text-xs"
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <span className="font-mono font-bold text-primary shrink-0">
+                              {appt.timeSlot.start} - {appt.timeSlot.end}
+                            </span>
+                            <span className="truncate text-muted-foreground" title={appt.service.name}>
+                              {appt.requestCode} • {appt.service.name}
+                            </span>
+                          </div>
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] py-0 px-1.5 shrink-0 ml-1 font-mono"
+                          >
+                            {appt.customer.district}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Quick Action when unassigned appointment is selected */}
+                {hasUnassignedSelected && tech.status !== 'ON_LEAVE' && (
+                  <div className="pt-1 flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs h-7 gap-1 border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground"
+                      onClick={() => onQuickAssign?.(tech)}
+                    >
+                      <UserCheck className="size-3.5" />
+                      Phân công đơn đang chọn cho KTV này
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })
+      )}
+    </div>
+  );
+}
+

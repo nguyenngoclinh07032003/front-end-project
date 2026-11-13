@@ -72,7 +72,7 @@ export function MenuTreeNodeView({
         {...dragHandleProps}
         className="size-6 flex items-center justify-center -ml-1 text-muted-foreground/50 hover:text-foreground cursor-grab active:cursor-grabbing shrink-0 rounded hover:bg-muted transition-colors touch-none"
         onClick={(e) => e.stopPropagation()}
-        title="Drag to reorder or change level"
+        title="Kéo để đổi thứ tự hoặc phân cấp"
       >
         <GripVertical className="size-4" />
       </div>
@@ -132,7 +132,7 @@ export function MenuTreeNodeView({
           )}
         >
           {item.type === 'separator'
-            ? '--- Separator ---'
+            ? '--- Dải phân cách ---'
             : item.title || item.key}
         </span>
 
@@ -151,7 +151,7 @@ export function MenuTreeNodeView({
             className="text-[10px] py-0 px-1 font-normal text-muted-foreground gap-1"
           >
             <Layers className="size-2.5" />
-            Group
+            Nhóm
           </Badge>
         )}
 
@@ -161,7 +161,7 @@ export function MenuTreeNodeView({
             className="text-[10px] py-0 px-1 font-normal text-muted-foreground gap-1"
           >
             <ExternalLink className="size-2.5" />
-            Ext
+            Ngoài
           </Badge>
         )}
 
@@ -169,7 +169,7 @@ export function MenuTreeNodeView({
           <Badge
             variant="secondary"
             className="text-[10px] py-0 px-1 font-mono font-normal text-muted-foreground hidden md:inline-flex"
-            title={`Required permission: ${item.permission || (item as any).permission_code}`}
+            title={`Quyền yêu cầu: ${item.permission || (item as any).permission_code}`}
           >
             {item.permission || (item as any).permission_code}
           </Badge>
@@ -179,9 +179,9 @@ export function MenuTreeNodeView({
           <Badge
             variant="secondary"
             className="text-[10px] py-0 px-1 text-muted-foreground bg-muted font-normal"
-            title="Hidden from sidebar menu"
+            title="Đang ẩn khỏi menu thanh bên"
           >
-            Hidden
+            Đã ẩn
           </Badge>
         )}
       </div>

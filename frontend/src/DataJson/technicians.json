@@ -1,0 +1,133 @@
+[
+  {
+    "id": "tech_01",
+    "name": "Nguyễn Văn Hùng",
+    "employeeCode": "KTV-001",
+    "avatar": "media/avatars/300-1.png",
+    "phone": "0987 112 233",
+    "email": "hung.nguyen@hrmss.vn",
+    "status": "AVAILABLE",
+    "specialties": ["Điều hòa - Máy lạnh", "Tủ lạnh - Tủ đông"],
+    "rating": 4.9,
+    "completedJobs": 142,
+    "currentLocation": {
+      "district": "Quận Cầu Giấy",
+      "address": "122 Cầu Giấy, Hà Nội",
+      "lat": 21.0333,
+      "lng": 105.7939
+    },
+    "shift": {
+      "name": "Ca hành chính",
+      "startTime": "08:00",
+      "endTime": "17:30"
+    },
+    "maxDailyCapacity": 4,
+    "assignedJobsCount": 2,
+    "assignedAppointments": ["apt_101", "apt_102"]
+  },
+  {
+    "id": "tech_02",
+    "name": "Trần Minh Tuấn",
+    "employeeCode": "KTV-002",
+    "avatar": "media/avatars/300-2.png",
+    "phone": "0912 334 455",
+    "email": "tuan.tran@hrmss.vn",
+    "status": "BUSY",
+    "specialties": ["Máy giặt - Máy sấy", "Bình nóng lạnh"],
+    "rating": 4.8,
+    "completedJobs": 98,
+    "currentLocation": {
+      "district": "Quận Đống Đa",
+      "address": "45 Chùa Bộc, Hà Nội",
+      "lat": 21.0083,
+      "lng": 105.8286
+    },
+    "shift": {
+      "name": "Ca sáng - chiều",
+      "startTime": "07:30",
+      "endTime": "16:30"
+    },
+    "maxDailyCapacity": 4,
+    "assignedJobsCount": 4,
+    "assignedAppointments": ["apt_103", "apt_104", "apt_105", "apt_106"]
+  },
+  {
+    "id": "tech_03",
+    "name": "Lê Hoàng Long",
+    "employeeCode": "KTV-003",
+    "avatar": "media/avatars/300-3.png",
+    "phone": "0934 556 677",
+    "email": "long.le@hrmss.vn",
+    "status": "AVAILABLE",
+    "specialties": ["Hệ thống điện nước", "Bơm nước gia đình"],
+    "rating": 4.7,
+    "completedJobs": 76,
+    "currentLocation": {
+      "district": "Quận Thanh Xuân",
+      "address": "280 Nguyễn Trãi, Hà Nội",
+      "lat": 20.9942,
+      "lng": 105.8083
+    },
+    "shift": {
+      "name": "Ca hành chính",
+      "startTime": "08:00",
+      "endTime": "17:30"
+    },
+    "maxDailyCapacity": 4,
+    "assignedJobsCount": 1,
+    "assignedAppointments": ["apt_107"]
+  },
+  {
+    "id": "tech_04",
+    "name": "Phạm Quốc Bảo",
+    "employeeCode": "KTV-004",
+    "avatar": "media/avatars/300-4.png",
+    "phone": "0978 778 899",
+    "email": "bao.pham@hrmss.vn",
+    "status": "AVAILABLE",
+    "specialties": ["Điều hòa - Máy lạnh", "Hệ thống điện nước"],
+    "rating": 4.9,
+    "completedJobs": 215,
+    "currentLocation": {
+      "district": "Quận Ba Đình",
+      "address": "15 Đội Cấn, Hà Nội",
+      "lat": 21.0362,
+      "lng": 105.8252
+    },
+    "shift": {
+      "name": "Ca hành chính",
+      "startTime": "08:00",
+      "endTime": "17:30"
+    },
+    "maxDailyCapacity": 4,
+    "assignedJobsCount": 0,
+    "assignedAppointments": []
+  },
+  {
+    "id": "tech_05",
+    "name": "Vũ Đình Khải",
+    "employeeCode": "KTV-005",
+    "avatar": "media/avatars/300-5.png",
+    "phone": "0909 223 344",
+    "email": "khai.vu@hrmss.vn",
+    "status": "ON_LEAVE",
+    "specialties": ["Bếp từ - Lò vi sóng", "Gia dụng thông minh"],
+    "rating": 4.6,
+    "completedJobs": 54,
+    "currentLocation": {
+      "district": "Quận Hà Đông",
+      "address": "Quang Trung, Hà Đông",
+      "lat": 20.9722,
+      "lng": 105.7761
+    },
+    "shift": {
+      "name": "Nghỉ phép",
+      "startTime": "08:00",
+      "endTime": "17:30"
+    },
+    "maxDailyCapacity": 4,
+    "assignedJobsCount": 0,
+    "assignedAppointments": []
+  }
+]
+

@@ -30,6 +30,7 @@ import {
 import { RolesPage } from '@/pages/roles';
 import { SalaryConfigPage } from '@/pages/salaries';
 import { ServicesPage } from '@/pages/services/services-page';
+import { TechniciansDispatchPage } from '@/pages/technicians';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
 import { Navigate, Route, Routes } from 'react-router';
@@ -154,6 +155,26 @@ export function AppRoutingSetup() {
                   <MenuPage />
                 </RequirePermission>
               }
+            />
+            <Route
+              path="/admin/technicians"
+              element={
+                <RequirePermission
+                  anyOf={[
+                    PERMISSIONS.REQUEST_READ_ASSIGNED,
+                    PERMISSIONS.REQUEST_READ_ALL,
+                    PERMISSIONS.REQUEST_MANAGE,
+                    PERMISSIONS.MENU_MANAGE,
+                    PERMISSIONS.USER_READ_ALL,
+                  ]}
+                >
+                  <TechniciansDispatchPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/technicians"
+              element={<Navigate to="/admin/technicians" replace />}
             />
 
             {/* SHOP CUSTOMERS (KHÁCH HÀNG CỬA HÀNG) */}

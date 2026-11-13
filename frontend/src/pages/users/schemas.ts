@@ -106,6 +106,7 @@ export const createUserSchema = z.object({
     .enum(['active', 'on_leave', 'terminated'])
     .default('active'),
   roleIds: z.array(z.number()).default([]),
+  specialties: z.array(z.string()).optional().default([]),
   profile: userProfileSchema.optional(),
 });
 
@@ -149,8 +150,8 @@ export type UpdateUserFormValues = z.infer<typeof updateUserSchema>;
 export const resetPasswordSchema = z.object({
   password: z
     .string()
-    .min(12, 'Password must be at least 12 characters')
-    .max(100, 'Password cannot exceed 100 characters'),
+    .min(12, 'Mật khẩu phải có ít nhất 12 ký tự')
+    .max(100, 'Mật khẩu không được vượt quá 100 ký tự'),
 });
 
 export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;

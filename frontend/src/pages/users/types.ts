@@ -93,6 +93,7 @@ export interface CreateUserDto {
   hireDate?: string;
   employmentStatus?: EmploymentStatus;
   roleIds?: number[];
+  specialties?: string[];
   profile?: UserProfile;
 }
 

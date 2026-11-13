@@ -78,7 +78,7 @@ export function UserResetPasswordDialog({
   } | null>(null);
 
   const { isCopied, copyToClipboard } = useCopyToClipboard({
-    onCopy: () => toast.success('New password copied to clipboard'),
+    onCopy: () => toast.success('Đã sao chép mật khẩu mới vào bộ nhớ tạm'),
   });
 
   const handleClose = (newOpen: boolean) => {
@@ -94,13 +94,13 @@ export function UserResetPasswordDialog({
   const handleReset = async () => {
     if (!user) return;
     if (isSelf) {
-      toast.error('You cannot reset your own password here.');
+      toast.error('Bạn không thể tự đặt lại mật khẩu của chính mình tại đây.');
       return;
     }
 
     const parseResult = resetPasswordSchema.safeParse({ password });
     if (!parseResult.success) {
-      setErrorMsg(parseResult.error.issues[0]?.message || 'Invalid password');
+      setErrorMsg(parseResult.error.issues[0]?.message || 'Mật khẩu không hợp lệ');
       return;
     }
 
@@ -113,7 +113,7 @@ export function UserResetPasswordDialog({
       });
 
       toast.success(
-        `Password reset for ${user.username}. Revoked ${response.revokedSessions} active session(s).`,
+        `Đã đặt lại mật khẩu cho ${user.username}. Đã thu hồi ${response.revokedSessions} phiên đăng nhập.`,
       );
       setSuccessData({
         revokedSessions: response.revokedSessions,
@@ -122,7 +122,7 @@ export function UserResetPasswordDialog({
       onSuccess?.();
     } catch (e) {
       setErrorMsg(
-        parseApiError(e, 'An error occurred while resetting password.').message,
+        parseApiError(e, 'Có lỗi xảy ra khi đặt lại mật khẩu.').message,
       );
     }
   };
@@ -135,11 +135,11 @@ export function UserResetPasswordDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="size-5 text-primary" />
-            Reset Employee Password
+            Đặt lại mật khẩu nhân viên
           </DialogTitle>
           <DialogDescription>
-            Issue a new password for account{' '}
-            <strong className="text-foreground">{user.fullName}</strong> ({user.username}).
+            Cấp mật khẩu mới cho tài khoản{' '}
+            <strong className="text-foreground">{user.fullName}</strong> (@{user.username}).
           </DialogDescription>
         </DialogHeader>
 
@@ -148,16 +148,16 @@ export function UserResetPasswordDialog({
             <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 flex flex-col gap-2">
               <div className="flex items-center gap-2 font-semibold text-sm">
                 <Check className="size-5 text-emerald-500 shrink-0" />
-                Password reset successfully!
+                Đặt lại mật khẩu thành công!
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Revoked <strong>{successData.revokedSessions}</strong> active session(s) (user has been logged out of all devices). Copy the new password below to deliver to the employee.
+                Đã thu hồi <strong>{successData.revokedSessions}</strong> phiên đăng nhập (người dùng đã bị đăng xuất khỏi tất cả thiết bị). Hãy sao chép mật khẩu mới dưới đây để bàn giao cho nhân viên.
               </p>
             </div>
 
             <div className="p-4 rounded-xl bg-muted/40 border border-border flex flex-col gap-2">
               <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-                New Password
+                Mật khẩu mới
               </span>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-bold text-base text-primary tracking-wider select-all">
@@ -174,13 +174,13 @@ export function UserResetPasswordDialog({
                   ) : (
                     <Copy className="size-3.5" />
                   )}
-                  {isCopied ? 'Copied' : 'Copy'}
+                  {isCopied ? 'Đã chép' : 'Sao chép'}
                 </Button>
               </div>
             </div>
 
             <div className="flex justify-end pt-2">
-              <Button onClick={() => handleClose(false)}>Close</Button>
+              <Button onClick={() => handleClose(false)}>Đóng</Button>
             </div>
           </DialogBody>
         ) : (
@@ -190,12 +190,12 @@ export function UserResetPasswordDialog({
               <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs flex flex-col gap-2">
                 <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
                   <ShieldAlert className="size-4 text-amber-500 shrink-0" />
-                  Three actions will take effect simultaneously:
+                  Ba tác vụ sau sẽ có hiệu lực đồng thời:
                 </div>
                 <ol className="list-decimal list-inside space-y-1 text-muted-foreground leading-relaxed">
-                  <li>Employee password will be updated to the string entered.</li>
-                  <li>Employee <strong>is required to change password</strong> upon next login.</li>
-                  <li><strong>All active sessions</strong> across all devices will be revoked immediately.</li>
+                  <li>Mật khẩu nhân viên sẽ được cập nhật thành chuỗi vừa nhập.</li>
+                  <li>Nhân viên <strong>bắt buộc phải đổi mật khẩu</strong> ở lần đăng nhập tiếp theo.</li>
+                  <li><strong>Tất cả phiên đăng nhập</strong> trên mọi thiết bị sẽ bị thu hồi ngay lập tức.</li>
                 </ol>
               </div>
 
@@ -203,14 +203,14 @@ export function UserResetPasswordDialog({
               <div className="flex flex-col gap-1.5 p-3.5 rounded-xl bg-muted/20 border border-border">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-semibold uppercase tracking-wider">
-                    New Password <span className="text-destructive">*</span>
+                    Mật khẩu mới <span className="text-destructive">*</span>
                   </Label>
                   <button
                     type="button"
                     onClick={() => setPassword(generateStrongPassword())}
                     className="text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer"
                   >
-                    <Wand2 className="size-3" /> Generate
+                    <Wand2 className="size-3" /> Tạo ngẫu nhiên
                   </button>
                 </div>
                 <div className="relative">
@@ -221,7 +221,7 @@ export function UserResetPasswordDialog({
                       setPassword(e.target.value);
                       if (errorMsg) setErrorMsg('');
                     }}
-                    placeholder="Enter at least 12 characters"
+                    placeholder="Nhập ít nhất 12 ký tự"
                     className="font-mono text-xs h-9 pe-10 bg-background"
                     disabled={isSubmitting}
                     autoFocus
@@ -239,7 +239,7 @@ export function UserResetPasswordDialog({
                   </button>
                 </div>
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">Minimum 12 characters</span>
+                  <span className="text-muted-foreground">Tối thiểu 12 ký tự</span>
                   <span
                     className={`font-mono font-medium ${
                       password.length >= 12
@@ -249,7 +249,7 @@ export function UserResetPasswordDialog({
                         : 'text-muted-foreground'
                     }`}
                   >
-                    {password.length}/12 chars
+                    {password.length}/12 ký tự
                   </span>
                 </div>
               </div>
@@ -268,7 +268,7 @@ export function UserResetPasswordDialog({
                 onClick={() => handleClose(false)}
                 disabled={isSubmitting}
               >
-                Cancel
+                Hủy
               </Button>
               <Button
                 onClick={handleReset}
@@ -276,7 +276,7 @@ export function UserResetPasswordDialog({
                 className="gap-1.5"
               >
                 {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                Confirm Reset
+                Xác nhận đặt lại
               </Button>
             </DialogFooter>
           </>

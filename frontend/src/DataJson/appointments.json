@@ -1,0 +1,303 @@
+[
+  {
+    "id": "apt_101",
+    "requestCode": "YC-2026-0891",
+    "customer": {
+      "name": "Bà Đặng Mai Phương",
+      "phone": "0982 998 811",
+      "address": "Phòng 1204 Tòa R1, Royal City, 72 Nguyễn Trãi",
+      "district": "Quận Thanh Xuân"
+    },
+    "service": {
+      "id": "srv_01",
+      "name": "Bảo dưỡng & nạp gas điều hòa Daikin Inverter",
+      "category": "Điều hòa - Máy lạnh",
+      "estimatedDurationMinutes": 90
+    },
+    "appointmentDate": "2026-11-13",
+    "timeSlot": {
+      "start": "08:30",
+      "end": "10:00"
+    },
+    "priority": "HIGH",
+    "status": "ASSIGNED",
+    "assignedTechnicianId": "tech_01",
+    "assignedTechnicianName": "Nguyễn Văn Hùng",
+    "assignedAt": "2026-11-12T14:30:00Z",
+    "notified": true,
+    "notifiedAt": "2026-11-12T14:32:00Z",
+    "notificationStatus": "CONFIRMED",
+    "note": "Khách dặn bấm chuông trước 10 phút, nhà có người già."
+  },
+  {
+    "id": "apt_102",
+    "requestCode": "YC-2026-0892",
+    "customer": {
+      "name": "Ông Hoàng Văn Thái",
+      "phone": "0915 667 889",
+      "address": "Số 26 Ngõ 165 Cầu Giấy",
+      "district": "Quận Cầu Giấy"
+    },
+    "service": {
+      "id": "srv_02",
+      "name": "Sửa tủ lạnh Hitachi không đông đá",
+      "category": "Tủ lạnh - Tủ đông",
+      "estimatedDurationMinutes": 120
+    },
+    "appointmentDate": "2026-11-13",
+    "timeSlot": {
+      "start": "13:30",
+      "end": "15:30"
+    },
+    "priority": "MEDIUM",
+    "status": "ASSIGNED",
+    "assignedTechnicianId": "tech_01",
+    "assignedTechnicianName": "Nguyễn Văn Hùng",
+    "assignedAt": "2026-11-12T15:00:00Z",
+    "notified": true,
+    "notifiedAt": "2026-11-12T15:05:00Z",
+    "notificationStatus": "SENT",
+    "note": "Tủ kêu rè rè ở lốc máy phía sau."
+  },
+  {
+    "id": "apt_103",
+    "requestCode": "YC-2026-0893",
+    "customer": {
+      "name": "Chị Lê Thúy Hằng",
+      "phone": "0904 551 234",
+      "address": "15 Huỳnh Thúc Kháng",
+      "district": "Quận Đống Đa"
+    },
+    "service": {
+      "id": "srv_03",
+      "name": "Sửa máy giặt Electrolux báo lỗi E20 không xả nước",
+      "category": "Máy giặt - Máy sấy",
+      "estimatedDurationMinutes": 90
+    },
+    "appointmentDate": "2026-11-13",
+    "timeSlot": {
+      "start": "08:00",
+      "end": "09:30"
+    },
+    "priority": "HIGH",
+    "status": "ASSIGNED",
+    "assignedTechnicianId": "tech_02",
+    "assignedTechnicianName": "Trần Minh Tuấn",
+    "assignedAt": "2026-11-12T11:00:00Z",
+    "notified": true,
+    "notifiedAt": "2026-11-12T11:02:00Z",
+    "notificationStatus": "CONFIRMED",
+    "note": "Cần mang theo bơm xả dự phòng."
+  },
+  {
+    "id": "apt_104",
+    "requestCode": "YC-2026-0894",
+    "customer": {
+      "name": "Anh Phạm Văn Nam",
+      "phone": "0973 889 001",
+      "address": "48 Thái Hà",
+      "district": "Quận Đống Đa"
+    },
+    "service": {
+      "id": "srv_04",
+      "name": "Bảo dưỡng bình nóng lạnh Ariston 30L",
+      "category": "Bình nóng lạnh",
+      "estimatedDurationMinutes": 60
+    },
+    "appointmentDate": "2026-11-13",
+    "timeSlot": {
+      "start": "10:00",
+      "end": "11:00"
+    },
+    "priority": "NORMAL",
+    "status": "ASSIGNED",
+    "assignedTechnicianId": "tech_02",
+    "assignedTechnicianName": "Trần Minh Tuấn",
+    "assignedAt": "2026-11-12T11:15:00Z",
+    "notified": true,
+    "notifiedAt": "2026-11-12T11:20:00Z",
+    "notificationStatus": "CONFIRMED",
+    "note": "Thay thanh magie và xả cặn."
+  },
+  {
+    "id": "apt_105",
+    "requestCode": "YC-2026-0895",
+    "customer": {
+      "name": "Bác Ngô Minh Tuệ",
+      "phone": "0912 778 221",
+      "address": "102 Ô Chợ Dừa",
+      "district": "Quận Đống Đa"
+    },
+    "service": {
+      "id": "srv_03",
+      "name": "Kiểm tra máy giặt rung lắc dữ dội khi vắt",
+      "category": "Máy giặt - Máy sấy",
+      "estimatedDurationMinutes": 90
+    },
+    "appointmentDate": "2026-11-13",
+    "timeSlot": {
+      "start": "13:30",
+      "end": "15:00"
+    },
+    "priority": "NORMAL",
+    "status": "ASSIGNED",
+    "assignedTechnicianId": "tech_02",
+    "assignedTechnicianName": "Trần Minh Tuấn",
+    "assignedAt": "2026-11-12T13:00:00Z",
+    "notified": true,
+    "notifiedAt": "2026-11-12T13:05:00Z",
+    "notificationStatus": "CONFIRMED",
+    "note": "Kiểm tra quang treo và lò xo lồng giặt."
+  },
+  {
+    "id": "apt_106",
+    "requestCode": "YC-2026-0896",
+    "customer": {
+      "name": "Chị Vũ Thị Mai",
+      "phone": "0983 445 667",
+      "address": "62 Tôn Đức Thắng",
+      "district": "Quận Đống Đa"
+    },
+    "service": {
+      "id": "srv_04",
+      "name": "Sửa bình nóng lạnh Ferroli nhảy rơle chống giật",
+      "category": "Bình nóng lạnh",
+      "estimatedDurationMinutes": 60
+    },
+    "appointmentDate": "2026-11-13",
+    "timeSlot": {
+      "start": "15:30",
+      "end": "16:30"
+    },
+    "priority": "HIGH",
+    "status": "ASSIGNED",
+    "assignedTechnicianId": "tech_02",
+    "assignedTechnicianName": "Trần Minh Tuấn",
+    "assignedAt": "2026-11-12T13:10:00Z",
+    "notified": false,
+    "notifiedAt": null,
+    "notificationStatus": "PENDING",
+    "note": "Khách cần xử lý gấp để tắm buổi tối."
+  },
+  {
+    "id": "apt_107",
+    "requestCode": "YC-2026-0897",
+    "customer": {
+      "name": "Anh Đỗ Quốc Trung",
+      "phone": "0945 123 789",
+      "address": "Tầng 5, Số 18 Lê Văn Lương",
+      "district": "Quận Thanh Xuân"
+    },
+    "service": {
+      "id": "srv_05",
+      "name": "Sửa đường ống nước âm tường bị rò rỉ",
+      "category": "Hệ thống điện nước",
+      "estimatedDurationMinutes": 120
+    },
+    "appointmentDate": "2026-11-13",
+    "timeSlot": {
+      "start": "09:00",
+      "end": "11:00"
+    },
+    "priority": "HIGH",
+    "status": "ASSIGNED",
+    "assignedTechnicianId": "tech_03",
+    "assignedTechnicianName": "Lê Hoàng Long",
+    "assignedAt": "2026-11-12T16:00:00Z",
+    "notified": true,
+    "notifiedAt": "2026-11-12T16:05:00Z",
+    "notificationStatus": "CONFIRMED",
+    "note": "Nước ngấm sang sàn gỗ, cần mang máy dò rò rỉ sóng âm."
+  },
+  {
+    "id": "apt_108",
+    "requestCode": "YC-2026-0898",
+    "customer": {
+      "name": "Bà Triệu Thị Tuyết",
+      "phone": "0968 332 110",
+      "address": "Nhà 14 Ngõ 36 Giang Văn Minh",
+      "district": "Quận Ba Đình"
+    },
+    "service": {
+      "id": "srv_01",
+      "name": "Điều hòa Panasonic chảy nước vào tường trong phòng ngủ",
+      "category": "Điều hòa - Máy lạnh",
+      "estimatedDurationMinutes": 90
+    },
+    "appointmentDate": "2026-11-13",
+    "timeSlot": {
+      "start": "09:30",
+      "end": "11:00"
+    },
+    "priority": "HIGH",
+    "status": "UNASSIGNED",
+    "assignedTechnicianId": null,
+    "assignedTechnicianName": null,
+    "assignedAt": null,
+    "notified": false,
+    "notifiedAt": null,
+    "notificationStatus": null,
+    "note": "Ưu tiên KTV khu vực Ba Đình để tới nhanh trước 11h."
+  },
+  {
+    "id": "apt_109",
+    "requestCode": "YC-2026-0899",
+    "customer": {
+      "name": "Anh Chu Đức Toàn",
+      "phone": "0913 223 998",
+      "address": "88 Láng Hạ",
+      "district": "Quận Đống Đa"
+    },
+    "service": {
+      "id": "srv_05",
+      "name": "Thay aptomat tổng và cân pha tủ điện gia đình",
+      "category": "Hệ thống điện nước",
+      "estimatedDurationMinutes": 60
+    },
+    "appointmentDate": "2026-11-13",
+    "timeSlot": {
+      "start": "14:00",
+      "end": "15:00"
+    },
+    "priority": "NORMAL",
+    "status": "UNASSIGNED",
+    "assignedTechnicianId": null,
+    "assignedTechnicianName": null,
+    "assignedAt": null,
+    "notified": false,
+    "notifiedAt": null,
+    "notificationStatus": null,
+    "note": "Khách ở nhà buổi chiều từ 14h đến 17h."
+  },
+  {
+    "id": "apt_110",
+    "requestCode": "YC-2026-0900",
+    "customer": {
+      "name": "Chị Hoàng Thị Bích",
+      "phone": "0936 991 122",
+      "address": "Tòa Landmark 72, Keangnam, Mễ Trì",
+      "district": "Quận Cầu Giấy"
+    },
+    "service": {
+      "id": "srv_01",
+      "name": "Vệ sinh bảo dưỡng 3 dàn lạnh điều hòa âm trần",
+      "category": "Điều hòa - Máy lạnh",
+      "estimatedDurationMinutes": 180
+    },
+    "appointmentDate": "2026-11-13",
+    "timeSlot": {
+      "start": "14:30",
+      "end": "17:30"
+    },
+    "priority": "HIGH",
+    "status": "UNASSIGNED",
+    "assignedTechnicianId": null,
+    "assignedTechnicianName": null,
+    "assignedAt": null,
+    "notified": false,
+    "notifiedAt": null,
+    "notificationStatus": null,
+    "note": "Cần thang nhôm cao 2.5m và máy bơm áp lực mini."
+  }
+]
+

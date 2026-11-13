@@ -352,11 +352,11 @@ export function UserTable() {
                   canAssignRoles ? 'hover:bg-amber-500/20 cursor-pointer' : ''
                 }`}
                 title={
-                  canAssignRoles ? 'Click to assign roles' : 'No roles assigned'
+                  canAssignRoles ? 'Bấm để gán vai trò' : 'Chưa gán vai trò'
                 }
               >
                 <AlertTriangle className="size-3 text-amber-500 shrink-0" />
-                No roles assigned
+                Chưa gán vai trò
               </button>
             );
           }
@@ -367,7 +367,7 @@ export function UserTable() {
                 canAssignRoles ? 'cursor-pointer' : ''
               }`}
               onClick={() => canAssignRoles && setRolesUser(user)}
-              title={canAssignRoles ? 'Click to manage roles' : undefined}
+              title={canAssignRoles ? 'Bấm để quản lý vai trò' : undefined}
             >
               {roles.map((r: any) => (
                 <Badge
@@ -401,12 +401,12 @@ export function UserTable() {
               {active ? (
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap w-fit">
                   <span className="size-1.5 rounded-full bg-emerald-500" />
-                  Active
+                  Hoạt động
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border border-border whitespace-nowrap w-fit">
                   <span className="size-1.5 rounded-full bg-muted-foreground/60" />
-                  Locked
+                  Đã khóa
                 </span>
               )}
               {user.mustChangePassword && (
@@ -630,7 +630,7 @@ export function UserTable() {
                     ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600 font-medium'
                     : 'text-amber-700 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10'
                 }`}
-                title="Filter accounts with no roles assigned"
+                title="Lọc tài khoản chưa được gán vai trò"
               >
                 <AlertTriangle className="size-3.5" />
                 Chưa gán vai trò

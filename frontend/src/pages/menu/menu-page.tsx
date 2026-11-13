@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/query-keys';
 import { usePermission } from '@/hooks/use-permission';
 import {
   Toolbar,
@@ -34,6 +36,7 @@ import {
 } from './api';
 
 export function MenuPage() {
+  const qc = useQueryClient();
   const { canManageMenu } = usePermission();
   const createMutation = useCreateMenuItem();
   const updateMutation = useUpdateMenuItem();
@@ -56,6 +59,14 @@ export function MenuPage() {
 
   const { data: permissions = [], isLoading: isPermsLoading } =
     useMenuPermissionOptions();
+
+  const handleRefresh = async () => {
+    await Promise.all([
+      refetchTree(),
+      qc.invalidateQueries({ queryKey: queryKeys.menus.all }),
+      qc.refetchQueries({ queryKey: queryKeys.menus.all }),
+    ]);
+  };
 
   // Minimum duration skeleton handling (initial load: 800ms, refresh: 650ms)
   const { showInitialSkeleton, isTableLoading: isPageRefreshing } = useMinDelay({
@@ -111,6 +122,10 @@ export function MenuPage() {
       expand_title: dto.expandTitle ?? null,
     };
     const res = await createMutation.mutateAsync(payload);
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: queryKeys.menus.all }),
+      qc.refetchQueries({ queryKey: queryKeys.menus.all }),
+    ]);
     toast.success('Đã tạo mục menu thành công.');
     setIsCreateMode(false);
     if (res?.id) {
@@ -160,19 +175,19 @@ export function MenuPage() {
   };
 
   const handleReorder = async (
-    items: { id: number; parentId: number | null; sortOrder: number }[],
+    items: { id: string | number; parentId: string | number | null; sortOrder: number }[],
   ) => {
     try {
-      await reorderMutation.mutateAsync(items);
-      toast.success('Menu order updated successfully.');
+      await reorderMutation.mutateAsync(items as any);
+      toast.success('Cập nhật thứ tự menu thành công.');
     } catch (err: any) {
       const code = err?.response?.data?.code;
       if (code === 'MENU_TOO_DEEP') {
-        toast.error('Cannot move: Menu supports a maximum of 3 levels.');
+        toast.error('Không thể di chuyển: Menu hỗ trợ tối đa 3 cấp.');
       } else if (code === 'MENU_CYCLE') {
-        toast.error('Cannot drop an item into its own descendant branch.');
+        toast.error('Không thể thả mục vào nhánh con của chính nó.');
       } else {
-        toast.error('Failed to update menu order. Please try again.');
+        toast.error('Không thể cập nhật thứ tự menu. Vui lòng thử lại.');
       }
       throw err;
     }
@@ -181,16 +196,16 @@ export function MenuPage() {
   const handleConfirmDelete = async (item: AdminMenuItem) => {
     try {
       await deleteMutation.mutateAsync(item.id);
-      toast.success(`Deleted item "${item.title || item.key}" successfully.`);
+      toast.success(`Đã xóa mục "${item.title || item.key}" thành công.`);
       if (selectedId === item.id) {
         setSelectedId(null);
       }
     } catch (err: any) {
       const code = err?.response?.data?.code;
       if (code === 'MENU_HAS_CHILDREN') {
-        toast.error('Cannot delete because this item still has child items.');
+        toast.error('Không thể xóa vì mục này vẫn còn các mục con bên trong.');
       } else {
-        toast.error('Failed to delete menu item. Please try again.');
+        toast.error('Không thể xóa mục menu. Vui lòng thử lại.');
       }
       throw err;
     }
@@ -210,12 +225,12 @@ export function MenuPage() {
               <ShieldAlert className="size-6" />
             </div>
             <h2 className="text-base font-semibold text-foreground">
-              Access Denied
+              Truy cập bị từ chối
             </h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              You need the{' '}
+              Bạn cần quyền{' '}
               <code className="font-mono text-destructive">menus:manage</code>{' '}
-              permission to view and manage system navigation menus.
+              để xem và quản lý menu điều hướng hệ thống.
             </p>
           </CardContent>
         </Card>
@@ -227,10 +242,10 @@ export function MenuPage() {
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>
         <ToolbarHeading>
-          <ToolbarPageTitle text="Menu Management" />
+          <ToolbarPageTitle text="Quản lý Menu" />
           <ToolbarDescription>
-            Configure sidebar navigation items, hierarchy up to 3 levels, order,
-            and route permissions.
+            Cấu hình các mục menu trên thanh bên, phân cấp tối đa 3 cấp, thứ tự
+            hiển thị và phân quyền theo tuyến đường.
           </ToolbarDescription>
         </ToolbarHeading>
         <ToolbarActions>
@@ -239,14 +254,14 @@ export function MenuPage() {
             variant="outline"
             size="sm"
             className="gap-1.5"
-            onClick={() => refetchTree()}
+            onClick={handleRefresh}
             disabled={isPageRefreshing}
-            title="Refresh menu data from server"
+            title="Làm mới dữ liệu menu từ máy chủ"
           >
             <RefreshCw
               className={`size-3.5 ${isPageRefreshing ? 'animate-spin' : ''}`}
             />
-            Refresh
+            Làm mới
           </Button>
 
           <Button
@@ -256,7 +271,7 @@ export function MenuPage() {
             onClick={() => handleOpenCreate(null)}
           >
             <Plus className="size-3.5" />
-            Add Menu Item
+            Thêm mục menu
           </Button>
         </ToolbarActions>
       </Toolbar>

@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { normalizeMenuIcon } from '../menu-icons';
 import { createMenuItemSchema, updateMenuItemSchema } from '../schemas';
 import { flattenTree } from '../tree-utils';
 import {
@@ -314,7 +316,7 @@ export function MenuItemForm({
           type,
           title: type !== 'separator' ? title.trim() || null : null,
           path: type === 'item' && !isCollapse ? path.trim() || null : null,
-          icon: type === 'item' ? icon.trim() || null : null,
+          icon: type === 'item' ? normalizeMenuIcon(icon) : null,
           badge: type === 'item' ? badge.trim() || null : null,
           badgeVariant: type === 'item' && badge.trim() ? badgeVariant : null,
           permissionId: type === 'item' ? permissionId : null,
@@ -341,7 +343,7 @@ export function MenuItemForm({
           type === 'item' && !isCollapse ? path.trim() || null : null;
         if (newPath !== item.path) patchDto.path = newPath;
 
-        const newIcon = type === 'item' ? icon.trim() || null : null;
+        const newIcon = type === 'item' ? normalizeMenuIcon(icon) : null;
         if (newIcon !== item.icon) patchDto.icon = newIcon;
 
         const newBadge = type === 'item' ? badge.trim() || null : null;
@@ -375,16 +377,18 @@ export function MenuItemForm({
           patchDto.expandTitle = newExpandTitle;
 
         if (Object.keys(patchDto).length === 0) {
-          toast.info('No changes to save.');
+          toast.info('Không có thay đổi nào để lưu.');
           return;
         }
 
         await onSaveUpdate(item.id, patchDto);
       }
-    } catch (err: any) {
-      const serverCode = err?.response?.data?.code;
-      const message = err?.response?.data?.message;
-      handleServerErrorCode(serverCode, message);
+    } catch (err: unknown) {
+      const error = parseApiError(err);
+      if (error.errors?.icon) {
+        setErrors((previous) => ({ ...previous, icon: error.errors!.icon }));
+      }
+      handleServerErrorCode(error.code, error.errors?.icon || error.message);
     } finally {
       setIsSaving(false);
     }
@@ -404,7 +408,7 @@ export function MenuItemForm({
         <CardContent className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground my-auto">
           <Info className="size-8 text-muted-foreground/60 mb-2 stroke-1" />
           <p className="text-sm font-medium text-foreground">
-            No menu item selected
+            Chưa chọn mục menu nào
           </p>
           <p className="text-sm text-muted-foreground mt-1 max-w-xs">
             Chọn một mục từ cây menu bên trái để chỉnh sửa, hoặc bấm &ldquo;Thêm
@@ -434,7 +438,9 @@ export function MenuItemForm({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold text-foreground">
-                  {isCreateMode ? 'Add new menu item' : `Edit: ${title || key}`}
+                  {isCreateMode
+                    ? 'Thêm mục menu mới'
+                    : `Chỉnh sửa: ${title || key}`}
                 </h2>
                 {isLoading && (
                   <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
@@ -459,7 +465,7 @@ export function MenuItemForm({
                 disabled={isSaving || isLoading}
               >
                 <X className="size-4 me-1" />
-                Cancel creation
+                Hủy tạo mới
               </Button>
             )}
 
@@ -476,17 +482,17 @@ export function MenuItemForm({
                   }`}
                   onClick={() => onToggleActive(item)}
                   disabled={isSaving || isLoading}
-                  title={isActive ? 'Hide from menu' : 'Show on menu'}
+                  title={isActive ? 'Ẩn khỏi menu' : 'Hiển thị trên menu'}
                 >
                   {isActive ? (
                     <>
                       <EyeOff className="size-4 me-1" />
-                      Hide item
+                      Ẩn mục
                     </>
                   ) : (
                     <>
                       <Eye className="size-4 me-1" />
-                      Enable item
+                      Hiện mục
                     </>
                   )}
                 </Button>
@@ -499,7 +505,7 @@ export function MenuItemForm({
                   className="size-7 text-destructive hover:bg-destructive/10"
                   onClick={() => onOpenDelete(item)}
                   disabled={isSaving || isLoading}
-                  title="Delete this item"
+                  title="Xóa mục này"
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -514,15 +520,16 @@ export function MenuItemForm({
           <div className="flex items-start gap-2.5 p-2.5 rounded-lg border border-border/80 bg-muted/30 text-muted-foreground text-xs leading-relaxed">
             <HelpCircle className="size-4 text-primary shrink-0 mt-0.5" />
             <span>
-              This screen configures the links displayed on the Sidebar.
-              <strong> Hiding an item only hides the displayed link</strong>,
-              người dùng có quyền API vẫn có thể truy cập qua URL trực tiếp.
+              Màn hình này cấu hình các liên kết hiển thị trên Thanh bên
+              (Sidebar).
+              <strong> Ẩn một mục chỉ ẩn liên kết hiển thị</strong>, người dùng
+              có quyền API vẫn có thể truy cập qua URL trực tiếp.
             </span>
           </div>
 
           {/* Type Selector (Tabs) */}
           <div className="space-y-1.5">
-            <Label className="text-sm font-medium">Item Type</Label>
+            <Label className="text-sm font-medium">Loại mục</Label>
             <Tabs
               value={type}
               onValueChange={(val) => {
@@ -541,13 +548,13 @@ export function MenuItemForm({
             >
               <TabsList className="grid grid-cols-3 h-10 w-full">
                 <TabsTrigger value="item" className="">
-                  Link Item
+                  Mục liên kết
                 </TabsTrigger>
                 <TabsTrigger value="heading" className="">
-                  Group Heading
+                  Tiêu đề nhóm
                 </TabsTrigger>
                 <TabsTrigger value="separator" className="">
-                  Separator
+                  Dải phân cách
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -818,11 +825,16 @@ export function MenuItemForm({
                     value={icon}
                     onChange={(e) => setIcon(e.target.value)}
                     disabled={isSaving || isLoading}
-                    placeholder="vd: keen:duotone:book-open hoặc lucide:Users"
+                    placeholder="vd: layout-dashboard hoặc users"
                     className="font-mono grow"
                   />
                   <IconPickerModal value={icon} onChange={setIcon} />
                 </div>
+                {errors.icon && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {errors.icon}
+                  </p>
+                )}
               </div>
 
               {/* Permission */}
@@ -991,7 +1003,7 @@ export function MenuItemForm({
             <div className="grid grid-cols-2 gap-3.5 pt-1">
               <div className="flex flex-col gap-1">
                 <Label htmlFor="menu-badge" className="text-sm font-medium">
-                  Badge Text
+                  Văn bản nhãn (Badge)
                 </Label>
                 <Input
                   id="menu-badge"
@@ -1004,24 +1016,26 @@ export function MenuItemForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label className="text-sm font-medium">Badge Color</Label>
+                <Label className="text-sm font-medium">Màu nhãn</Label>
                 <Select
                   value={badgeVariant}
                   onValueChange={(val) => setBadgeVariant(val as BadgeVariant)}
                   disabled={!badge.trim() || isSaving || isLoading}
                 >
                   <SelectTrigger className="">
-                    <SelectValue placeholder="Badge Color" />
+                    <SelectValue placeholder="Màu nhãn" />
                   </SelectTrigger>
                   <SelectContent className="">
-                    <SelectItem value="primary">Primary (Blue)</SelectItem>
-                    <SelectItem value="success">Success (Green)</SelectItem>
-                    <SelectItem value="warning">Warning (Yellow)</SelectItem>
-                    <SelectItem value="destructive">
-                      Destructive (Red)
+                    <SelectItem value="primary">
+                      Primary (Xanh dương)
                     </SelectItem>
-                    <SelectItem value="info">Info (Light Blue)</SelectItem>
-                    <SelectItem value="secondary">Secondary (Gray)</SelectItem>
+                    <SelectItem value="success">Success (Xanh lá)</SelectItem>
+                    <SelectItem value="warning">Warning (Vàng)</SelectItem>
+                    <SelectItem value="destructive">
+                      Destructive (Đỏ)
+                    </SelectItem>
+                    <SelectItem value="info">Info (Xanh nhạt)</SelectItem>
+                    <SelectItem value="secondary">Secondary (Xám)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1033,7 +1047,7 @@ export function MenuItemForm({
             <div>
               <div className="flex items-center gap-1.5">
                 <p className="font-medium text-foreground text-sm">
-                  {isActive ? 'Visible on menu' : 'Hidden from menu'}
+                  {isActive ? 'Hiển thị trên menu' : 'Ẩn khỏi menu'}
                 </p>
                 <Badge
                   variant={isActive ? 'success' : 'destructive'}
@@ -1041,13 +1055,13 @@ export function MenuItemForm({
                   size="sm"
                   className="text-xs"
                 >
-                  {isActive ? 'Active' : 'Hidden'}
+                  {isActive ? 'Hoạt động' : 'Đã ẩn'}
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {isActive
-                  ? 'This item (and its children) will appear on the sidebar for users with adequate permissions.'
-                  : 'This item (and its children) will be hidden from the sidebar for everyone.'}
+                  ? 'Mục này (và các mục con) sẽ xuất hiện trên thanh bên đối với người dùng có đủ quyền.'
+                  : 'Mục này (và các mục con) sẽ bị ẩn khỏi thanh bên đối với tất cả mọi người.'}
               </p>
             </div>
             <Switch
@@ -1070,7 +1084,7 @@ export function MenuItemForm({
                 onClick={onCancelCreate}
                 disabled={isSaving || isLoading}
               >
-                Cancel
+                Hủy
               </Button>
               <Button
                 type="submit"
@@ -1084,10 +1098,10 @@ export function MenuItemForm({
                   <Check className="size-4" />
                 )}
                 {isSaving
-                  ? 'Creating...'
+                  ? 'Đang tạo...'
                   : isLoading
-                    ? 'Processing...'
-                    : 'Create menu item'}
+                    ? 'Đang xử lý...'
+                    : 'Tạo mục menu'}
               </Button>
             </>
           ) : (
@@ -1103,10 +1117,10 @@ export function MenuItemForm({
                 <Save className="size-4" />
               )}
               {isSaving
-                ? 'Saving...'
+                ? 'Đang lưu...'
                 : isLoading
-                  ? 'Processing...'
-                  : 'Save changes'}
+                  ? 'Đang xử lý...'
+                  : 'Lưu thay đổi'}
             </Button>
           )}
         </CardFooter>
