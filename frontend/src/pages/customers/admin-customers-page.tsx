@@ -25,6 +25,7 @@ import {
   Search,
   ShieldAlert,
   UserCheck,
+  UserPlus,
   UserX,
   X,
 } from 'lucide-react';
@@ -54,6 +55,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Container } from '@/components/common/container';
+import { CustomerCreateDialog } from './components/customer-create-dialog';
 import { CustomerDeleteDialog } from './components/customer-delete-dialog';
 import { CustomerDetailsDialog } from './components/customer-details-dialog';
 import { CustomerStatusDialog } from './components/customer-status-dialog';
@@ -78,12 +80,14 @@ function formatDateVN(dateStr: string | null | undefined): string {
 export function AdminCustomersPage() {
   const {
     canReadCustomers,
+    canCreateCustomer,
     canLockUser,
     canUnlockOrEditUser,
     canDeleteAccount,
   } = usePermission();
   const { isAdmin, hasRole } = useAuth();
   const isManager = hasRole('MANAGER');
+  const [createOpen, setCreateOpen] = useState(false);
   const [statusAction, setStatusAction] = useState<{
     account: AccountListItem;
     status: 'LOCKED' | 'ACTIVE';
@@ -363,6 +367,17 @@ export function AdminCustomersPage() {
               />
               Làm mới
             </Button>
+            {canCreateCustomer && (
+              <Button
+                variant="primary"
+                size="sm"
+                className="gap-1.5 shrink-0"
+                onClick={() => setCreateOpen(true)}
+              >
+                <UserPlus className="size-3.5" />
+                Thêm tài khoản
+              </Button>
+            )}
           </div>
         </CardHeader>
 
@@ -500,6 +515,10 @@ export function AdminCustomersPage() {
           }}
         />
       )}
+      <CustomerCreateDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+      />
     </Container>
   );
 }

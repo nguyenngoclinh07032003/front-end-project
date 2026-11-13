@@ -39,4 +39,20 @@ const removeAuth = () => {
   }
 };
 
+/**
+ * Check if a role name represents a CUSTOMER role
+ */
+export function isCustomerRole(roleName?: string | null): boolean {
+  if (!roleName) return false;
+  return roleName.trim().toUpperCase() === 'CUSTOMER';
+}
+
+/**
+ * Check if an array of roles contains CUSTOMER
+ */
+export function hasCustomerRole(roles?: string[] | null): boolean {
+  if (!Array.isArray(roles)) return false;
+  return roles.some((r) => isCustomerRole(r));
+}
+
 export { AUTH_LOCAL_STORAGE_KEY, getAuth, removeAuth, setAuth };

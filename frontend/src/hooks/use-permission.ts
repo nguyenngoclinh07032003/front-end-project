@@ -10,6 +10,7 @@ export function usePermission() {
     canReadEmployees: can(P.USER_READ_ALL),
     canReadAccounts: can(P.ACCOUNT_READ),
     canReadCustomers: can(P.CUSTOMER_READ),
+    canCreateCustomer: can(P.CUSTOMER_CREATE),
     canCreateUser: can(P.USER_CREATE),
     canLockUser: can(P.USER_UPDATE),
     canUnlockOrEditUser: can(P.USER_MANAGE),

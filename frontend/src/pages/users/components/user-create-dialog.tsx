@@ -54,6 +54,7 @@ import {
 } from '../api';
 import { createUserSchema } from '../schemas';
 import { CreateUserDto, formatRoleName } from '../types';
+import { setTechnicianSpecialties } from '../utils/technician-specialties-storage';
 
 interface Props {
   open: boolean;
@@ -468,51 +469,25 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         ...(profilePayload ? { profile: profilePayload } : {}),
       };
 
-      await createMutation.mutateAsync({ dto: payload, file: avatarFile });
+      const createdUser = await createMutation.mutateAsync({
+        dto: payload,
+        file: avatarFile,
+      });
 
-      // If technician, sync to local mock technician storage for Dispatch & Scheduling
+      // If technician, sync specialties
       if (isTechnicianSelected) {
-        try {
-          const STORAGE_KEY = 'hrmss_mock_technicians_v1';
-          const rawTechs = localStorage.getItem(STORAGE_KEY);
-          const currentTechs = rawTechs ? JSON.parse(rawTechs) : [];
-          const newTech = {
-            id: `tech_${Date.now()}`,
+        setTechnicianSpecialties(
+          {
+            id: createdUser?.id,
             name: fullName.trim(),
-            employeeCode:
-              employeeCode.trim() || `KTV-${Math.floor(100 + Math.random() * 900)}`,
-            avatar: avatarPreview || 'media/avatars/300-1.png',
-            phone: phone.trim() || '—',
+            username: username.trim(),
+            employeeCode: employeeCode.trim(),
             email: email.trim(),
-            status: 'AVAILABLE',
-            specialties:
-              selectedSpecialties.length > 0
-                ? selectedSpecialties
-                : ['Điều hòa - Máy lạnh'],
-            rating: 5.0,
-            completedJobs: 0,
-            currentLocation: {
-              district: address.includes('Quận')
-                ? address.split(',')[0].trim()
-                : 'Quận Cầu Giấy',
-              address: address.trim() || 'Hà Nội',
-              lat: 21.0285,
-              lng: 105.8542,
-            },
-            shift: {
-              name: 'Ca hành chính',
-              startTime: '08:00',
-              endTime: '17:30',
-            },
-            maxDailyCapacity: 4,
-            assignedJobsCount: 0,
-            assignedAppointments: [],
-          };
-          currentTechs.push(newTech);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(currentTechs));
-        } catch (syncErr) {
-          console.warn('Failed to sync new technician to mock storage', syncErr);
-        }
+            phone: phone.trim() || undefined,
+            avatarUrl: avatarPreview || undefined,
+          },
+          selectedSpecialties,
+        );
       }
 
       toast.success('Tạo tài khoản nhân viên thành công!');

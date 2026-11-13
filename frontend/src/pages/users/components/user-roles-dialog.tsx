@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { parseApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -24,8 +25,13 @@ import {
 } from 'lucide-react';
 import { formatRoleName, UserListItem } from '../types';
 import { useRoleOptions, useUpdateUserRoles } from '../api';
+import { queryKeys } from '@/lib/query-keys';
 import { isTechnicianRoleName } from './user-create-dialog';
 import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
+import {
+  getTechnicianSpecialties,
+  setTechnicianSpecialties,
+} from '../utils/technician-specialties-storage';
 
 const DEFAULT_PRESET_SPECIALTIES = [
   'Điều hòa - Máy lạnh',
@@ -45,6 +51,7 @@ interface Props {
 }
 
 export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) {
+  const queryClient = useQueryClient();
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
   const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
   const [customSpecialtyInput, setCustomSpecialtyInput] = useState('');
@@ -78,32 +85,19 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
   }, [activeCategories]);
 
   useEffect(() => {
-    if (user && open) {
-      const initialIds = (user.roles || []).map((r) => r.id);
-      setSelectedRoleIds(initialIds);
+    if (!user || !open) {
+      setSelectedRoleIds([]);
+      setSelectedSpecialties([]);
+      setCustomSpecialtyInput('');
       setErrorMsg('');
-
-      // Try load existing specialties if user exists in mock technician storage
-      try {
-        const raw = localStorage.getItem('hrmss_mock_technicians_v1');
-        if (raw) {
-          const list = JSON.parse(raw);
-          const found = list.find(
-            (t: any) =>
-              t.name === user.fullName ||
-              t.email === user.email ||
-              t.employeeCode === user.employeeCode,
-          );
-          if (found && Array.isArray(found.specialties)) {
-            setSelectedSpecialties(found.specialties);
-          } else {
-            setSelectedSpecialties([]);
-          }
-        }
-      } catch {
-        setSelectedSpecialties([]);
-      }
+      return;
     }
+
+    const initialIds = (user.roles || []).map((r) => r.id);
+    setSelectedRoleIds(initialIds);
+    setCustomSpecialtyInput('');
+    setErrorMsg('');
+    setSelectedSpecialties(getTechnicianSpecialties(user));
   }, [user, open]);
 
   const toggleRole = (roleId: number) => {
@@ -146,29 +140,18 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
     const removedRoleIds = initialRoleIds.filter((id) => !selectedRoleIds.includes(id));
 
     if (addedRoleIds.length === 0 && removedRoleIds.length === 0) {
-      // If technician specialties were changed, still save them
+      // Nếu chỉ thay đổi chuyên môn kỹ thuật viên
       if (isTechnicianSelected) {
-        try {
-          const STORAGE_KEY = 'hrmss_mock_technicians_v1';
-          const rawTechs = localStorage.getItem(STORAGE_KEY);
-          const currentTechs = rawTechs ? JSON.parse(rawTechs) : [];
-          const idx = currentTechs.findIndex(
-            (t: any) =>
-              t.name === user.fullName ||
-              t.email === user.email ||
-              t.employeeCode === user.employeeCode,
-          );
-          if (idx >= 0) {
-            currentTechs[idx].specialties = selectedSpecialties;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentTechs));
-            toast.success(`Đã cập nhật chuyên môn kỹ thuật cho ${user.fullName}!`);
-          }
-        } catch (e) {
-          console.warn('Sync error:', e);
-        }
+        setTechnicianSpecialties(user, selectedSpecialties);
+        queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(user.id) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+        queryClient.invalidateQueries({ queryKey: ['dispatch-technicians'] });
+        toast.success(`Đã cập nhật chuyên môn kỹ thuật cho ${user.fullName}!`);
+      } else {
+        toast.info('Không có thay đổi vai trò nào');
       }
-      toast.info('Không có thay đổi vai trò nào');
       onOpenChange(false);
+      onSuccess?.();
       return;
     }
 
@@ -179,56 +162,14 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
         removeRoleIds: removedRoleIds,
       });
 
-      // Sync mock technician specialties
+      // Lưu chuyên môn nếu vai trò có TECHNICIAN
       if (isTechnicianSelected) {
-        try {
-          const STORAGE_KEY = 'hrmss_mock_technicians_v1';
-          const rawTechs = localStorage.getItem(STORAGE_KEY);
-          const currentTechs = rawTechs ? JSON.parse(rawTechs) : [];
-          const idx = currentTechs.findIndex(
-            (t: any) =>
-              t.name === user.fullName ||
-              t.email === user.email ||
-              t.employeeCode === user.employeeCode,
-          );
-          if (idx >= 0) {
-            currentTechs[idx].specialties = selectedSpecialties;
-          } else {
-            currentTechs.push({
-              id: `tech_${user.id}`,
-              name: user.fullName,
-              employeeCode: user.employeeCode || `KTV-${user.id}`,
-              avatar: user.avatarUrl || 'media/avatars/300-1.png',
-              phone: user.phone || '—',
-              email: user.email,
-              status: 'AVAILABLE',
-              specialties:
-                selectedSpecialties.length > 0
-                  ? selectedSpecialties
-                  : ['Điều hòa - Máy lạnh'],
-              rating: 5.0,
-              completedJobs: 0,
-              currentLocation: {
-                district: 'Quận Cầu Giấy',
-                address: 'Hà Nội',
-                lat: 21.0285,
-                lng: 105.8542,
-              },
-              shift: {
-                name: 'Ca hành chính',
-                startTime: '08:00',
-                endTime: '17:30',
-              },
-              maxDailyCapacity: 4,
-              assignedJobsCount: 0,
-              assignedAppointments: [],
-            });
-          }
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(currentTechs));
-        } catch (e) {
-          console.warn('Sync error:', e);
-        }
+        setTechnicianSpecialties(user, selectedSpecialties);
       }
+
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(user.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+      queryClient.invalidateQueries({ queryKey: ['dispatch-technicians'] });
 
       toast.success(`Đã cập nhật vai trò cho ${user.fullName} thành công!`);
       onSuccess?.();

@@ -16,6 +16,7 @@ import {
 } from '@/auth/lib/models';
 import { authService } from '@/auth/services/auth-service';
 import { tokenStore } from '@/auth/services/token-store';
+import { hasCustomerRole } from '@/auth/lib/helpers';
 import { apiClient, setAuthCallbacks } from '@/lib/axios.config';
 import { queryClient } from '@/providers/query-client';
 
@@ -29,6 +30,34 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const initStarted = useRef(false);
 
   const isAdmin = roles.includes('ADMIN') || user?.is_admin === true;
+
+  const clearSession = useCallback(() => {
+    delete apiClient.defaults.headers.common.Authorization;
+    tokenStore.clear();
+    queryClient.clear();
+    setIsAuthenticated(false);
+    setUser(undefined);
+    setProfile(null);
+    setRoles([]);
+    setPermissions([]);
+    try {
+      localStorage.removeItem('accessToken');
+    } catch {}
+  }, []);
+
+  const rejectCustomerSession = useCallback(async () => {
+    try {
+      await authService.logout().catch(() => {});
+    } finally {
+      clearSession();
+      if (
+        typeof window !== 'undefined' &&
+        !window.location.pathname.startsWith('/error/404')
+      ) {
+        window.location.replace('/error/404');
+      }
+    }
+  }, [clearSession]);
 
   // Helper to schedule silent refresh
   const scheduleRefresh = useCallback((expiresIn: number | undefined) => {
@@ -44,20 +73,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
         scheduleRefresh(response.expiresIn);
       } catch (error) {
         console.warn('Scheduled silent refresh failed:', error);
-        tokenStore.clear();
-        setIsAuthenticated(false);
-        setUser(undefined);
-        setProfile(null);
-        setRoles([]);
-        setPermissions([]);
+        clearSession();
       }
     });
-  }, []);
+  }, [clearSession]);
 
   // Sync user and profile details from backend
   const syncSession = useCallback(async () => {
     try {
       const me = await authService.getMe();
+
+      // Block CUSTOMER role upon session restoration
+      if (hasCustomerRole(me.roles)) {
+        await rejectCustomerSession();
+        return;
+      }
+
       setRoles(me.roles || []);
       setPermissions(me.permissions || []);
 
@@ -93,7 +124,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     } catch (error) {
       console.error('Session sync error:', error);
     }
-  }, []);
+  }, [rejectCustomerSession]);
 
   // Initialize app: Restore session via POST /auth/refresh on reload / startup
   const verify = useCallback(async () => {
@@ -103,16 +134,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
       await syncSession();
     } catch {
       // 401: Unauthenticated -> clear in-memory state
-      tokenStore.clear();
-      setIsAuthenticated(false);
-      setUser(undefined);
-      setProfile(null);
-      setRoles([]);
-      setPermissions([]);
+      clearSession();
     } finally {
       setLoading(false);
     }
-  }, [scheduleRefresh, syncSession]);
+  }, [scheduleRefresh, syncSession, clearSession]);
 
   useEffect(() => {
     // Setup Axios interceptor callbacks
@@ -139,6 +165,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [verify, scheduleRefresh]);
 
   const handleAuthSuccess = async (res: LoginResponse) => {
+    // Block CUSTOMER role immediately
+    if (hasCustomerRole(res.roles)) {
+      await rejectCustomerSession();
+      throw new Error('CUSTOMER_ROLE_BLOCKED');
+    }
+
     // Clear queryClient cache & set header immediately to prevent session bleed
     queryClient.clear();
     apiClient.defaults.headers.common.Authorization = `Bearer ${res.accessToken}`;
@@ -226,20 +258,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
     } finally {
       setLoading(false);
     }
-  };
-
-  const clearSession = () => {
-    delete apiClient.defaults.headers.common.Authorization;
-    tokenStore.clear();
-    queryClient.clear();
-    setIsAuthenticated(false);
-    setUser(undefined);
-    setProfile(null);
-    setRoles([]);
-    setPermissions([]);
-    try {
-      localStorage.removeItem('accessToken');
-    } catch {}
   };
 
   const logout = async () => {

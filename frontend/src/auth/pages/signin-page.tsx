@@ -102,6 +102,11 @@ export function SignInPage() {
       const nextPath = searchParams.get('next') || '/';
       navigate(nextPath, { replace: true });
     } catch (err: any) {
+      if (err?.message === 'CUSTOMER_ROLE_BLOCKED') {
+        navigate('/error/404', { replace: true });
+        return;
+      }
+
       console.error('Sign-in error:', err);
 
       const status = err?.response?.status;
@@ -152,6 +157,11 @@ export function SignInPage() {
       const nextPath = searchParams.get('next') || '/';
       navigate(nextPath, { replace: true });
     } catch (err: any) {
+      if (err?.message === 'CUSTOMER_ROLE_BLOCKED') {
+        navigate('/error/404', { replace: true });
+        return;
+      }
+
       console.error('2FA verification error:', err);
       const status = err?.response?.status;
 

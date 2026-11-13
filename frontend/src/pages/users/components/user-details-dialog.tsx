@@ -26,10 +26,13 @@ import {
   Landmark,
   Briefcase,
   Loader2,
+  Wrench,
 } from 'lucide-react';
 import { formatRoleName, UserListItem } from '../types';
 import { mediaUrl } from '@/lib/media';
 import { useUserDetail } from '../api';
+import { getTechnicianSpecialties } from '../utils/technician-specialties-storage';
+import { isTechnicianRoleName } from './user-create-dialog';
 
 interface Props {
   user: UserListItem | null;
@@ -106,12 +109,19 @@ export function UserDetailsDialog({
     { enabled: open && Boolean(user) },
   );
 
-  if (!user) return null;
-
-  const roles = user.roles || [];
   const activeUser = detailedUser || user;
+  const roles = detailedUser?.roles || user?.roles || [];
   const hasProfilePermission = detailedUser && 'profile' in detailedUser;
   const profile = detailedUser?.profile;
+
+  const isTechnician = Boolean(
+    roles.some((r) => isTechnicianRoleName(r.name)) ||
+      activeUser?.department?.toLowerCase().includes('kỹ thuật'),
+  );
+
+  const specialties = activeUser ? getTechnicianSpecialties(activeUser) : [];
+
+  if (!user || !activeUser) return null;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -221,6 +231,31 @@ export function UserDetailsDialog({
                       </span>
                     )}
                   </span>
+                </div>
+
+                {/* Chuyên môn Kỹ thuật viên (Specialties) */}
+                <div className="flex items-start justify-between p-3 gap-2">
+                  <span className="flex items-center gap-2 text-muted-foreground shrink-0 pt-0.5">
+                    <Wrench className="size-3.5" /> Chuyên môn Kỹ thuật viên (Specialties)
+                  </span>
+                  <div className="flex flex-wrap gap-1 justify-end max-w-[280px]">
+                    {specialties && specialties.length > 0 ? (
+                      specialties.map((spec: string, idx: number) => (
+                        <Badge
+                          key={idx}
+                          variant="secondary"
+                          size="xs"
+                          className="bg-primary/10 text-primary hover:bg-primary/15 border-primary/20 font-medium"
+                        >
+                          {spec}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-muted-foreground/60 italic">
+                        {isTechnician ? 'Chưa thiết lập chuyên môn' : '—'}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between p-3">
@@ -360,6 +395,49 @@ export function UserDetailsDialog({
                   </div>
                 )}
               </div>
+
+              {/* Khối Chuyên môn kỹ thuật viên (Hiển thị ngay dưới Vai trò hệ thống khi có role TECHNICIAN) */}
+              {isTechnician && (
+                <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-card border border-border">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                      <Wrench className="size-4 text-primary" />
+                      Chuyên môn kỹ thuật viên ({specialties.length})
+                    </span>
+                    {canAssignRoles && onAssignRoles && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenChange(false);
+                          onAssignRoles();
+                        }}
+                        className="text-[11px] text-primary hover:underline font-medium cursor-pointer"
+                      >
+                        Chỉnh sửa chuyên môn
+                      </button>
+                    )}
+                  </div>
+
+                  {specialties.length === 0 ? (
+                    <div className="p-3 rounded-lg bg-muted/20 border border-dashed border-border text-muted-foreground flex items-center gap-2 text-xs italic">
+                      Chưa thiết lập chuyên môn
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {specialties.map((spec: string, idx: number) => (
+                        <Badge
+                          key={idx}
+                          variant="secondary"
+                          size="sm"
+                          className="bg-primary/10 text-primary hover:bg-primary/15 border border-primary/20 font-medium"
+                        >
+                          {spec}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </SheetBody>
