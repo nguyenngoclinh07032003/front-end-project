@@ -15,7 +15,6 @@ import {
   Phone,
   Plus,
   ShieldAlert,
-  Sparkles,
   Upload,
   UserPlus,
   Wand2,
@@ -479,7 +478,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         setTechnicianSpecialties(
           {
             id: createdUser?.id,
-            name: fullName.trim(),
+            fullName: fullName.trim(),
             username: username.trim(),
             employeeCode: employeeCode.trim(),
             email: email.trim(),

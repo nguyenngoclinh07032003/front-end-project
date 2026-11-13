@@ -1,7 +1,5 @@
 import {
-  Filter,
   PhoneCall,
-  Plus,
   RefreshCw,
   RotateCcw,
   Search,

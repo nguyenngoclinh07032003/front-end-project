@@ -1,7 +1,5 @@
 import {
-  AlertCircle,
   ArrowRightLeft,
-  Calendar,
   CheckCircle2,
   Clock,
   Eye,
@@ -11,11 +9,8 @@ import {
   Phone,
   PhoneCall,
   RotateCcw,
-  ShieldAlert,
   Smartphone,
-  UserCheck,
   UserPlus,
-  Wrench,
   XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -289,7 +284,7 @@ export function OrdersTable({
                     {hasReceipt && (
                       <Button
                         size="sm"
-                        variant="link"
+                        mode="link"
                         className="h-4 p-0 text-[10px] text-sky-600 flex items-center gap-0.5"
                         onClick={(e) => {
                           e.stopPropagation();

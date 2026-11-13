@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LOCAL_ERROR_META, useInvalidate } from '@/hooks/use-invalidate';
+import { LOCAL_ERROR_META } from '@/hooks/use-invalidate';
 import { queryKeys } from '@/lib/query-keys';
 import {
   MenuAdminNode,

@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import {
-  Calendar,
   CheckCircle2,
   Clock,
   MapPin,
@@ -12,8 +11,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Appointment,
   Technician,
@@ -32,7 +30,6 @@ export function TechnicianWorkloadList({
   technicians,
   appointments,
   selectedDate,
-  onSelectTechnician,
   onQuickAssign,
   hasUnassignedSelected = false,
 }: TechnicianWorkloadListProps) {

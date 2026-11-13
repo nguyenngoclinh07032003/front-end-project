@@ -11,7 +11,6 @@ import {
   Mail,
   MapPin,
   Phone,
-  ShieldAlert,
   User,
   UserPlus,
 } from 'lucide-react';

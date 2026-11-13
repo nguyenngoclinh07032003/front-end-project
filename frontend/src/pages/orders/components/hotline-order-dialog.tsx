@@ -1,13 +1,10 @@
 import { useState } from 'react';
 import {
-  Calendar,
-  Clock,
   Loader2,
   MapPin,
   Phone,
   PhoneCall,
   User,
-  Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';

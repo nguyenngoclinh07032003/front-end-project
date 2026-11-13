@@ -39,7 +39,7 @@ export type MenuNode = {
   children?: MenuNode[];
 };
 
-export const MenuNodeSchema: z.ZodType<MenuNode> = RawMenuNodeBase.extend({
+export const MenuNodeSchema: z.ZodType<MenuNode, z.ZodTypeDef, unknown> = RawMenuNodeBase.extend({
   children: z.lazy(() => z.array(MenuNodeSchema)).nullish(),
 }).transform((raw) => ({
   key: raw.key,

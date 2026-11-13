@@ -1,23 +1,16 @@
 import {
-  AlertTriangle,
   ArrowRightLeft,
-  Calendar,
-  CheckCircle2,
   Clock,
   DollarSign,
   FileCheck,
   FileText,
   MapPin,
   Phone,
-  PhoneCall,
   RotateCcw,
   ShieldCheck,
-  Smartphone,
   User,
-  UserCheck,
   UserPlus,
   Wrench,
-  X,
   XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -67,7 +60,6 @@ export function OrderDetailDialog({
   if (!order) return null;
 
   const bill = order.bill;
-  const isPaid = bill?.payment_status === 'PAID';
   const remaining = bill?.remaining_amount || 0;
 
   return (
@@ -211,7 +203,7 @@ export function OrderDetailDialog({
                                     {it.receipt_attachment_id ? (
                                       <Button
                                         size="sm"
-                                        variant="link"
+                                        mode="link"
                                         className="h-4 p-0 text-[10px] text-sky-600 flex items-center gap-1"
                                         onClick={() =>
                                           onOpenReceiptViewer(it.receipt_attachment_id!)

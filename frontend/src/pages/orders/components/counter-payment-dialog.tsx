@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, DollarSign, Loader2 } from 'lucide-react';
+import { DollarSign, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {

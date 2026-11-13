@@ -1,14 +1,10 @@
 import { useState } from 'react';
 import {
   Bell,
-  CheckCircle2,
-  Clock,
   Loader2,
-  Mail,
   MessageSquare,
   Send,
   Smartphone,
-  User,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';

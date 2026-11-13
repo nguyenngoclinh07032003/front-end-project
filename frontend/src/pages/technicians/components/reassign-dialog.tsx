@@ -1,16 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRightLeft,
   Check,
-  CheckCircle2,
-  Clock,
   Loader2,
   MapPin,
-  Sparkles,
-  Star,
-  UserX,
-  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';

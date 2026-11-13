@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,
-  ToolbarActions,
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
@@ -123,7 +122,7 @@ export function TechniciansDispatchPage() {
   };
 
   // Quick Assign from Technician card when an unassigned appointment is clicked
-  const handleQuickAssign = (tech: Technician) => {
+  const handleQuickAssign = (_tech: Technician) => {
     if (!selectedAppointment) return;
     setAssignTargetAppointment(selectedAppointment);
     setAssignDialogOpen(true);

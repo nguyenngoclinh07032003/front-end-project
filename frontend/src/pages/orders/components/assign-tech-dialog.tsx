@@ -1,15 +1,12 @@
 import { useState } from 'react';
 import {
   Check,
-  CheckCircle2,
   Clock,
   Loader2,
   MapPin,
   Sparkles,
   Star,
   UserCheck,
-  UserPlus,
-  XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useTechnicianCandidates } from '../api/orders.queries';
-import { OfficeRequestItem, TechnicianCandidate } from '../types/order.types';
+import { OfficeRequestItem } from '../types/order.types';
 
 interface AssignTechDialogProps {
   open: boolean;
