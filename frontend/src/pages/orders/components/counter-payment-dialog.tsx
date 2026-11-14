@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { isAxiosError } from 'axios';
 import { DollarSign, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -10,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -18,7 +21,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
 import { OfficeRequestItem, PaymentMethod } from '../types/order.types';
 import { formatVnd } from './orders-table';
 
@@ -49,6 +51,7 @@ export function CounterPaymentDialog({
   const remaining = bill?.remaining_amount || bill?.amount_due || 0;
 
   const handleSubmit = async () => {
+    if (isLoading) return;
     try {
       await onConfirmPayment(order.request_id, {
         method,
@@ -59,21 +62,38 @@ export function CounterPaymentDialog({
       );
       onOpenChange(false);
       setNote('');
-    } catch (err: any) {
-      toast.error(err?.message || 'Có lỗi xảy ra khi xác nhận thanh toán.');
+    } catch (err: unknown) {
+      toast.error(
+        isAxiosError(err) && !err.response
+          ? 'Chưa xác định được kết quả thanh toán. Hãy tải lại chi tiết đơn và kiểm tra trạng thái trước khi thử lại.'
+          : parseApiError(err, 'Có lỗi xảy ra khi xác nhận thanh toán.')
+              .message,
+      );
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-0 overflow-hidden">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!isLoading) onOpenChange(next);
+      }}
+    >
+      <DialogContent
+        showCloseButton={!isLoading}
+        className="max-w-md p-0 overflow-hidden"
+      >
         <DialogHeader className="p-4 pb-2 border-b border-border bg-sky-500/10">
           <DialogTitle className="text-sm font-semibold flex items-center gap-2 text-sky-700 dark:text-sky-300">
             <DollarSign className="size-4" />
             Xác nhận Thu tiền tại Quầy
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Xác nhận thanh toán cho đơn <span className="font-mono font-bold text-foreground">{order.request_code}</span>.
+            Xác nhận thanh toán cho đơn{' '}
+            <span className="font-mono font-bold text-foreground">
+              {order.request_code}
+            </span>
+            .
           </DialogDescription>
         </DialogHeader>
 
@@ -81,14 +101,20 @@ export function CounterPaymentDialog({
           <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 space-y-1.5">
             <div className="flex items-center justify-between text-muted-foreground">
               <span>Khách hàng:</span>
-              <span className="font-semibold text-foreground">{order.contact_name}</span>
+              <span className="font-semibold text-foreground">
+                {order.contact_name}
+              </span>
             </div>
             <div className="flex items-center justify-between text-muted-foreground">
               <span>Tổng tiền dịch vụ & vật tư:</span>
-              <span className="font-mono text-foreground">{formatVnd(bill?.amount_due)}</span>
+              <span className="font-mono text-foreground">
+                {formatVnd(bill?.amount_due)}
+              </span>
             </div>
             <div className="flex items-center justify-between border-t border-sky-500/10 pt-1.5">
-              <span className="font-semibold text-foreground">Số tiền cần thu:</span>
+              <span className="font-semibold text-foreground">
+                Số tiền cần thu:
+              </span>
               <span className="font-bold text-base text-primary font-mono">
                 {formatVnd(remaining)}
               </span>
@@ -96,8 +122,13 @@ export function CounterPaymentDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Hình thức thanh toán nhận được</Label>
-            <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
+            <Label className="text-xs font-semibold">
+              Hình thức thanh toán nhận được
+            </Label>
+            <Select
+              value={method}
+              onValueChange={(v) => setMethod(v as PaymentMethod)}
+            >
               <SelectTrigger className="h-9 text-xs">
                 <SelectValue placeholder="Chọn phương thức" />
               </SelectTrigger>
@@ -152,4 +183,3 @@ export function CounterPaymentDialog({
     </Dialog>
   );
 }
-

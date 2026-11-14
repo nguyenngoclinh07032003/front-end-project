@@ -35,6 +35,57 @@ function getBadgeClassName(variant?: string) {
   }
 }
 
+/**
+ * Resolves and normalizes the target path for a menu item.
+ * Guarantees leading slash, removes trailing slashes, and maps legacy/synonym
+ * paths for "Yêu cầu dịch vụ" to /admin/orders.
+ */
+function resolveMenuPath(item: MenuItem): string {
+  if (item.isExternal && item.path) return item.path;
+
+  const rawPath = item.path?.trim();
+  const lowerKey = (item.key || '').toLowerCase();
+  const lowerTitle = (item.title || '').toLowerCase();
+
+  // If item corresponds to Orders / Service Requests
+  if (
+    lowerKey === 'orders' ||
+    lowerKey === 'requests' ||
+    lowerKey === 'service_requests' ||
+    lowerKey === 'service-requests' ||
+    lowerTitle.includes('yêu cầu dịch vụ') ||
+    lowerTitle.includes('đơn dịch vụ') ||
+    lowerTitle.includes('quản lý đơn')
+  ) {
+    return '/admin/orders';
+  }
+
+  if (!rawPath) return '#';
+  if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) return rawPath;
+
+  let p = rawPath;
+  if (!p.startsWith('/')) p = `/${p}`;
+  if (p.length > 1 && p.endsWith('/')) p = p.slice(0, -1);
+
+  // Normalize any requests/orders variants
+  const lowerP = p.toLowerCase();
+  if (
+    lowerP === '/orders' ||
+    lowerP === '/requests' ||
+    lowerP === '/service-requests' ||
+    lowerP === '/office/requests' ||
+    lowerP === '/admin/requests' ||
+    lowerP === '/admin/service-requests' ||
+    lowerP === '/admin/office/requests' ||
+    lowerP === '/office-requests' ||
+    lowerP === '/admin/office-requests'
+  ) {
+    return '/admin/orders';
+  }
+
+  return p;
+}
+
 export function SidebarMenuSkeleton() {
   return (
     <div className="flex flex-col gap-4 w-full py-1">
@@ -180,14 +231,15 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
     }
 
     // 4. Leaf item (Link or External Link)
-    const itemKey = item.key || item.path || `item-${index}`;
-    const active = item.path ? isActive(item.path) : false;
+    const targetPath = resolveMenuPath(item);
+    const itemKey = item.key || targetPath || `item-${index}`;
+    const active = targetPath !== '#' ? isActive(targetPath) : false;
 
-    if (item.isExternal && item.path) {
+    if (item.isExternal && targetPath !== '#') {
       return (
-        <AccordionMenuItem key={itemKey} value={item.path} asChild>
+        <AccordionMenuItem key={itemKey} value={targetPath} asChild>
           <a
-            href={item.path}
+            href={targetPath}
             target="_blank"
             rel="noopener noreferrer"
             className="flex w-full items-center gap-2"
@@ -212,9 +264,9 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
     }
 
     return (
-      <AccordionMenuItem key={itemKey} value={item.path || itemKey} asChild>
+      <AccordionMenuItem key={itemKey} value={targetPath || itemKey} asChild>
         <Link
-          to={item.path || '#'}
+          to={targetPath}
           className="flex w-full items-center gap-2"
           data-active={active || undefined}
         >

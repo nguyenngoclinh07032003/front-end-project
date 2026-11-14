@@ -1,4 +1,5 @@
 import { ExternalLink, FileCheck, Loader2 } from 'lucide-react';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -21,7 +22,13 @@ export function ReceiptViewerDialog({
   onOpenChange,
   attachmentId,
 }: ReceiptViewerDialogProps) {
-  const { data: imageUrl, isLoading } = useReceiptImage(attachmentId);
+  const {
+    data: imageUrl,
+    isLoading,
+    error,
+    refetch,
+    isFetching,
+  } = useReceiptImage(attachmentId, open);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -32,7 +39,8 @@ export function ReceiptViewerDialog({
             Biên lai Hóa đơn Linh kiện Mua ngoài
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Ảnh chụp hóa đơn do KTV tải lên để đối soát chi phí phát sinh (Mã đính kèm #{attachmentId}).
+            Ảnh chụp hóa đơn do KTV tải lên để đối soát chi phí phát sinh (Mã
+            đính kèm #{attachmentId}).
           </DialogDescription>
         </DialogHeader>
 
@@ -41,6 +49,19 @@ export function ReceiptViewerDialog({
             <div className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="size-6 animate-spin text-primary" />
               Đang tải ảnh biên lai...
+            </div>
+          ) : error ? (
+            <div role="alert" className="space-y-3 text-center text-sm">
+              <p className="text-destructive">
+                Không tải được biên lai: {parseApiError(error).message}
+              </p>
+              <Button
+                variant="outline"
+                disabled={isFetching}
+                onClick={() => void refetch()}
+              >
+                Thử lại
+              </Button>
             </div>
           ) : imageUrl ? (
             <div className="relative group w-full flex items-center justify-center">
@@ -51,12 +72,14 @@ export function ReceiptViewerDialog({
               />
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">Không tìm thấy ảnh biên lai</p>
+            <p className="text-xs text-muted-foreground">
+              Không tìm thấy ảnh biên lai
+            </p>
           )}
         </div>
 
         <DialogFooter className="p-3 border-t border-border bg-muted/10 gap-2">
-          {imageUrl && (
+          {imageUrl && !error && (
             <Button
               variant="outline"
               size="sm"
@@ -67,7 +90,11 @@ export function ReceiptViewerDialog({
               Mở ảnh gốc
             </Button>
           )}
-          <Button size="sm" onClick={() => onOpenChange(false)} className="text-xs">
+          <Button
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            className="text-xs"
+          >
             Đóng
           </Button>
         </DialogFooter>
@@ -75,4 +102,3 @@ export function ReceiptViewerDialog({
     </Dialog>
   );
 }
-

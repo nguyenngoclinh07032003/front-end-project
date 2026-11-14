@@ -15,6 +15,8 @@ export interface ShiftInfo {
 
 export interface Technician {
   id: string;
+  userId?: number | string | null;
+  username?: string;
   name: string;
   employeeCode: string;
   avatar?: string;
@@ -53,6 +55,8 @@ export interface ServiceInfo {
   id: string;
   name: string;
   category: string;
+  categoryIcon?: string | null;
+  categoryColor?: string | null;
   estimatedDurationMinutes: number;
 }
 

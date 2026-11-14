@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   Sheet,
   SheetBody,
@@ -30,9 +31,14 @@ import {
 } from 'lucide-react';
 import { formatRoleName, UserListItem } from '../types';
 import { mediaUrl } from '@/lib/media';
-import { useUserDetail } from '../api';
+import { useAuth } from '@/auth/context/auth-context';
+import { PERMISSIONS } from '@/config/permissions';
+import { useTechnicianSpecialties, useUserDetail } from '../api';
 import { getTechnicianSpecialties } from '../utils/technician-specialties-storage';
 import { isTechnicianRoleName } from './user-create-dialog';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
+import { CategoryIcon } from '@/pages/services/category-icon';
+import { findMatchingCategory } from '../utils/specialty-category-mapper';
 
 interface Props {
   user: UserListItem | null;
@@ -109,6 +115,8 @@ export function UserDetailsDialog({
     { enabled: open && Boolean(user) },
   );
 
+  const { data: activeCategories = [] } = useActiveCategoriesQuery(open);
+
   const activeUser = detailedUser || user;
   const roles = detailedUser?.roles || user?.roles || [];
   const hasProfilePermission = detailedUser && 'profile' in detailedUser;
@@ -119,7 +127,57 @@ export function UserDetailsDialog({
       activeUser?.department?.toLowerCase().includes('kỹ thuật'),
   );
 
-  const specialties = activeUser ? getTechnicianSpecialties(activeUser) : [];
+  const { can } = useAuth();
+  const canManageSpecialties = can(PERMISSIONS.SPECIALTY_MANAGE);
+
+  const { data: backendSpecialties, isLoading: isLoadingSpecialties } =
+    useTechnicianSpecialties(activeUser?.id, {
+      enabled: open && Boolean(activeUser) && isTechnician,
+    });
+
+  const specialtyItems = useMemo(() => {
+    if (!isTechnician || !activeUser) return [];
+
+    // 1. If backend data is loaded
+    if (backendSpecialties !== undefined) {
+      if (backendSpecialties.length > 0) {
+        return backendSpecialties.map((item) => {
+          const cat = activeCategories.find(
+            (c) => String(c.category_id) === String(item.category_id),
+          );
+          return {
+            id: String(item.category_id),
+            name: cat?.category_name || item.category_name || `Loại ${item.category_id}`,
+            cat,
+          };
+        });
+      }
+      // If user lacks permission to manage specialties, fallback to local storage
+      if (!canManageSpecialties) {
+        const local = getTechnicianSpecialties(activeUser);
+        return local.map((spec) => {
+          const cat = findMatchingCategory(spec, activeCategories);
+          return {
+            id: cat ? String(cat.category_id) : spec,
+            name: cat ? cat.category_name : spec,
+            cat,
+          };
+        });
+      }
+      return [];
+    }
+
+    // 2. Fallback to localStorage when backend hasn't returned yet
+    const local = getTechnicianSpecialties(activeUser);
+    return local.map((spec) => {
+      const cat = findMatchingCategory(spec, activeCategories);
+      return {
+        id: cat ? String(cat.category_id) : spec,
+        name: cat ? cat.category_name : spec,
+        cat,
+      };
+    });
+  }, [isTechnician, activeUser, backendSpecialties, activeCategories, canManageSpecialties]);
 
   if (!user || !activeUser) return null;
 
@@ -239,15 +297,28 @@ export function UserDetailsDialog({
                     <Wrench className="size-3.5" /> Chuyên môn Kỹ thuật viên (Specialties)
                   </span>
                   <div className="flex flex-wrap gap-1 justify-end max-w-[280px]">
-                    {specialties && specialties.length > 0 ? (
-                      specialties.map((spec: string, idx: number) => (
+                    {isLoadingSpecialties ? (
+                      <div className="flex items-center gap-1.5 text-muted-foreground py-0.5">
+                        <Loader2 className="size-3 animate-spin text-primary" />
+                        <span className="text-[11px]">Đang tải...</span>
+                      </div>
+                    ) : specialtyItems.length > 0 ? (
+                      specialtyItems.map((item) => (
                         <Badge
-                          key={idx}
+                          key={item.id}
                           variant="secondary"
                           size="xs"
-                          className="bg-primary/10 text-primary hover:bg-primary/15 border-primary/20 font-medium"
+                          className="bg-primary/10 text-primary hover:bg-primary/15 border-primary/20 font-medium inline-flex items-center gap-1"
                         >
-                          {spec}
+                          {item.cat && (
+                            <CategoryIcon
+                              name={item.cat.icon || item.cat.type_icon}
+                              color={item.cat.color_icon}
+                              className="inline-flex size-3.5 shrink-0 items-center justify-center rounded"
+                              iconClassName="size-2"
+                            />
+                          )}
+                          <span>{item.name}</span>
                         </Badge>
                       ))
                     ) : (
@@ -402,7 +473,7 @@ export function UserDetailsDialog({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5">
                       <Wrench className="size-4 text-primary" />
-                      Chuyên môn kỹ thuật viên ({specialties.length})
+                      Chuyên môn kỹ thuật viên ({specialtyItems.length})
                     </span>
                     {canAssignRoles && onAssignRoles && (
                       <button
@@ -418,20 +489,35 @@ export function UserDetailsDialog({
                     )}
                   </div>
 
-                  {specialties.length === 0 ? (
+                  {isLoadingSpecialties ? (
+                    <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground justify-center">
+                      <Loader2 className="size-3.5 animate-spin text-primary" />
+                      Đang tải dữ liệu chuyên môn...
+                    </div>
+                  ) : specialtyItems.length === 0 ? (
                     <div className="p-3 rounded-lg bg-muted/20 border border-dashed border-border text-muted-foreground flex items-center gap-2 text-xs italic">
                       Chưa thiết lập chuyên môn
                     </div>
                   ) : (
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      {specialties.map((spec: string, idx: number) => (
+                      {specialtyItems.map((item) => (
                         <Badge
-                          key={idx}
+                          key={item.id}
                           variant="secondary"
                           size="sm"
-                          className="bg-primary/10 text-primary hover:bg-primary/15 border border-primary/20 font-medium"
+                          className="bg-primary/10 text-primary hover:bg-primary/15 border border-primary/20 font-medium inline-flex items-center gap-1.5 py-1 px-2.5"
                         >
-                          {spec}
+                          {item.cat ? (
+                            <CategoryIcon
+                              name={item.cat.icon || item.cat.type_icon}
+                              color={item.cat.color_icon}
+                              className="inline-flex size-4 shrink-0 items-center justify-center rounded"
+                              iconClassName="size-2.5"
+                            />
+                          ) : (
+                            <Wrench className="size-3" />
+                          )}
+                          <span>{item.name}</span>
                         </Badge>
                       ))}
                     </div>

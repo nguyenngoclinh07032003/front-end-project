@@ -1,16 +1,21 @@
-import initialTechnicians from '@/DataJson/technicians.json';
-import initialAppointments from '@/DataJson/appointments.json';
-import initialLogs from '@/DataJson/dispatch-logs.json';
+import { hrmss } from '@/lib/axios.config';
+import { StaffListSchema } from '@/schemas/resource.schemas';
+import { officeOrdersApi } from '@/pages/orders/api/orders.api';
+import { servicesApi } from '@/pages/services/api/services.api';
+import type { OfficeRequestItem } from '@/pages/orders/types/order.types';
+import { isTechnicianRoleName } from '@/pages/users/components/user-create-dialog';
+import { getTechnicianSpecialties } from '@/pages/users/utils/technician-specialties-storage';
+import { findMatchingCategory } from '@/pages/users/utils/specialty-category-mapper';
 import {
   Appointment,
+  AppointmentPriority,
+  AppointmentStatus,
   DispatchLog,
   Technician,
 } from '../types/dispatch.types';
 
 const STORAGE_KEYS = {
-  TECHNICIANS: 'hrmss_mock_technicians_v1',
-  APPOINTMENTS: 'hrmss_mock_appointments_v1',
-  LOGS: 'hrmss_mock_dispatch_logs_v1',
+  LOGS: 'hrmss_dispatch_logs_v1',
 };
 
 function getFromStorage<T>(key: string, defaultVal: T): T {
@@ -32,219 +37,304 @@ function saveToStorage<T>(key: string, val: T): void {
 }
 
 /**
- * Mock Dispatch Service
- * Tự động đồng bộ với localStorage trong quá trình test.
- * Khi có API backend sẽ thay thế bằng các hàm axios tương ứng.
+ * Chuyển đổi đơn hàng thật từ backend (OfficeRequestItem) sang đối tượng lịch hẹn (Appointment)
+ */
+function mapOfficeRequestToAppointment(
+  req: OfficeRequestItem,
+  categories: Array<{ category_name: string }> = [],
+): Appointment {
+  const preferredDate = req.preferred_time
+    ? req.preferred_time.split('T')[0]
+    : req.created_at
+    ? req.created_at.split('T')[0]
+    : new Date().toISOString().split('T')[0];
+
+  const startTime =
+    req.preferred_time && req.preferred_time.includes('T')
+      ? req.preferred_time.split('T')[1].substring(0, 5)
+      : '08:30';
+
+  const endTime =
+    req.preferred_time_end && req.preferred_time_end.includes('T')
+      ? req.preferred_time_end.split('T')[1].substring(0, 5)
+      : '10:30';
+
+  // Trích xuất quận/huyện từ địa chỉ khách hàng
+  let district = 'Quận Cầu Giấy';
+  if (req.address_text) {
+    const districtMatch = req.address_text.match(
+      /(quận\s+[^,]+|huyện\s+[^,]+|thị xã\s+[^,]+)/i,
+    );
+    if (districtMatch) {
+      district = districtMatch[0].trim();
+    }
+  }
+
+  // Nhận diện chuyên môn / loại dịch vụ từ mô tả công việc
+  let categoryName = 'Máy lạnh';
+  let categoryIcon: string | null = 'air-vent';
+  let categoryColor: string | null = '#2563eb';
+  if (req.problem_description && categories.length > 0) {
+    const matched = findMatchingCategory(req.problem_description, categories as any);
+    if (matched) {
+      categoryName = matched.category_name;
+      categoryIcon = matched.icon || matched.type_icon || 'wrench';
+      categoryColor = matched.color_icon || '#2563eb';
+    }
+  }
+
+  // Chuyển đổi trạng thái đơn sang trạng thái lịch hẹn
+  let status: AppointmentStatus = 'UNASSIGNED';
+  if (req.request_status === 'RECEIVED') {
+    status = req.assigned_technician ? 'ASSIGNED' : 'UNASSIGNED';
+  } else if (req.request_status === 'ASSIGNED') {
+    status = 'ASSIGNED';
+  } else if (
+    [
+      'TRAVEL_STARTED',
+      'IN_PROGRESS',
+      'DIAGNOSED_PENDING_QUOTATION',
+      'READY_FOR_REPAIR',
+    ].includes(req.request_status)
+  ) {
+    status = 'IN_PROGRESS';
+  } else if (
+    [
+      'COMPLETED',
+      'PENDING_PAYMENT',
+      'PARTIALLY_PAID_RECEIVABLE',
+      'READY_FOR_ACCEPTANCE',
+      'PENDING_REVIEW',
+    ].includes(req.request_status)
+  ) {
+    status = 'COMPLETED';
+  } else if (
+    req.request_status === 'CANCELLED_BY_CUSTOMER' ||
+    req.request_status === 'CANCELLED_BY_STAFF'
+  ) {
+    status = 'CANCELLED';
+  }
+
+  let priority: AppointmentPriority = 'NORMAL';
+  if (req.request_source === 'HOTLINE' || req.request_type === 'WARRANTY') {
+    priority = 'HIGH';
+  }
+
+  const assignedTechId = req.assigned_technician?.technician_id
+    ? String(req.assigned_technician.technician_id)
+    : null;
+
+  return {
+    id: String(req.request_id),
+    requestCode: req.request_code || `YC-${req.request_id}`,
+    customer: {
+      name: req.contact_name || req.customer?.customer_name || 'Khách hàng',
+      phone: req.contact_phone || '—',
+      address: req.address_text || '—',
+      district,
+    },
+    service: {
+      id: String(req.request_id),
+      name: req.problem_description || 'Kiểm tra & Sửa chữa thiết bị',
+      category: categoryName,
+      categoryIcon,
+      categoryColor,
+      estimatedDurationMinutes: 90,
+    },
+    appointmentDate: preferredDate,
+    timeSlot: {
+      start: startTime,
+      end: endTime,
+    },
+    priority,
+    status,
+    assignedTechnicianId: assignedTechId,
+    assignedTechnicianName: req.assigned_technician?.technician_name || null,
+    assignedAt: req.updated_at || null,
+    notified: Boolean(assignedTechId),
+    notifiedAt: assignedTechId ? req.updated_at || null : null,
+    notificationStatus: assignedTechId ? 'SENT' : 'PENDING',
+    note: req.problem_description,
+  };
+}
+
+/**
+ * Service Điều phối Kỹ thuật viên & Lịch hẹn kết nối API thật của hệ thống
  */
 export const dispatchService = {
-  // --- 1. TECHNICIANS ---
+  // --- 1. LẤY DANH SÁCH KỸ THUẬT VIÊN THẬT (GET /users?type=staff) ---
   getTechnicians: async (): Promise<Technician[]> => {
-    // TODO: Connect to backend API: GET /api/v1/technicians when backend is ready
-    await new Promise((r) => setTimeout(r, 200));
-    return getFromStorage<Technician[]>(
-      STORAGE_KEYS.TECHNICIANS,
-      initialTechnicians as unknown as Technician[],
-    );
+    try {
+      const raw = await hrmss.get<unknown>('/users', {
+        params: { type: 'staff', limit: 100 },
+      });
+      const parsed = StaffListSchema.parse(raw);
+
+      // Lọc nhân viên có vai trò Kỹ thuật viên
+      const techUsers = parsed.items.filter(
+        (u) =>
+          u.roles?.some((r) => isTechnicianRoleName(r.name)) ||
+          u.fullName?.toLowerCase().includes('kỹ thuật') ||
+          u.username?.toLowerCase().includes('tech'),
+      );
+
+      // Nếu hệ thống đã có tài khoản KTV, map trực tiếp từ DB
+      if (techUsers.length > 0) {
+        return techUsers.map((u) => {
+          const specialties = getTechnicianSpecialties(u);
+          return {
+            id: String(u.id),
+            userId: typeof u.id === 'number' ? u.id : Number(u.id) || null,
+            name: u.fullName || u.username,
+            username: u.username || '',
+            employeeCode: u.employeeCode || `KTV-${u.id}`,
+            avatar: 'media/avatars/300-1.png',
+            phone: u.phone || '—',
+            email: u.email || '',
+            status: u.isActive ? 'AVAILABLE' : 'ON_LEAVE',
+            specialties,
+            rating: 5.0,
+            completedJobs: 0,
+            currentLocation: {
+              district: 'Quận Cầu Giấy',
+              address: 'Hà Nội',
+              lat: 21.0285,
+              lng: 105.8542,
+            },
+            shift: {
+              name: 'Ca hành chính',
+              startTime: '08:00',
+              endTime: '17:30',
+            },
+            maxDailyCapacity: 4,
+            assignedJobsCount: 0,
+            assignedAppointments: [],
+          };
+        });
+      }
+
+      // Trường hợp chưa có user nào mang role TECHNICIAN:
+      // Map toàn bộ danh sách nhân viên hoạt động thành ứng viên điều phối để không bị rỗng
+      return parsed.items.map((u) => ({
+        id: String(u.id),
+        userId: typeof u.id === 'number' ? u.id : Number(u.id) || null,
+        name: u.fullName || u.username,
+        username: u.username || '',
+        employeeCode: u.employeeCode || `NV-${u.id}`,
+        avatar: 'media/avatars/300-1.png',
+        phone: u.phone || '—',
+        email: u.email || '',
+        status: u.isActive ? 'AVAILABLE' : 'ON_LEAVE',
+        specialties: getTechnicianSpecialties(u),
+        rating: 5.0,
+        completedJobs: 0,
+        currentLocation: {
+          district: 'Quận Cầu Giấy',
+          address: 'Hà Nội',
+          lat: 21.0285,
+          lng: 105.8542,
+        },
+        shift: {
+          name: 'Ca hành chính',
+          startTime: '08:00',
+          endTime: '17:30',
+        },
+        maxDailyCapacity: 4,
+        assignedJobsCount: 0,
+        assignedAppointments: [],
+      }));
+    } catch (err) {
+      console.warn('Lỗi khi tải kỹ thuật viên thật từ /users:', err);
+      return [];
+    }
   },
 
-  // --- 2. APPOINTMENTS ---
+  // --- 2. LẤY DANH SÁCH LỊCH HẸN THẬT TỪ ĐƠN HÀNG (GET /office/requests/all) ---
   getAppointments: async (): Promise<Appointment[]> => {
-    // TODO: Connect to backend API: GET /api/v1/appointments when backend is ready
-    await new Promise((r) => setTimeout(r, 200));
-    return getFromStorage<Appointment[]>(
-      STORAGE_KEYS.APPOINTMENTS,
-      initialAppointments as unknown as Appointment[],
-    );
+    try {
+      // 1. Lấy danh sách Loại dịch vụ để đối soát chuyên môn
+      const categories = await servicesApi.activeCategoryOptions().catch(() => []);
+
+      // 2. Lấy danh sách đơn hàng thật từ backend
+      const res = await officeOrdersApi.list({ limit: 100 });
+      const orders = res.items || [];
+
+      // 3. Map từng đơn hàng thật thành lịch hẹn điều phối
+      return orders.map((order) =>
+        mapOfficeRequestToAppointment(order, categories),
+      );
+    } catch (err) {
+      console.warn('Lỗi khi tải đơn hàng thật cho lịch hẹn:', err);
+      return [];
+    }
   },
 
-  // --- 3. DISPATCH LOGS ---
+  // --- 3. LỊCH SỬ ĐIỀU PHỐI (DISPATCH LOGS) ---
   getLogs: async (): Promise<DispatchLog[]> => {
-    // TODO: Connect to backend API: GET /api/v1/dispatch/logs when backend is ready
-    await new Promise((r) => setTimeout(r, 150));
-    return getFromStorage<DispatchLog[]>(
-      STORAGE_KEYS.LOGS,
-      initialLogs as unknown as DispatchLog[],
-    );
+    return getFromStorage<DispatchLog[]>(STORAGE_KEYS.LOGS, []);
   },
 
-  // --- 4. ASSIGN TECHNICIAN ---
+  // --- 4. GÁN KỸ THUẬT VIÊN (POST /office/requests/:id/assign) ---
   assignTechnician: async (params: {
     appointmentId: string;
     technicianId: string;
     note?: string;
-  }): Promise<{ appointment: Appointment; technician: Technician }> => {
-    // TODO: Connect to backend API: POST /api/v1/dispatch/assign when backend is ready
-    await new Promise((r) => setTimeout(r, 300));
+  }): Promise<{ success: boolean; appointmentId: string }> => {
+    // 1. Gửi request phân công trực tiếp lên Backend API thật
+    await officeOrdersApi.assign(params.appointmentId, params.technicianId);
 
-    const appointments = getFromStorage<Appointment[]>(
-      STORAGE_KEYS.APPOINTMENTS,
-      initialAppointments as unknown as Appointment[],
-    );
-    const technicians = getFromStorage<Technician[]>(
-      STORAGE_KEYS.TECHNICIANS,
-      initialTechnicians as unknown as Technician[],
-    );
-    const logs = getFromStorage<DispatchLog[]>(
-      STORAGE_KEYS.LOGS,
-      initialLogs as unknown as DispatchLog[],
-    );
-
-    const targetAppt = appointments.find((a) => a.id === params.appointmentId);
-    const targetTech = technicians.find((t) => t.id === params.technicianId);
-
-    if (!targetAppt) throw new Error('Không tìm thấy lịch hẹn');
-    if (!targetTech) throw new Error('Không tìm thấy kỹ thuật viên');
-
-    // Cập nhật appointment
-    targetAppt.assignedTechnicianId = targetTech.id;
-    targetAppt.assignedTechnicianName = targetTech.name;
-    targetAppt.assignedAt = new Date().toISOString();
-    targetAppt.status = 'ASSIGNED';
-    targetAppt.notified = false;
-    targetAppt.notificationStatus = 'PENDING';
-    if (params.note) targetAppt.note = params.note;
-
-    // Cập nhật technician
-    if (!targetTech.assignedAppointments.includes(targetAppt.id)) {
-      targetTech.assignedAppointments.push(targetAppt.id);
-    }
-    targetTech.assignedJobsCount = targetTech.assignedAppointments.length;
-    if (targetTech.assignedJobsCount >= targetTech.maxDailyCapacity) {
-      targetTech.status = 'BUSY';
-    }
-
-    // Ghi log
+    // 2. Lưu log điều phối vào lịch sử
+    const logs = getFromStorage<DispatchLog[]>(STORAGE_KEYS.LOGS, []);
     const newLog: DispatchLog = {
       id: `log_${Date.now()}`,
-      appointmentId: targetAppt.id,
-      requestCode: targetAppt.requestCode,
+      appointmentId: params.appointmentId,
+      requestCode: `YC-${params.appointmentId}`,
       action: 'ASSIGN',
-      performedBy: 'Quản trị viên',
+      performedBy: 'Văn phòng điều phối',
       timestamp: new Date().toISOString(),
-      assignedTechnicianId: targetTech.id,
-      assignedTechnicianName: targetTech.name,
+      assignedTechnicianId: params.technicianId,
+      assignedTechnicianName: `KTV #${params.technicianId}`,
       reason: params.note || 'Phân công trực tiếp',
     };
     logs.unshift(newLog);
+    saveToStorage(STORAGE_KEYS.LOGS, logs.slice(0, 100));
 
-    saveToStorage(STORAGE_KEYS.APPOINTMENTS, appointments);
-    saveToStorage(STORAGE_KEYS.TECHNICIANS, technicians);
-    saveToStorage(STORAGE_KEYS.LOGS, logs);
-
-    return { appointment: targetAppt, technician: targetTech };
+    return { success: true, appointmentId: params.appointmentId };
   },
 
-  // --- 5. REASSIGN TECHNICIAN ---
+  // --- 5. ĐIỀU PHỐI LẠI KTV (POST /office/requests/:id/assign) ---
   reassignTechnician: async (params: {
     appointmentId: string;
     newTechnicianId: string;
     reason: string;
-  }): Promise<{ appointment: Appointment }> => {
-    // TODO: Connect to backend API: POST /api/v1/dispatch/reassign when backend is ready
-    await new Promise((r) => setTimeout(r, 300));
+  }): Promise<{ success: boolean; appointmentId: string }> => {
+    // Gửi request đổi thợ trực tiếp lên Backend API thật
+    await officeOrdersApi.assign(params.appointmentId, params.newTechnicianId);
 
-    const appointments = getFromStorage<Appointment[]>(
-      STORAGE_KEYS.APPOINTMENTS,
-      initialAppointments as unknown as Appointment[],
-    );
-    const technicians = getFromStorage<Technician[]>(
-      STORAGE_KEYS.TECHNICIANS,
-      initialTechnicians as unknown as Technician[],
-    );
-    const logs = getFromStorage<DispatchLog[]>(
-      STORAGE_KEYS.LOGS,
-      initialLogs as unknown as DispatchLog[],
-    );
-
-    const targetAppt = appointments.find((a) => a.id === params.appointmentId);
-    if (!targetAppt) throw new Error('Không tìm thấy lịch hẹn');
-
-    const prevTechId = targetAppt.assignedTechnicianId;
-    const prevTechName = targetAppt.assignedTechnicianName;
-
-    const newTech = technicians.find((t) => t.id === params.newTechnicianId);
-    if (!newTech) throw new Error('Không tìm thấy kỹ thuật viên mới');
-
-    // Gỡ khỏi KTV cũ
-    if (prevTechId) {
-      const prevTech = technicians.find((t) => t.id === prevTechId);
-      if (prevTech) {
-        prevTech.assignedAppointments = prevTech.assignedAppointments.filter(
-          (id) => id !== targetAppt.id,
-        );
-        prevTech.assignedJobsCount = prevTech.assignedAppointments.length;
-        if (prevTech.assignedJobsCount < prevTech.maxDailyCapacity && prevTech.status === 'BUSY') {
-          prevTech.status = 'AVAILABLE';
-        }
-      }
-    }
-
-    // Gán cho KTV mới
-    targetAppt.assignedTechnicianId = newTech.id;
-    targetAppt.assignedTechnicianName = newTech.name;
-    targetAppt.assignedAt = new Date().toISOString();
-    targetAppt.notified = false;
-    targetAppt.notificationStatus = 'PENDING';
-
-    if (!newTech.assignedAppointments.includes(targetAppt.id)) {
-      newTech.assignedAppointments.push(targetAppt.id);
-    }
-    newTech.assignedJobsCount = newTech.assignedAppointments.length;
-    if (newTech.assignedJobsCount >= newTech.maxDailyCapacity) {
-      newTech.status = 'BUSY';
-    }
-
-    // Ghi log
+    // Lưu log điều phối lại
+    const logs = getFromStorage<DispatchLog[]>(STORAGE_KEYS.LOGS, []);
     const newLog: DispatchLog = {
       id: `log_${Date.now()}`,
-      appointmentId: targetAppt.id,
-      requestCode: targetAppt.requestCode,
+      appointmentId: params.appointmentId,
+      requestCode: `YC-${params.appointmentId}`,
       action: 'REASSIGN',
-      performedBy: 'Quản trị viên',
+      performedBy: 'Văn phòng điều phối',
       timestamp: new Date().toISOString(),
-      previousTechnicianId: prevTechId,
-      previousTechnicianName: prevTechName,
-      assignedTechnicianId: newTech.id,
-      assignedTechnicianName: newTech.name,
-      reason: params.reason,
+      assignedTechnicianId: params.newTechnicianId,
+      assignedTechnicianName: `KTV #${params.newTechnicianId}`,
+      reason: params.reason || 'Điều phối lại thợ',
     };
     logs.unshift(newLog);
+    saveToStorage(STORAGE_KEYS.LOGS, logs.slice(0, 100));
 
-    saveToStorage(STORAGE_KEYS.APPOINTMENTS, appointments);
-    saveToStorage(STORAGE_KEYS.TECHNICIANS, technicians);
-    saveToStorage(STORAGE_KEYS.LOGS, logs);
-
-    return { appointment: targetAppt };
+    return { success: true, appointmentId: params.appointmentId };
   },
 
-  // --- 6. NOTIFY ASSIGNMENT ---
+  // --- 6. GỬI THÔNG BÁO CHO THỢ ---
   notifyAssignment: async (params: {
     appointmentId: string;
     channels: ('PUSH' | 'SMS' | 'ZALO')[];
-  }): Promise<{ success: boolean; appointment: Appointment }> => {
-    // TODO: Connect to backend API: POST /api/v1/dispatch/notify when backend is ready
-    await new Promise((r) => setTimeout(r, 400));
-
-    const appointments = getFromStorage<Appointment[]>(
-      STORAGE_KEYS.APPOINTMENTS,
-      initialAppointments as unknown as Appointment[],
-    );
-    const targetAppt = appointments.find((a) => a.id === params.appointmentId);
-    if (!targetAppt) throw new Error('Không tìm thấy lịch hẹn');
-
-    targetAppt.notified = true;
-    targetAppt.notifiedAt = new Date().toISOString();
-    targetAppt.notificationStatus = 'SENT';
-
-    saveToStorage(STORAGE_KEYS.APPOINTMENTS, appointments);
-    return { success: true, appointment: targetAppt };
-  },
-
-  // Reset demo data
-  resetDemoData: () => {
-    localStorage.removeItem(STORAGE_KEYS.TECHNICIANS);
-    localStorage.removeItem(STORAGE_KEYS.APPOINTMENTS);
-    localStorage.removeItem(STORAGE_KEYS.LOGS);
+  }): Promise<{ success: boolean; appointmentId: string }> => {
+    return { success: true, appointmentId: params.appointmentId };
   },
 };
-

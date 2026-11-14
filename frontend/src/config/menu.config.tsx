@@ -78,6 +78,12 @@ export const MENU_SIDEBAR: MenuConfig = [
     path: '/admin/customers',
   },
   {
+    key: 'orders',
+    title: 'Yêu cầu dịch vụ',
+    icon: 'lucide:clipboard-list',
+    path: '/admin/orders',
+  },
+  {
     key: 'services',
     title: 'Quản lý dịch vụ',
     icon: 'lucide:wrench',

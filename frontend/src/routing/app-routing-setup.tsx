@@ -31,6 +31,7 @@ import { RolesPage } from '@/pages/roles';
 import { SalaryConfigPage } from '@/pages/salaries';
 import { ServicesPage } from '@/pages/services/services-page';
 import { TechniciansDispatchPage } from '@/pages/technicians';
+import { OrdersPage } from '@/pages/orders/orders-page';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
 import { Navigate, Route, Routes } from 'react-router';
@@ -176,6 +177,42 @@ export function AppRoutingSetup() {
               path="/technicians"
               element={<Navigate to="/admin/technicians" replace />}
             />
+            {/* ORDERS MANAGEMENT (QUẢN LÝ ĐƠN DỊCH VỤ - SUC-022 -> SUC-026) */}
+            <Route
+              path="/admin/orders"
+              element={
+                <RequirePermission
+                  anyOf={[
+                    PERMISSIONS.REQUEST_MANAGE,
+                    PERMISSIONS.REQUEST_READ_ALL,
+                    PERMISSIONS.REQUEST_READ_ASSIGNED,
+                  ]}
+                >
+                  <OrdersPage />
+                </RequirePermission>
+              }
+            />
+            <Route path="/orders" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/admin/requests" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/requests" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/admin/service-requests" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/service-requests" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/admin/office/requests" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/office/requests" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/admin/office-requests" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/office-requests" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/admin/service-orders" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/service-orders" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/services/orders" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/admin/services/orders" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/services/requests" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/admin/services/requests" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/admin/orders/list" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/orders/list" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/admin/yeu-cau-dich-vu" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/yeu-cau-dich-vu" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/admin/don-hang" element={<Navigate to="/admin/orders" replace />} />
+            <Route path="/don-hang" element={<Navigate to="/admin/orders" replace />} />
 
             {/* SHOP CUSTOMERS (KHÁCH HÀNG CỬA HÀNG) */}
             <Route path="/customers" element={<ShopCustomersPage />} />

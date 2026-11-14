@@ -8,7 +8,6 @@ import {
   MapPin,
   Phone,
   UserPlus,
-  Wrench,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,6 +18,7 @@ import {
   AppointmentPriority,
   NotificationStatus,
 } from '../types/dispatch.types';
+import { CategoryIcon } from '@/pages/services/category-icon';
 
 interface UnassignedAppointmentsProps {
   appointments: Appointment[];
@@ -80,15 +80,24 @@ export function UnassignedAppointments({
   onSelectAppointment,
 }: UnassignedAppointmentsProps) {
   const [tab, setTab] = useState<'UNASSIGNED' | 'ASSIGNED' | 'ALL'>('UNASSIGNED');
+  const [showAllDatesUnassigned, setShowAllDatesUnassigned] = useState(false);
+  const [showAllDatesAssigned, setShowAllDatesAssigned] = useState(false);
 
   const dateAppointments = appointments.filter(
     (a) => a.appointmentDate === selectedDate && a.status !== 'CANCELLED',
   );
 
-  const unassignedList = dateAppointments.filter((a) => a.status === 'UNASSIGNED');
-  const assignedList = dateAppointments.filter(
+  const allUnassignedList = appointments.filter((a) => a.status === 'UNASSIGNED');
+  const dateUnassignedList = dateAppointments.filter((a) => a.status === 'UNASSIGNED');
+  const unassignedList = showAllDatesUnassigned ? allUnassignedList : dateUnassignedList;
+
+  const allAssignedList = appointments.filter(
     (a) => a.status === 'ASSIGNED' || a.status === 'IN_PROGRESS',
   );
+  const dateAssignedList = dateAppointments.filter(
+    (a) => a.status === 'ASSIGNED' || a.status === 'IN_PROGRESS',
+  );
+  const assignedList = showAllDatesAssigned ? allAssignedList : dateAssignedList;
 
   const displayedList =
     tab === 'UNASSIGNED'
@@ -121,6 +130,46 @@ export function UnassignedAppointments({
           </TabsTrigger>
         </TabsList>
       </Tabs>
+
+      {/* Thông báo nếu có đơn chờ điều phối ở các ngày khác */}
+      {tab === 'UNASSIGNED' && allUnassignedList.length > dateUnassignedList.length && (
+        <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs flex items-center justify-between gap-2">
+          <span className="text-amber-800 dark:text-amber-300">
+            {showAllDatesUnassigned
+              ? `Đang hiển thị toàn bộ ${allUnassignedList.length} đơn chờ điều phối.`
+              : `Có ${allUnassignedList.length - dateUnassignedList.length} đơn chờ điều phối vào các ngày khác.`}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 text-[11px] px-2 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-medium"
+            onClick={() => setShowAllDatesUnassigned((prev) => !prev)}
+          >
+            {showAllDatesUnassigned ? `Chỉ xem ngày ${selectedDate}` : 'Xem tất cả'}
+          </Button>
+        </div>
+      )}
+
+      {/* Thông báo nếu có đơn đã phân công ở các ngày khác */}
+      {tab === 'ASSIGNED' && allAssignedList.length > dateAssignedList.length && (
+        <div className="p-2.5 rounded-lg bg-sky-500/10 border border-sky-500/20 text-xs flex items-center justify-between gap-2">
+          <span className="text-sky-800 dark:text-sky-300">
+            {showAllDatesAssigned
+              ? `Đang hiển thị toàn bộ ${allAssignedList.length} đơn đã phân công.`
+              : `Có ${allAssignedList.length - dateAssignedList.length} đơn đã phân công ở các ngày khác.`}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 text-[11px] px-2 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20 font-medium"
+            onClick={() => setShowAllDatesAssigned((prev) => !prev)}
+          >
+            {showAllDatesAssigned ? `Chỉ xem ngày ${selectedDate}` : 'Xem tất cả'}
+          </Button>
+        </div>
+      )}
 
       {/* Appointment Cards List */}
       <div className="space-y-2.5 max-h-[720px] overflow-y-auto pr-1">
@@ -174,14 +223,23 @@ export function UnassignedAppointments({
                     </div>
                   </div>
 
-                  {/* Service Info */}
-                  <div>
-                    <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <Wrench className="size-3 text-muted-foreground shrink-0" />
-                      <span className="truncate">{appt.service.name}</span>
-                    </div>
-                    <div className="text-[11px] text-muted-foreground pl-4">
-                      Loại: {appt.service.category} (Dự kiến ~{appt.service.estimatedDurationMinutes}p)
+                  {/* Service Info with Category Icon */}
+                  <div className="flex items-start gap-2.5">
+                    <CategoryIcon
+                      name={appt.service.categoryIcon}
+                      color={appt.service.categoryColor}
+                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg mt-0.5"
+                      iconClassName="size-3.5"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-semibold text-foreground truncate" title={appt.service.name}>
+                        {appt.service.name}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                        <span className="font-medium text-foreground/85">{appt.service.category}</span>
+                        <span>•</span>
+                        <span>Dự kiến ~{appt.service.estimatedDurationMinutes}p</span>
+                      </div>
                     </div>
                   </div>
 

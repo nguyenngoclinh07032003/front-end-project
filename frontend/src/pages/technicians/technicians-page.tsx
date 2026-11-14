@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,
@@ -6,6 +7,7 @@ import {
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
@@ -16,19 +18,29 @@ import {
   useReassignTechnicianMutation,
   useTechnicians,
 } from './api/dispatch.queries';
-import { dispatchService } from './api/dispatch.service';
 import { AssignDialog } from './components/assign-dialog';
 import { DispatchMetrics } from './components/dispatch-metrics';
 import { DispatchToolbar } from './components/dispatch-toolbar';
 import { NotifyDialog } from './components/notify-dialog';
 import { ReassignDialog } from './components/reassign-dialog';
 import { TechnicianWorkloadList } from './components/technician-workload-list';
+import { isSpecialtyMatchingCategory } from '@/pages/users/utils/specialty-category-mapper';
 import { UnassignedAppointments } from './components/unassigned-appointments';
 import { Appointment, Technician } from './types/dispatch.types';
-import { Users, Wrench } from 'lucide-react';
+import { ShieldAlert, Users, Wrench } from 'lucide-react';
+import { useAuth } from '@/auth/context/auth-context';
+import { PERMISSIONS } from '@/config/permissions';
+
+const getTodayDateString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 export function TechniciansDispatchPage() {
-  const [selectedDate, setSelectedDate] = useState('2026-11-13');
+  const [selectedDate, setSelectedDate] = useState(getTodayDateString);
   const [selectedSpecialty, setSelectedSpecialty] = useState('Tất cả chuyên môn');
   const [selectedDistrict, setSelectedDistrict] = useState('Tất cả quận/huyện');
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,6 +48,10 @@ export function TechniciansDispatchPage() {
 
   // Selected appointment for details or quick assign
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+
+  const { can } = useAuth();
+  const hasRequestManagePermission =
+    can(PERMISSIONS.REQUEST_MANAGE) || can(PERMISSIONS.REQUEST_READ_ALL);
 
   // Dialog states
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
@@ -62,7 +78,9 @@ export function TechniciansDispatchPage() {
       // 1. Specialty filter
       if (
         selectedSpecialty !== 'Tất cả chuyên môn' &&
-        !tech.specialties.some((s) => s.toLowerCase().includes(selectedSpecialty.toLowerCase()))
+        !tech.specialties.some((s) =>
+          isSpecialtyMatchingCategory(s, { category_name: selectedSpecialty }),
+        )
       ) {
         return false;
       }
@@ -108,17 +126,8 @@ export function TechniciansDispatchPage() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     await Promise.all([refetchTechs(), refetchAppts()]);
-    setTimeout(() => {
-      setIsRefreshing(false);
-      toast.success('Đã làm mới dữ liệu điều phối');
-    }, 400);
-  };
-
-  // Handler Reset Demo Data
-  const handleResetDemoData = async () => {
-    dispatchService.resetDemoData();
-    await Promise.all([refetchTechs(), refetchAppts()]);
-    toast.info('Đã khôi phục dữ liệu ban đầu từ src/DataJson!');
+    setIsRefreshing(false);
+    toast.success('Đã làm mới dữ liệu điều phối từ hệ thống');
   };
 
   // Quick Assign from Technician card when an unassigned appointment is clicked
@@ -149,6 +158,31 @@ export function TechniciansDispatchPage() {
         selectedDate={selectedDate}
       />
 
+      {/* Permission Warning Banner if user lacks permission to fetch real orders */}
+      {!hasRequestManagePermission && (
+        <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <ShieldAlert className="size-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <p className="font-semibold text-amber-800 dark:text-amber-300">
+                Tài khoản chưa được cấp quyền đọc & điều phối đơn hàng (`request.manage` / `request.read.all`)
+              </p>
+              <p className="text-amber-700/80 dark:text-amber-400/80 text-[11px] mt-0.5">
+                Backend trả về mã lỗi 403 (Forbidden) khi tải đơn hàng. Giao diện đang tạm hiển thị dữ liệu mô phỏng dự phòng. Hãy gán quyền cho vai trò của bạn rồi đăng nhập lại để xem dữ liệu đơn hàng thật từ server.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            asChild
+            className="h-8 text-xs font-medium border-amber-500/40 text-amber-900 dark:text-amber-200 hover:bg-amber-500/20 shrink-0"
+          >
+            <Link to="/admin/roles">Phân quyền tại đây</Link>
+          </Button>
+        </div>
+      )}
+
       {/* 3. Filter & Search Toolbar */}
       <DispatchToolbar
         selectedDate={selectedDate}
@@ -160,7 +194,6 @@ export function TechniciansDispatchPage() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onRefresh={handleRefresh}
-        onResetDemoData={handleResetDemoData}
         isRefreshing={isRefreshing}
       />
 

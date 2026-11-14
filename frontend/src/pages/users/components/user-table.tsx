@@ -55,7 +55,7 @@ import { UserEditDialog } from './user-edit-dialog';
 import { UserResetPasswordDialog } from './user-reset-password-dialog';
 import { UserRolesDialog } from './user-roles-dialog';
 import { UserStatusDialog } from './user-status-dialog';
-import { UserTableSkeleton } from './user-table-skeleton';
+import { EmployeeTableSkeleton } from './employee-table-skeleton';
 
 function formatRelativeTime(dateString?: string | null): string {
   if (!dateString) return 'Never';
@@ -517,7 +517,14 @@ export function UserTable() {
     unassignedOnly;
 
   if (showInitialSkeleton) {
-    return <UserTableSkeleton />;
+    return (
+      <EmployeeTableSkeleton
+        table={table}
+        canCreate={canCreate}
+        showBulkActions={canUpdate && (showSelection || bulkSelection.selected.size > 0)}
+        showResetFilters={Boolean(hasActiveFilters)}
+      />
+    );
   }
 
   return (

@@ -16,6 +16,9 @@ import {
   Appointment,
   Technician,
 } from '../types/dispatch.types';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
+import { CategoryIcon } from '@/pages/services/category-icon';
+import { findMatchingCategory } from '@/pages/users/utils/specialty-category-mapper';
 
 interface TechnicianWorkloadListProps {
   technicians: Technician[];
@@ -33,14 +36,17 @@ export function TechnicianWorkloadList({
   onQuickAssign,
   hasUnassignedSelected = false,
 }: TechnicianWorkloadListProps) {
+  const { data: activeCategories = [] } = useActiveCategoriesQuery();
+
   // Map appointments by technician ID
   const apptsByTech = useMemo(() => {
     const map = new Map<string, Appointment[]>();
     for (const appt of appointments) {
       if (appt.assignedTechnicianId && appt.appointmentDate === selectedDate) {
-        const list = map.get(appt.assignedTechnicianId) || [];
+        const idKey = String(appt.assignedTechnicianId);
+        const list = map.get(idKey) || [];
         list.push(appt);
-        map.set(appt.assignedTechnicianId, list);
+        map.set(idKey, list);
       }
     }
     return map;
@@ -56,9 +62,11 @@ export function TechnicianWorkloadList({
         </div>
       ) : (
         technicians.map((tech) => {
-          const techAppointments = (apptsByTech.get(tech.id) || []).sort(
-            (a, b) => a.timeSlot.start.localeCompare(b.timeSlot.start),
-          );
+          const techAppointments = (
+            apptsByTech.get(String(tech.id)) ||
+            (tech.userId != null ? apptsByTech.get(String(tech.userId)) : []) ||
+            []
+          ).sort((a, b) => a.timeSlot.start.localeCompare(b.timeSlot.start));
           const assignedCount = techAppointments.length;
           const maxCapacity = tech.maxDailyCapacity || 4;
           const percent = Math.min(Math.round((assignedCount / maxCapacity) * 100), 100);
@@ -163,16 +171,28 @@ export function TechnicianWorkloadList({
 
                 {/* Specialties list */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {tech.specialties.map((spec, i) => (
-                    <Badge
-                      key={i}
-                      variant="secondary"
-                      className="text-[11px] font-normal py-0 px-2 bg-secondary/60 text-secondary-foreground"
-                    >
-                      <Wrench className="size-2.5 mr-1 opacity-70" />
-                      {spec}
-                    </Badge>
-                  ))}
+                  {tech.specialties.map((spec, i) => {
+                    const cat = findMatchingCategory(spec, activeCategories);
+                    return (
+                      <Badge
+                        key={i}
+                        variant="secondary"
+                        className="text-[11px] font-normal py-0.5 px-2 bg-secondary/60 text-secondary-foreground inline-flex items-center gap-1"
+                      >
+                        {cat ? (
+                          <CategoryIcon
+                            name={cat.icon || cat.type_icon}
+                            color={cat.color_icon}
+                            className="inline-flex size-3.5 shrink-0 items-center justify-center rounded"
+                            iconClassName="size-2"
+                          />
+                        ) : (
+                          <Wrench className="size-2.5 mr-0.5 opacity-70" />
+                        )}
+                        <span>{cat ? cat.category_name : spec}</span>
+                      </Badge>
+                    );
+                  })}
                 </div>
 
                 {/* Workload Capacity Meter */}
@@ -215,6 +235,12 @@ export function TechnicianWorkloadList({
                             <span className="font-mono font-bold text-primary shrink-0">
                               {appt.timeSlot.start} - {appt.timeSlot.end}
                             </span>
+                            <CategoryIcon
+                              name={appt.service.categoryIcon}
+                              color={appt.service.categoryColor}
+                              className="inline-flex size-4 shrink-0 items-center justify-center rounded"
+                              iconClassName="size-2.5"
+                            />
                             <span className="truncate text-muted-foreground" title={appt.service.name}>
                               {appt.requestCode} • {appt.service.name}
                             </span>

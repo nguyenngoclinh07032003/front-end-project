@@ -27,8 +27,10 @@ import {
   Appointment,
   Technician,
 } from '../types/dispatch.types';
+import { CategoryIcon } from '@/pages/services/category-icon';
 import { rankTechniciansForAppointment } from '../utils/smart-recommender';
 import { ConflictWarningBadge } from './conflict-warning-badge';
+import { parseApiError } from '@/lib/api-error';
 
 interface AssignDialogProps {
   open: boolean;
@@ -106,7 +108,8 @@ export function AssignDialog({
       setSelectedTechId(null);
       setNote('');
     } catch (err: any) {
-      toast.error(err?.message || 'Có lỗi xảy ra khi phân công KTV.');
+      const apiErr = parseApiError(err);
+      toast.error(apiErr.message || 'Có lỗi xảy ra khi phân công KTV.');
     }
   };
 
@@ -136,8 +139,17 @@ export function AssignDialog({
               </span>
             </div>
 
-            <div className="text-xs font-semibold text-foreground">
-              {appointment.service.name} ({appointment.service.category})
+            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+              <CategoryIcon
+                name={appointment.service.categoryIcon}
+                color={appointment.service.categoryColor}
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded-md"
+                iconClassName="size-3.5"
+              />
+              <span className="truncate">{appointment.service.name}</span>
+              <Badge variant="outline" className="text-[10px] py-0 px-1.5 shrink-0 font-medium">
+                {appointment.service.category}
+              </Badge>
             </div>
 
             <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-primary/10">

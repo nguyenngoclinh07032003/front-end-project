@@ -64,6 +64,20 @@ export const usersApi = {
 
   roleOptions: (signal?: AbortSignal) =>
     api.get<UserRole[]>('/users/roles', { signal }),
+
+  /** Technician specialties (GET /admin/technicians/:id/specialties) */
+  getTechnicianSpecialties: (userId: number, signal?: AbortSignal) =>
+    api.get<{ specialties?: Array<{ category_id: string | number; category_name?: string }> }>(
+      `/admin/technicians/${userId}/specialties`,
+      { signal },
+    ),
+
+  /** Legacy / direct update specialties (PUT /admin/technicians/:id/specialties) */
+  updateTechnicianSpecialties: (userId: number, categoryIds: string[]) =>
+    api.put<{ specialties?: Array<{ category_id: string | number; category_name?: string }> }>(
+      `/admin/technicians/${userId}/specialties`,
+      { category_ids: categoryIds },
+    ),
 };
 
 export const positionsApi = {

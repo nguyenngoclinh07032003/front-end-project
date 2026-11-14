@@ -33,7 +33,12 @@ import {
   useSaveServiceMutation,
   useServiceStatusMutation,
 } from './api/services.queries';
-import { CategoryIcon, CategoryIconButton } from './category-icon';
+import {
+  CategoryIcon,
+  CategoryIconButton,
+  toLucideIconName,
+  toMobileTypeIcon,
+} from './category-icon';
 
 type ServiceData = AdminServiceDetail | AdminServiceListItem;
 type CategoryData = Category | CategoryListItem;
@@ -79,7 +84,9 @@ export function ServiceEditor({
         : '';
   const initialIcon =
     action.kind === 'category'
-      ? action.item?.type_icon || action.item?.icon || ''
+      ? toLucideIconName(action.item?.icon) ||
+        toLucideIconName(action.item?.type_icon) ||
+        ''
       : '';
   const initialColor =
     action.kind === 'category' ? (action.item?.color_icon ?? null) : null;
@@ -167,14 +174,18 @@ export function ServiceEditor({
     if (categoryMode) {
       const categoryIdParam =
         item && 'category_id' in item ? item.category_id : undefined;
+
+      const lucideIcon = toLucideIconName(selectedIcon) || null;
+      const typeIcon = toMobileTypeIcon(selectedIcon) || lucideIcon;
+
       saveCategoryMutation.mutate(
         {
           id: categoryIdParam,
           values: {
             category_name: name.trim(),
             description: description.trim() || null,
-            type_icon: selectedIcon || null,
-            icon: selectedIcon || null,
+            type_icon: typeIcon,
+            icon: lucideIcon,
             color_icon: iconColor || null,
             is_active: active,
           },

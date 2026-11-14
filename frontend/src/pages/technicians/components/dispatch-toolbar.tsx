@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import {
   Calendar,
+  Filter,
   RefreshCw,
-  RotateCcw,
   Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
+import {
+  FALLBACK_SERVICE_CATEGORIES,
+  findMatchingCategory,
+} from '@/pages/users/utils/specialty-category-mapper';
+import { CategoryIcon } from '@/pages/services/category-icon';
 
 interface DispatchToolbarProps {
   selectedDate: string;
@@ -24,19 +31,8 @@ interface DispatchToolbarProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onRefresh: () => Promise<void>;
-  onResetDemoData: () => void;
   isRefreshing?: boolean;
 }
-
-const SPECIALTY_OPTIONS = [
-  'Tất cả chuyên môn',
-  'Điều hòa - Máy lạnh',
-  'Tủ lạnh - Tủ đông',
-  'Máy giặt - Máy sấy',
-  'Bình nóng lạnh',
-  'Hệ thống điện nước',
-  'Bếp từ - Lò vi sóng',
-];
 
 const DISTRICT_OPTIONS = [
   'Tất cả quận/huyện',
@@ -57,9 +53,19 @@ export function DispatchToolbar({
   searchQuery,
   onSearchChange,
   onRefresh,
-  onResetDemoData,
   isRefreshing = false,
 }: DispatchToolbarProps) {
+  const { data: activeCategories = [] } = useActiveCategoriesQuery();
+
+  const specialtyOptions = useMemo(() => {
+    const categories =
+      Array.isArray(activeCategories) && activeCategories.length > 0
+        ? activeCategories
+        : FALLBACK_SERVICE_CATEGORIES;
+    const names = categories.map((c) => c.category_name);
+    return ['Tất cả chuyên môn', ...Array.from(new Set(names))];
+  }, [activeCategories]);
+
   return (
     <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-card p-3 rounded-xl border border-border/70 shadow-2xs">
       {/* Left: Filters */}
@@ -76,17 +82,32 @@ export function DispatchToolbar({
         </div>
 
         {/* Specialty Filter */}
-        <div className="min-w-[180px]">
+        <div className="min-w-[190px]">
           <Select value={selectedSpecialty} onValueChange={onSpecialtyChange}>
             <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="Chuyên môn kỹ thuật" />
             </SelectTrigger>
             <SelectContent>
-              {SPECIALTY_OPTIONS.map((item) => (
-                <SelectItem key={item} value={item} className="text-xs">
-                  {item}
-                </SelectItem>
-              ))}
+              {specialtyOptions.map((item) => {
+                const cat = findMatchingCategory(item, activeCategories);
+                return (
+                  <SelectItem key={item} value={item} className="text-xs">
+                    <div className="flex items-center gap-2">
+                      {cat ? (
+                        <CategoryIcon
+                          name={cat.icon || cat.type_icon}
+                          color={cat.color_icon}
+                          className="inline-flex size-4 shrink-0 items-center justify-center rounded"
+                          iconClassName="size-2.5"
+                        />
+                      ) : (
+                        <Filter className="size-3 text-muted-foreground shrink-0" />
+                      )}
+                      <span>{item}</span>
+                    </div>
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
         </div>
@@ -128,23 +149,12 @@ export function DispatchToolbar({
           className="h-9 text-xs gap-1.5"
           onClick={onRefresh}
           disabled={isRefreshing}
-          title="Làm mới dữ liệu điều phối"
+          title="Làm mới dữ liệu điều phối từ hệ thống"
         >
           <RefreshCw
             className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
           />
           Làm mới
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-9 text-xs text-muted-foreground gap-1 hover:text-foreground"
-          onClick={onResetDemoData}
-          title="Khôi phục dữ liệu ban đầu từ src/DataJson"
-        >
-          <RotateCcw className="size-3.5" />
-          Reset Demo
         </Button>
       </div>
     </div>

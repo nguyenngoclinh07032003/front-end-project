@@ -35,6 +35,8 @@ export const queryKeys = {
     me: () => ['users', 'me'] as const,
     /** Next employee code suggestion (GET /users/next-employee-code) */
     nextEmployeeCode: () => ['users', 'next-employee-code'] as const,
+    /** Technician specialties (GET /admin/technicians/:id/specialties) */
+    specialties: (id: number | string) => ['users', 'specialties', id] as const,
   },
   /** Per-account security data of the logged-in user */
   auth: {

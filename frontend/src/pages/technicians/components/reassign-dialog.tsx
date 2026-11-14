@@ -29,8 +29,10 @@ import {
   Appointment,
   Technician,
 } from '../types/dispatch.types';
+import { CategoryIcon } from '@/pages/services/category-icon';
 import { checkScheduleConflict } from '../utils/conflict-detector';
 import { ConflictWarningBadge } from './conflict-warning-badge';
+import { parseApiError } from '@/lib/api-error';
 
 interface ReassignDialogProps {
   open: boolean;
@@ -123,7 +125,8 @@ export function ReassignDialog({
       setSelectedTechId(null);
       setCustomReason('');
     } catch (err: any) {
-      toast.error(err?.message || 'Có lỗi xảy ra khi điều phối lại.');
+      const apiErr = parseApiError(err);
+      toast.error(apiErr.message || 'Có lỗi xảy ra khi điều phối lại.');
     }
   };
 
@@ -151,7 +154,18 @@ export function ReassignDialog({
                 {appointment.appointmentDate} ({appointment.timeSlot.start} - {appointment.timeSlot.end})
               </span>
             </div>
-            <div className="font-medium text-foreground">{appointment.service.name}</div>
+            <div className="flex items-center gap-2 font-medium text-foreground">
+              <CategoryIcon
+                name={appointment.service.categoryIcon}
+                color={appointment.service.categoryColor}
+                className="inline-flex size-5 shrink-0 items-center justify-center rounded-md"
+                iconClassName="size-3"
+              />
+              <span className="truncate">{appointment.service.name}</span>
+              <Badge variant="outline" className="text-[10px] py-0 px-1.5 shrink-0 font-medium">
+                {appointment.service.category}
+              </Badge>
+            </div>
             <div className="text-muted-foreground">
               Khách hàng: {appointment.customer.name} • {appointment.customer.district}
             </div>

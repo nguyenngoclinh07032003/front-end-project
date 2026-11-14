@@ -20,7 +20,6 @@ export function OrdersTabs({
     IN_SERVICE: items.filter((i) =>
       [
         'ASSIGNED',
-        'TRAVEL_STARTED',
         'IN_PROGRESS',
         'DIAGNOSED_PENDING_QUOTATION',
         'READY_FOR_REPAIR',

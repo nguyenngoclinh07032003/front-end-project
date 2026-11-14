@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { parseApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogBody,
@@ -20,28 +19,24 @@ import {
   AlertCircle,
   Sparkles,
   Wrench,
-  Plus,
   X,
 } from 'lucide-react';
 import { formatRoleName, UserListItem } from '../types';
-import { useRoleOptions, useUpdateUserRoles } from '../api';
+import { useRoleOptions, useUpdateUserRoles, usersApi } from '../api';
 import { queryKeys } from '@/lib/query-keys';
 import { isTechnicianRoleName } from './user-create-dialog';
 import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
+import { CategoryIcon } from '@/pages/services/category-icon';
+import { usePermission } from '@/hooks/use-permission';
 import {
   getTechnicianSpecialties,
   setTechnicianSpecialties,
 } from '../utils/technician-specialties-storage';
-
-const DEFAULT_PRESET_SPECIALTIES = [
-  'Điều hòa - Máy lạnh',
-  'Tủ lạnh - Tủ đông',
-  'Máy giặt - Máy sấy',
-  'Bình nóng lạnh',
-  'Lò vi sóng - Bếp từ',
-  'Điện nước gia dụng',
-  'Bảo dưỡng & Vệ sinh thiết bị',
-];
+import {
+  FALLBACK_SERVICE_CATEGORIES,
+  isSpecialtyMatchingCategory,
+} from '../utils/specialty-category-mapper';
+import type { CategoryListItem } from '@/schemas/service-category.schemas';
 
 interface Props {
   user: UserListItem | null;
@@ -54,7 +49,6 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
   const queryClient = useQueryClient();
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
   const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
-  const [customSpecialtyInput, setCustomSpecialtyInput] = useState('');
 
   const rolesMutation = useUpdateUserRoles();
   const isSubmitting = rolesMutation.isPending;
@@ -70,32 +64,30 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
     return role ? isTechnicianRoleName(role.name) : false;
   });
 
-  const { data: activeCategories } = useActiveCategoriesQuery(
-    open && isTechnicianSelected,
-  );
+  const { canManageSpecialties } = usePermission();
+  const showSpecialties = isTechnicianSelected && canManageSpecialties;
 
-  const availableSpecialties = useMemo(() => {
-    const set = new Set<string>(DEFAULT_PRESET_SPECIALTIES);
-    if (activeCategories && Array.isArray(activeCategories)) {
-      activeCategories.forEach((cat: any) => {
-        if (cat.name) set.add(cat.name);
-      });
+  // Fetch active service categories
+  const { data: activeCategories = [], isLoading: isLoadingCategories } =
+    useActiveCategoriesQuery(open);
+
+  const categoriesToDisplay: CategoryListItem[] = useMemo(() => {
+    if (Array.isArray(activeCategories) && activeCategories.length > 0) {
+      return activeCategories;
     }
-    return Array.from(set);
+    return FALLBACK_SERVICE_CATEGORIES;
   }, [activeCategories]);
 
   useEffect(() => {
     if (!user || !open) {
       setSelectedRoleIds([]);
       setSelectedSpecialties([]);
-      setCustomSpecialtyInput('');
       setErrorMsg('');
       return;
     }
 
     const initialIds = (user.roles || []).map((r) => r.id);
     setSelectedRoleIds(initialIds);
-    setCustomSpecialtyInput('');
     setErrorMsg('');
     setSelectedSpecialties(getTechnicianSpecialties(user));
   }, [user, open]);
@@ -106,28 +98,41 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
     );
   };
 
-  const handleToggleSpecialty = (spec: string) => {
-    setSelectedSpecialties((prev) =>
-      prev.includes(spec) ? prev.filter((s) => s !== spec) : [...prev, spec],
-    );
+  const isCategorySelected = (cat: CategoryListItem) => {
+    return selectedSpecialties.some((spec) => isSpecialtyMatchingCategory(spec, cat));
   };
 
-  const handleAddCustomSpecialty = () => {
-    const trimmed = customSpecialtyInput.trim();
-    if (!trimmed) return;
-    if (!selectedSpecialties.includes(trimmed)) {
-      setSelectedSpecialties((prev) => [...prev, trimmed]);
+  const handleToggleCategory = (cat: CategoryListItem) => {
+    const isCurrentlySelected = isCategorySelected(cat);
+    if (isCurrentlySelected) {
+      // Bỏ chọn: xóa bất kỳ chuyên môn nào đang khớp với danh mục này
+      setSelectedSpecialties((prev) =>
+        prev.filter((spec) => !isSpecialtyMatchingCategory(spec, cat)),
+      );
+    } else {
+      // Chọn: lưu tên Loại dịch vụ chính thức
+      setSelectedSpecialties((prev) => [...prev, cat.category_name]);
     }
-    setCustomSpecialtyInput('');
   };
 
-  const handleSelectAllSpecialties = () => {
-    setSelectedSpecialties([...availableSpecialties]);
+  const handleSelectAllCategories = () => {
+    setSelectedSpecialties(categoriesToDisplay.map((c) => c.category_name));
   };
 
-  const handleClearAllSpecialties = () => {
+  const handleClearAllCategories = () => {
     setSelectedSpecialties([]);
   };
+
+  const selectedCategoryCount = useMemo(() => {
+    return categoriesToDisplay.filter((cat) => isCategorySelected(cat)).length;
+  }, [categoriesToDisplay, selectedSpecialties]);
+
+  const unmappedSpecialties = useMemo(() => {
+    return selectedSpecialties.filter(
+      (spec) =>
+        !categoriesToDisplay.some((cat) => isSpecialtyMatchingCategory(spec, cat)),
+    );
+  }, [categoriesToDisplay, selectedSpecialties]);
 
   const handleSave = async () => {
     if (!user) return;
@@ -141,11 +146,20 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
 
     if (addedRoleIds.length === 0 && removedRoleIds.length === 0) {
       // Nếu chỉ thay đổi chuyên môn kỹ thuật viên
-      if (isTechnicianSelected) {
+      if (showSpecialties) {
         setTechnicianSpecialties(user, selectedSpecialties);
+        const categoryIds = categoriesToDisplay
+          .filter((c) => isCategorySelected(c))
+          .map((c) => String(c.category_id));
+        try {
+          await usersApi.updateTechnicianSpecialties(user.id, categoryIds);
+        } catch (e) {
+          console.warn('Could not update technician specialties via backend API', e);
+        }
         queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(user.id) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.users.specialties(user.id) });
         queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
-        queryClient.invalidateQueries({ queryKey: ['dispatch-technicians'] });
+        queryClient.invalidateQueries({ queryKey: ['dispatch'] });
         toast.success(`Đã cập nhật chuyên môn kỹ thuật cho ${user.fullName}!`);
       } else {
         toast.info('Không có thay đổi vai trò nào');
@@ -162,14 +176,23 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
         removeRoleIds: removedRoleIds,
       });
 
-      // Lưu chuyên môn nếu vai trò có TECHNICIAN
-      if (isTechnicianSelected) {
+      // Lưu chuyên môn nếu vai trò có TECHNICIAN và có quyền
+      if (showSpecialties) {
         setTechnicianSpecialties(user, selectedSpecialties);
+        const categoryIds = categoriesToDisplay
+          .filter((c) => isCategorySelected(c))
+          .map((c) => String(c.category_id));
+        try {
+          await usersApi.updateTechnicianSpecialties(user.id, categoryIds);
+        } catch (e) {
+          console.warn('Could not update technician specialties via backend API', e);
+        }
+        queryClient.invalidateQueries({ queryKey: queryKeys.users.specialties(user.id) });
       }
 
       queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(user.id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
-      queryClient.invalidateQueries({ queryKey: ['dispatch-technicians'] });
+      queryClient.invalidateQueries({ queryKey: ['dispatch'] });
 
       toast.success(`Đã cập nhật vai trò cho ${user.fullName} thành công!`);
       onSuccess?.();
@@ -270,7 +293,7 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
             )}
 
             {/* Technician Specialties Selection Box */}
-            {isTechnicianSelected && (
+            {showSpecialties && (
               <div className="mt-2 p-3.5 rounded-xl border border-primary/30 bg-primary/5 space-y-3 animate-in fade-in-50 duration-200">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
@@ -279,13 +302,13 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
                     </div>
                     <div>
                       <h5 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                        Chuyên môn Kỹ thuật viên (Specialties)
+                        Chuyên môn Kỹ thuật viên (Theo Loại dịch vụ)
                         <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/20 text-primary font-medium">
-                          {selectedSpecialties.length} đã chọn
+                          {selectedCategoryCount} đã chọn
                         </span>
                       </h5>
                       <p className="text-[11px] text-muted-foreground">
-                        Chỉ định mảng dịch vụ và thiết bị thợ phụ trách để điều phối lịch hẹn.
+                        Chỉ định các loại thiết bị / loại dịch vụ kỹ thuật viên đủ điều kiện phụ trách.
                       </p>
                     </div>
                   </div>
@@ -295,7 +318,7 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
                       variant="outline"
                       size="sm"
                       className="h-6 text-[11px] px-2"
-                      onClick={handleSelectAllSpecialties}
+                      onClick={handleSelectAllCategories}
                     >
                       Chọn tất cả
                     </Button>
@@ -305,7 +328,7 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
                         variant="ghost"
                         size="sm"
                         className="h-6 text-[11px] px-2 text-muted-foreground hover:text-destructive"
-                        onClick={handleClearAllSpecialties}
+                        onClick={handleClearAllCategories}
                       >
                         Bỏ chọn
                       </Button>
@@ -313,71 +336,73 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
                   </div>
                 </div>
 
-                {/* Preset Chips */}
-                <div className="flex flex-wrap gap-1.5">
-                  {availableSpecialties.map((spec) => {
-                    const isChosen = selectedSpecialties.includes(spec);
-                    return (
-                      <button
-                        key={spec}
-                        type="button"
-                        onClick={() => handleToggleSpecialty(spec)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
-                          isChosen
-                            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                            : 'bg-background hover:bg-muted/80 text-foreground border-border'
-                        }`}
-                      >
-                        {isChosen && <Check className="size-3 shrink-0" />}
-                        <span>{spec}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {/* Categories Grid */}
+                {isLoadingCategories ? (
+                  <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin text-primary" />
+                    Đang tải danh mục dịch vụ...
+                  </div>
+                ) : categoriesToDisplay.length === 0 ? (
+                  <div className="p-3 rounded-lg bg-muted/30 border border-dashed text-center text-xs text-muted-foreground italic">
+                    Chưa có Loại dịch vụ nào đang hoạt động trong hệ thống.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+                    {categoriesToDisplay.map((cat) => {
+                      const isChosen = isCategorySelected(cat);
+                      return (
+                        <div
+                          key={String(cat.category_id)}
+                          onClick={() => handleToggleCategory(cat)}
+                          className={`flex items-center gap-2.5 p-2 rounded-xl border cursor-pointer select-none transition-all ${
+                            isChosen
+                              ? 'bg-primary/10 border-primary text-primary font-medium shadow-xs'
+                              : 'bg-background hover:bg-muted/40 border-border text-foreground'
+                          }`}
+                        >
+                          <div
+                            className={`size-4 rounded flex items-center justify-center border shrink-0 ${
+                              isChosen
+                                ? 'bg-primary border-primary text-primary-foreground'
+                                : 'border-input bg-background'
+                            }`}
+                          >
+                            {isChosen && <Check className="size-3" />}
+                          </div>
+                          <CategoryIcon
+                            name={cat.icon || cat.type_icon}
+                            color={cat.color_icon}
+                            className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg"
+                            iconClassName="size-3.5"
+                          />
+                          <span className="text-xs truncate flex-1" title={cat.category_name}>
+                            {cat.category_name}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
-                {/* Custom Specialty Input */}
-                <div className="flex items-center gap-2 pt-1">
-                  <Input
-                    value={customSpecialtyInput}
-                    onChange={(e) => setCustomSpecialtyInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddCustomSpecialty();
-                      }
-                    }}
-                    placeholder="Thêm chuyên môn khác..."
-                    className="h-8 text-xs bg-background"
-                    disabled={isSubmitting}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs gap-1 shrink-0 px-3 font-medium"
-                    onClick={handleAddCustomSpecialty}
-                    disabled={!customSpecialtyInput.trim() || isSubmitting}
-                  >
-                    <Plus className="size-3" />
-                    Thêm
-                  </Button>
-                </div>
-
-                {/* Selected tags display */}
-                {selectedSpecialties.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-primary/10">
-                    <span className="text-[11px] text-muted-foreground me-1 font-medium">Đã chọn:</span>
-                    {selectedSpecialties.map((s) => (
+                {/* Unmapped Legacy Specialties */}
+                {unmappedSpecialties.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-primary/10">
+                    <span className="text-[11px] text-muted-foreground me-1 font-medium">
+                      Chuyên môn cũ chưa chuẩn hóa:
+                    </span>
+                    {unmappedSpecialties.map((spec) => (
                       <span
-                        key={s}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/15 text-primary text-[11px] font-medium"
+                        key={spec}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400 text-[11px] font-medium border border-amber-500/30"
                       >
-                        {s}
+                        {spec}
                         <button
                           type="button"
-                          onClick={() => handleToggleSpecialty(s)}
+                          onClick={() =>
+                            setSelectedSpecialties((prev) => prev.filter((s) => s !== spec))
+                          }
                           className="hover:text-destructive cursor-pointer"
-                          title="Xóa chuyên môn"
+                          title="Xóa chuyên môn này"
                         >
                           <X className="size-3" />
                         </button>

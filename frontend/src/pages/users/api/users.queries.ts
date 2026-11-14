@@ -92,3 +92,39 @@ export function useNextEmployeeCode(options: { enabled?: boolean } = {}) {
     refetchOnWindowFocus: false,
   });
 }
+
+export interface TechnicianSpecialtyItem {
+  category_id: string;
+  category_name?: string;
+}
+
+/** Technician specialties (GET /admin/technicians/:id/specialties) */
+export function useTechnicianSpecialties(
+  userId: number | undefined,
+  options: { enabled?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: queryKeys.users.specialties(userId ?? 0),
+    queryFn: async ({ signal }) => {
+      try {
+        const res = await usersApi.getTechnicianSpecialties(userId as number, signal);
+        const data = (res as any)?.data || res;
+        const list = Array.isArray(data?.specialties)
+          ? data.specialties
+          : Array.isArray(data)
+            ? data
+            : [];
+        return list.map((item: any) => ({
+          category_id: String(item.category_id ?? item.categoryId ?? item.id),
+          category_name: item.category_name ?? item.categoryName ?? '',
+        })) as TechnicianSpecialtyItem[];
+      } catch (err) {
+        console.warn('Could not fetch technician specialties from backend', err);
+        return [] as TechnicianSpecialtyItem[];
+      }
+    },
+    ...DEFAULT_QUERY_OPTIONS,
+    staleTime: 60_000,
+    enabled: Boolean((options.enabled ?? true) && userId != null),
+  });
+}

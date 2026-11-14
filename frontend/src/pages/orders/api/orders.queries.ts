@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { officeOrdersApi } from './orders.api';
 import {
   AcceptancePayload,
   CancelRequestPayload,
@@ -9,6 +8,7 @@ import {
   ReworkPayload,
   WarrantyDecisionPayload,
 } from '../types/order.types';
+import { officeOrdersApi } from './orders.api';
 
 export const officeOrderQueryKeys = {
   all: ['office-orders'] as const,
@@ -16,18 +16,38 @@ export const officeOrderQueryKeys = {
   list: (params: OfficeListFilterParams) =>
     ['office-orders', 'list', params] as const,
   details: () => ['office-orders', 'detail'] as const,
-  detail: (id: number | string) => ['office-orders', 'detail', String(id)] as const,
+  detail: (id: number | string) =>
+    ['office-orders', 'detail', String(id)] as const,
   candidates: (id: number | string) =>
     ['office-orders', 'candidates', String(id)] as const,
   receipt: (id: number | string) =>
     ['office-orders', 'receipt', String(id)] as const,
 };
 
-export function useOfficeOrders(params: OfficeListFilterParams = {}) {
+export function useOfficeOrders(
+  params: OfficeListFilterParams = {},
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: officeOrderQueryKeys.list(params),
     queryFn: ({ signal }) => officeOrdersApi.list(params, signal),
-    staleTime: 30_000,
+    enabled: options?.enabled !== undefined ? options.enabled : true,
+    staleTime: 10_000,
+    retry: (failureCount, error: any) => {
+      const status = error?.response?.status;
+      if (status === 401 || status === 403 || status === 404) return false;
+      return failureCount < 2;
+    },
+    refetchInterval: (query) => {
+      const status = (query.state.error as any)?.response?.status;
+      if (status === 401 || status === 403) return false;
+      return 30_000; // Polling 30s theo đặc tả SUC-026
+    },
+    refetchOnWindowFocus: (query) => {
+      const status = (query.state.error as any)?.response?.status;
+      if (status === 401 || status === 403) return false;
+      return true;
+    },
   });
 }
 
@@ -36,31 +56,57 @@ export function useOfficeOrderDetail(id: number | string | null | undefined) {
     queryKey: officeOrderQueryKeys.detail(id || ''),
     queryFn: ({ signal }) => officeOrdersApi.detail(id!, signal),
     enabled: Boolean(id),
-    staleTime: 30_000,
+    staleTime: 5_000,
+    retry: (failureCount, error: any) => {
+      const status = error?.response?.status;
+      if (status === 401 || status === 403 || status === 404) return false;
+      return failureCount < 2;
+    },
+    refetchInterval: (query) => {
+      const status = (query.state.error as any)?.response?.status;
+      if (status === 401 || status === 403) return false;
+      return 15_000; // Polling 15s khi modal chi tiết đang mở
+    },
+    refetchOnWindowFocus: (query) => {
+      const status = (query.state.error as any)?.response?.status;
+      if (status === 401 || status === 403) return false;
+      return true;
+    },
   });
 }
 
-export function useTechnicianCandidates(id: number | string | null | undefined) {
+export function useTechnicianCandidates(
+  id: number | string | null | undefined,
+) {
   return useQuery({
     queryKey: officeOrderQueryKeys.candidates(id || ''),
     queryFn: ({ signal }) => officeOrdersApi.candidates(id!, signal),
     enabled: Boolean(id),
     staleTime: 15_000,
+    retry: false,
+    meta: { handleErrorLocally: true },
   });
 }
 
-export function useReceiptImage(attachmentId: number | string | null | undefined) {
+export function useReceiptImage(
+  attachmentId: number | string | null | undefined,
+  enabled = true,
+) {
   return useQuery({
     queryKey: officeOrderQueryKeys.receipt(attachmentId || ''),
-    queryFn: ({ signal }) => officeOrdersApi.getUploadUrl(attachmentId!, signal),
-    enabled: Boolean(attachmentId),
+    queryFn: ({ signal }) =>
+      officeOrdersApi.getUploadUrl(attachmentId!, signal),
+    enabled: enabled && Boolean(attachmentId),
     staleTime: 5 * 60 * 1000,
+    retry: false,
+    meta: { handleErrorLocally: true },
   });
 }
 
 export function useCreateHotlineOrder() {
   const qc = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: (payload: CreateHotlineRequestPayload) =>
       officeOrdersApi.createHotline(payload),
     onSuccess: () => {
@@ -72,6 +118,7 @@ export function useCreateHotlineOrder() {
 export function useCancelOrder() {
   const qc = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: ({
       id,
       payload,
@@ -88,6 +135,7 @@ export function useCancelOrder() {
 export function useAssignOrderTechnician() {
   const qc = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: ({
       id,
       technicianId,
@@ -104,6 +152,7 @@ export function useAssignOrderTechnician() {
 export function useConfirmCounterPayment() {
   const qc = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: ({
       id,
       payload,
@@ -120,6 +169,7 @@ export function useConfirmCounterPayment() {
 export function useAcceptanceOrder() {
   const qc = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: ({
       id,
       payload,
@@ -136,6 +186,7 @@ export function useAcceptanceOrder() {
 export function useCreateReworkOrder() {
   const qc = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: ({
       id,
       payload,
@@ -152,6 +203,7 @@ export function useCreateReworkOrder() {
 export function useWarrantyDecision() {
   const qc = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: ({
       id,
       payload,
@@ -164,4 +216,3 @@ export function useWarrantyDecision() {
     },
   });
 }
-

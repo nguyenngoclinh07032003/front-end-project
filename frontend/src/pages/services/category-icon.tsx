@@ -25,6 +25,30 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 
+export const LEGACY_TO_LUCIDE_MAP: Record<string, string> = {
+  'may-lanh': 'air-vent',
+  'tu-lanh': 'refrigerator',
+  'may-giat': 'washing-machine',
+};
+
+export const LUCIDE_TO_MOBILE_MAP: Record<string, string> = {
+  'air-vent': 'may-lanh',
+  'refrigerator': 'tu-lanh',
+  'washing-machine': 'may-giat',
+};
+
+export function toLucideIconName(name?: string | null): string | null {
+  if (!name) return null;
+  const trimmed = name.trim().toLowerCase();
+  return LEGACY_TO_LUCIDE_MAP[trimmed] || trimmed;
+}
+
+export function toMobileTypeIcon(name?: string | null): string | null {
+  if (!name) return null;
+  const trimmed = name.trim().toLowerCase();
+  return LUCIDE_TO_MOBILE_MAP[trimmed] || trimmed;
+}
+
 const icons = {
   tv: Tv,
   'may-lanh': AirVent,
@@ -49,29 +73,37 @@ const icons = {
 export function CategoryIcon({
   name,
   color,
+  className,
+  iconClassName,
 }: {
   name?: string | null;
   color?: string | null;
+  className?: string;
+  iconClassName?: string;
 }) {
-  const Icon = Object.prototype.hasOwnProperty.call(icons, name ?? '')
-    ? icons[name as keyof typeof icons]
-    : Wrench;
+  const normalized = toLucideIconName(name);
+  const Icon =
+    normalized && Object.prototype.hasOwnProperty.call(icons, normalized)
+      ? icons[normalized as keyof typeof icons]
+      : Object.prototype.hasOwnProperty.call(icons, name ?? '')
+        ? icons[name as keyof typeof icons]
+        : Wrench;
   const displayColor =
     color && /^#[0-9a-f]{6}$/i.test(color) ? color : '#2563eb';
   return (
     <span
-      className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg"
+      className={className || "inline-flex size-9 shrink-0 items-center justify-center rounded-lg"}
       style={{ color: displayColor, backgroundColor: displayColor + '18' }}
     >
-      <Icon className="size-5" aria-hidden="true" />
+      <Icon className={iconClassName || "size-5"} aria-hidden="true" />
     </span>
   );
 }
 
 const choices = [
-  { value: 'may-lanh', label: 'Máy lạnh' },
-  { value: 'tu-lanh', label: 'Tủ lạnh' },
-  { value: 'may-giat', label: 'Máy giặt' },
+  { value: 'air-vent', label: 'Máy lạnh' },
+  { value: 'refrigerator', label: 'Tủ lạnh' },
+  { value: 'washing-machine', label: 'Máy giặt' },
   { value: 'tv', label: 'Tivi' },
   { value: 'fan', label: 'Quạt' },
   { value: 'plug', label: 'Điện' },
@@ -99,12 +131,16 @@ export function CategoryIconButton({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const normalizedValue = toLucideIconName(value) || value;
   const term = search.trim().toLocaleLowerCase('vi');
   const filtered = choices.filter((option) =>
     (option.label + ' ' + option.value).toLocaleLowerCase('vi').includes(term),
   );
   const label =
-    choices.find((option) => option.value === value)?.label ?? value;
+    choices.find(
+      (option) =>
+        option.value === normalizedValue || option.value === value,
+    )?.label ?? value;
   return (
     <Popover
       open={open}
@@ -121,7 +157,7 @@ export function CategoryIconButton({
           className="h-auto justify-start gap-3 py-2"
           aria-label="Chọn icon loại dịch vụ"
         >
-          <CategoryIcon name={value} color={color} />
+          <CategoryIcon name={normalizedValue} color={color} />
           <span>{value ? `Chọn icon: ${label}` : 'Chọn icon'}</span>
         </Button>
       </PopoverTrigger>
@@ -137,25 +173,28 @@ export function CategoryIconButton({
           disabled={disabled}
         />
         <div className="grid max-h-64 grid-cols-4 gap-2 overflow-y-auto">
-          {filtered.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              disabled={disabled}
-              title={option.label}
-              aria-label={`Chọn icon ${option.label}`}
-              aria-pressed={value === option.value}
-              onClick={() => {
-                onChange(option.value);
-                setOpen(false);
-                setSearch('');
-              }}
-              className={`flex flex-col items-center gap-1 rounded-md border p-2 text-center text-[10px] hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 ${value === option.value ? 'border-primary bg-primary/5' : 'border-border'}`}
-            >
-              <CategoryIcon name={option.value} color={color} />
-              <span>{option.label}</span>
-            </button>
-          ))}
+          {filtered.map((option) => {
+            const isSelected = normalizedValue === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                disabled={disabled}
+                title={option.label}
+                aria-label={`Chọn icon ${option.label}`}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                  setSearch('');
+                }}
+                className={`flex flex-col items-center gap-1 rounded-md border p-2 text-center text-[10px] hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 ${isSelected ? 'border-primary bg-primary/5' : 'border-border'}`}
+              >
+                <CategoryIcon name={option.value} color={color} />
+                <span>{option.label}</span>
+              </button>
+            );
+          })}
         </div>
         {filtered.length === 0 && (
           <p className="py-3 text-center text-sm text-muted-foreground">

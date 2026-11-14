@@ -20,5 +20,7 @@ export function usePermission() {
     canManageRoles: can(P.ROLE_MANAGE),
     canEditPermissionMatrix: can(P.ROLE_PERMISSION_MANAGE),
     canManageMenu: can(P.MENU_MANAGE),
+    canManageSpecialties: can(P.SPECIALTY_MANAGE),
+    canReadSpecialties: can(P.SPECIALTY_READ),
   };
 }

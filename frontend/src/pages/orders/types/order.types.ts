@@ -1,7 +1,6 @@
 export type RequestStatus =
   | 'RECEIVED'
   | 'ASSIGNED'
-  | 'TRAVEL_STARTED'
   | 'IN_PROGRESS'
   | 'DIAGNOSED_PENDING_QUOTATION'
   | 'READY_FOR_REPAIR'
@@ -78,9 +77,29 @@ export interface BillSummary {
 }
 
 export interface TimelineEntry {
-  status: RequestStatus;
-  time: string;
+  previous_status?: RequestStatus | string | null;
+  new_status?: RequestStatus | string;
+  status?: RequestStatus;
+  status_label?: string;
+  reason?: string | null;
+  changed_at?: string;
+  time?: string;
   changed_by?: string | null;
+}
+
+export interface VisitSummary {
+  visit_id?: number;
+  visit_status?: string;
+  scheduled_start?: string;
+  scheduled_end?: string;
+  work_performed?: string | null;
+}
+
+export interface ServiceItemSummary {
+  service_id: number;
+  service_name?: string;
+  price?: number;
+  qty: number;
 }
 
 export interface OfficeRequestItem {
@@ -91,7 +110,7 @@ export interface OfficeRequestItem {
   request_status: RequestStatus;
   status_label: string;
   original_request_id?: number | null;
-  customer: CustomerSummary;
+  customer: CustomerSummary | null;
   contact_name: string;
   contact_phone: string;
   address_text: string;
@@ -102,6 +121,27 @@ export interface OfficeRequestItem {
   bill?: BillSummary;
   quotations?: QuotationSummary[];
   timeline?: TimelineEntry[];
+  address?: {
+    address_text: string;
+    contact_name: string;
+    contact_phone: string;
+  };
+  items?: ServiceItemSummary[];
+  services_summary?: string[];
+  item_count?: number;
+  goods_amount?: number;
+  product_discount_amount?: number;
+  combo_discount_amount?: number;
+  voucher_code?: string | null;
+  voucher_discount_amount?: number;
+  estimated_total?: number;
+  visits?: VisitSummary[];
+  procedure?: Array<{ step: number; name: string; status: string }> | null;
+  review?: {
+    rating?: number;
+    comment?: string;
+    created_at?: string;
+  } | null;
   created_at: string;
   updated_at: string;
 }
@@ -118,8 +158,8 @@ export interface OfficeRequestListResponse {
 
 export interface OfficeListFilterParams {
   status?: StatusGroup | string;
-  source?: RequestSource | 'ALL';
-  request_type?: RequestType | 'ALL';
+  source?: RequestSource;
+  request_type?: RequestType;
   search?: string;
   page?: number;
   limit?: number;

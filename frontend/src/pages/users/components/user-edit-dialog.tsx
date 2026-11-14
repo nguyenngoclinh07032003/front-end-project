@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Building,
@@ -13,14 +13,20 @@ import {
   MapPin,
   Phone,
   Upload,
+  Wrench,
   X,
 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/query-keys';
 import { mediaUrl } from '@/lib/media';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { useAuth } from '@/auth/context/auth-context';
+import { usePermission } from '@/hooks/use-permission';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
+import { CategoryIcon } from '@/pages/services/category-icon';
 import {
   Dialog,
   DialogBody,
@@ -41,11 +47,22 @@ import {
 } from '@/components/ui/select';
 import {
   usePositions,
+  useTechnicianSpecialties,
   useUpdateUser,
   useUserDetail,
 } from '../api';
 import { updateUserSchema } from '../schemas';
 import { UpdateUserDto, UserListItem } from '../types';
+import { isTechnicianRoleName } from './user-create-dialog';
+import {
+  FALLBACK_SERVICE_CATEGORIES,
+  findMatchingCategory,
+} from '../utils/specialty-category-mapper';
+import {
+  getTechnicianSpecialties,
+  setTechnicianSpecialties,
+} from '../utils/technician-specialties-storage';
+import type { CategoryListItem } from '@/schemas/service-category.schemas';
 
 interface Props {
   user: UserListItem | null;
@@ -131,6 +148,21 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   /** Baseline record used to compute the PATCH diff (detail, or table row as fallback) */
   const [detailedUser, setDetailedUser] = useState<UserListItem | null>(null);
 
+  const queryClient = useQueryClient();
+  const { canManageSpecialties } = usePermission();
+
+  // Technician specialties state
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [isSpecialtiesTouched, setIsSpecialtiesTouched] = useState(false);
+
+  // Check if target user is technician
+  const isTechnician = Boolean(
+    (detailedUser?.roles || user?.roles || []).some((r) =>
+      isTechnicianRoleName(r.name),
+    ),
+  );
+  const showSpecialties = isTechnician && canManageSpecialties;
+
   const updateMutation = useUpdateUser();
   const isSubmitting = updateMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
@@ -138,6 +170,25 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
 
   // Shared positions cache
   const { data: positions = [] } = usePositions({ enabled: open });
+
+  // Active service categories (only fetch when technician specialties are shown)
+  const { data: activeCategories = [], isLoading: isLoadingCategories } =
+    useActiveCategoriesQuery(open && showSpecialties);
+
+  const categoriesToDisplay: CategoryListItem[] = useMemo(() => {
+    if (Array.isArray(activeCategories) && activeCategories.length > 0) {
+      return activeCategories;
+    }
+    return FALLBACK_SERVICE_CATEGORIES;
+  }, [activeCategories]);
+
+  // Fetch technician specialties from backend
+  const {
+    data: backendSpecialties,
+    isLoading: isLoadingSpecialties,
+  } = useTechnicianSpecialties(user?.id, {
+    enabled: open && showSpecialties,
+  });
 
   // Full user record (includes `profile` only when caller has permission)
   const {
@@ -148,8 +199,15 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
 
   // Fill the form ONCE per opening, so a background refetch never wipes in-progress edits
   const [filledForUserId, setFilledForUserId] = useState<number | null>(null);
+  const [seededSpecialtiesForUserId, setSeededSpecialtiesForUserId] = useState<number | null>(null);
+
   useEffect(() => {
-    if (!open) setFilledForUserId(null);
+    if (!open) {
+      setFilledForUserId(null);
+      setSeededSpecialtiesForUserId(null);
+      setIsSpecialtiesTouched(false);
+      setSelectedCategoryIds([]);
+    }
   }, [open]);
 
   /** True until the form has been populated with fresh data for the current user */
@@ -199,6 +257,79 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     setBankName(profile?.bankName || '');
   }, [open, user, detail, isDetailError, isFetchingDetail, filledForUserId]);
 
+  // Seed technician specialties from backend once when data is available
+  useEffect(() => {
+    if (!open || !user || !showSpecialties) return;
+    if (seededSpecialtiesForUserId === user.id) return;
+    if (isSpecialtiesTouched) return;
+    if (isLoadingSpecialties) return;
+
+    if (backendSpecialties && backendSpecialties.length > 0) {
+      const ids = backendSpecialties.map((s) => String(s.category_id));
+      setSelectedCategoryIds(ids);
+      setSeededSpecialtiesForUserId(user.id);
+    } else if (backendSpecialties !== undefined) {
+      // Backend returned list (could be empty or 0 specialties)
+      // Check if local storage has any fallback data
+      const localSpecs = getTechnicianSpecialties(user);
+      if (localSpecs.length > 0 && categoriesToDisplay.length > 0) {
+        const mappedIds: string[] = [];
+        localSpecs.forEach((spec) => {
+          const match = findMatchingCategory(spec, categoriesToDisplay);
+          if (match && !mappedIds.includes(String(match.category_id))) {
+            mappedIds.push(String(match.category_id));
+          }
+        });
+        if (mappedIds.length > 0) {
+          setSelectedCategoryIds(mappedIds);
+          setSeededSpecialtiesForUserId(user.id);
+          return;
+        }
+      }
+      setSelectedCategoryIds([]);
+      setSeededSpecialtiesForUserId(user.id);
+    }
+  }, [
+    open,
+    user,
+    showSpecialties,
+    backendSpecialties,
+    isLoadingSpecialties,
+    categoriesToDisplay,
+    isSpecialtiesTouched,
+    seededSpecialtiesForUserId,
+  ]);
+
+  const isCategorySelected = (cat: CategoryListItem) => {
+    return selectedCategoryIds.includes(String(cat.category_id));
+  };
+
+  const handleToggleCategory = (cat: CategoryListItem) => {
+    setIsSpecialtiesTouched(true);
+    const id = String(cat.category_id);
+    setSelectedCategoryIds((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
+    );
+  };
+
+  const handleSelectAllCategories = () => {
+    setIsSpecialtiesTouched(true);
+    setSelectedCategoryIds(categoriesToDisplay.map((c) => String(c.category_id)));
+  };
+
+  const handleClearAllCategories = () => {
+    setIsSpecialtiesTouched(true);
+    setSelectedCategoryIds([]);
+  };
+
+  const selectedCategoryCount = selectedCategoryIds.length;
+
+  const selectedSpecialtyNames = useMemo(() => {
+    return categoriesToDisplay
+      .filter((cat) => selectedCategoryIds.includes(String(cat.category_id)))
+      .map((cat) => cat.category_name);
+  }, [categoriesToDisplay, selectedCategoryIds]);
+
   const handleSubmit = async () => {
     if (!user || isSubmitting || isLoadingDetail) return;
     setErrorMsg('');
@@ -225,6 +356,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       department: department.trim() || undefined,
       positionId: positionId ? Number(positionId) : null,
       hireDate: hireDate.trim() || undefined,
+      category_ids: showSpecialties && isSpecialtiesTouched ? selectedCategoryIds : undefined,
       profile: profileData,
     });
 
@@ -361,6 +493,12 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       }
     }
 
+    // Only send category_ids if technician, has permission, and user touched the specialties!
+    if (showSpecialties && isSpecialtiesTouched) {
+      payload.category_ids = selectedCategoryIds;
+      hasChanges = true;
+    }
+
     if (!hasChanges) {
       toast.info('Không có thay đổi nào để lưu');
       onOpenChange(false);
@@ -373,6 +511,25 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
         dto: payload,
         file: avatarFile,
       });
+
+      if (showSpecialties && isSpecialtiesTouched) {
+        setTechnicianSpecialties(
+          {
+            id: user.id,
+            fullName: fullName.trim(),
+            username: user.username,
+            employeeCode: employeeCode.trim(),
+            email: email.trim(),
+            phone: phone.trim() || undefined,
+            avatarUrl: avatarPreview || undefined,
+          },
+          selectedSpecialtyNames,
+        );
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.users.specialties(user.id),
+        });
+      }
+
       if (currentUser?.id === user.id) {
         try {
           await refreshProfile();
@@ -389,7 +546,15 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
         'Đã có lỗi xảy ra khi cập nhật nhân viên.',
       );
 
-      if (error.code === 'DUPLICATE_RESOURCE' && error.details?.fields) {
+      if (error.code === 'NOT_TECHNICIAN') {
+        setErrorMsg('Tài khoản không phải kỹ thuật viên');
+      } else if (error.code === 'FORBIDDEN' || error.status === 403) {
+        setErrorMsg('Người thao tác thiếu quyền specialty.manage');
+      } else if (error.code === 'CATEGORY_NOT_FOUND') {
+        setErrorMsg('Loại dịch vụ không tồn tại');
+      } else if (error.code === 'CATEGORY_INACTIVE') {
+        setErrorMsg('Loại dịch vụ này đang tắt, không gán được');
+      } else if (error.code === 'DUPLICATE_RESOURCE' && error.details?.fields) {
         const errs: Record<string, string> = {};
         for (const f of error.details.fields) {
           if (f === 'email')
@@ -607,6 +772,98 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                   </div>
                 </div>
               </div>
+
+              {/* Technician Specialties Selection Box */}
+              {showSpecialties && (
+                <div className="p-3.5 rounded-xl border border-primary/30 bg-primary/5 space-y-3 animate-in fade-in-50 duration-200">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="size-6 rounded-md bg-primary/20 text-primary flex items-center justify-center shrink-0">
+                        <Wrench className="size-3.5" />
+                      </div>
+                      <div>
+                        <h5 className="text-xs font-semibold text-foreground flex items-center gap-2">
+                          Chuyên môn Kỹ thuật viên (Theo Loại dịch vụ)
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/20 text-primary font-medium">
+                            {selectedCategoryCount} đã chọn
+                          </span>
+                        </h5>
+                        <p className="text-[11px] text-muted-foreground">
+                          Chỉ định các loại thiết bị / loại dịch vụ kỹ thuật viên đủ điều kiện phụ trách.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 ms-auto">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-6 text-[11px] px-2"
+                        onClick={handleSelectAllCategories}
+                        disabled={isSubmitting}
+                      >
+                        Chọn tất cả
+                      </Button>
+                      {selectedCategoryIds.length > 0 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 text-[11px] px-2 text-muted-foreground hover:text-destructive"
+                          onClick={handleClearAllCategories}
+                          disabled={isSubmitting}
+                        >
+                          Bỏ chọn
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Categories Grid */}
+                  {isLoadingCategories || isLoadingSpecialties ? (
+                    <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+                      <Loader2 className="size-4 animate-spin text-primary" />
+                      Đang tải chuyên môn kỹ thuật...
+                    </div>
+                  ) : categoriesToDisplay.length === 0 ? (
+                    <div className="p-3 rounded-lg bg-muted/30 border border-dashed text-center text-xs text-muted-foreground italic">
+                      Chưa có Loại dịch vụ nào đang hoạt động trong hệ thống.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+                      {categoriesToDisplay.map((cat) => {
+                        const isChosen = isCategorySelected(cat);
+                        return (
+                          <div
+                            key={String(cat.category_id)}
+                            onClick={() => !isSubmitting && handleToggleCategory(cat)}
+                            className={`flex items-center gap-2.5 p-2 rounded-xl border cursor-pointer select-none transition-all ${
+                              isChosen
+                                ? 'bg-primary/10 border-primary text-primary font-medium shadow-xs'
+                                : 'bg-background hover:bg-muted/40 border-border text-foreground'
+                            } ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''}`}
+                          >
+                            <div className="shrink-0">
+                              <CategoryIcon
+                                name={cat.icon || cat.type_icon}
+                                color={cat.color_icon}
+                                className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg"
+                                iconClassName="size-3.5"
+                              />
+                            </div>
+                            <span className="text-xs truncate flex-1">{cat.category_name}</span>
+                            {isChosen && (
+                              <div className="size-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                                <span className="text-[10px] leading-none">✓</span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Personal & Banking Profile - Conditionally shown ONLY if 'profile' in user */}
               {hasProfilePermission ? (

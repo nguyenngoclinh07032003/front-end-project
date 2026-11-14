@@ -4,6 +4,7 @@ import {
   Technician,
 } from '../types/dispatch.types';
 import { checkScheduleConflict } from './conflict-detector';
+import { isSpecialtyMatchingCategory } from '@/pages/users/utils/specialty-category-mapper';
 
 export interface RecommendedTechnician {
   technician: Technician;
@@ -35,16 +36,17 @@ export function rankTechniciansForAppointment(
     }
 
     // 2. Độ phù hợp chuyên môn
-    const serviceCategory = appointment.service.category?.toLowerCase() || '';
-    const hasSpecialty = tech.specialties.some(
-      (spec) =>
-        spec.toLowerCase().includes(serviceCategory) ||
-        serviceCategory.includes(spec.toLowerCase()),
-    );
+    const rawCategory = appointment.service.category?.trim() || '';
+    const hasCategory = rawCategory.length > 0;
+    const hasSpecialty =
+      hasCategory &&
+      tech.specialties.some((spec) =>
+        isSpecialtyMatchingCategory(spec, { category_name: rawCategory }),
+      );
 
     if (hasSpecialty) {
       score += 60;
-      matchReasons.push('Đúng chuyên môn yêu cầu');
+      matchReasons.push(`Đúng chuyên môn: ${rawCategory}`);
     }
 
     // 3. Vị trí địa lý / Cùng quận
@@ -82,9 +84,24 @@ export function rankTechniciansForAppointment(
   // Sắp xếp điểm từ cao xuống thấp
   ranked.sort((a, b) => b.score - a.score);
 
-  // Đánh dấu Best Match cho KTV có điểm cao nhất và không có lỗi xung đột
-  if (ranked.length > 0 && !ranked[0].hasErrorConflict && ranked[0].score > 40) {
-    ranked[0].isBestMatch = true;
+  // Đánh dấu Best Match cho KTV có điểm cao nhất, không có lỗi xung đột và đáp ứng chuyên môn (nếu đơn có danh mục)
+  const topCandidate = ranked[0];
+  const reqCategory = appointment.service.category?.trim() || '';
+  const topHasSpecialty =
+    !reqCategory ||
+    Boolean(
+      topCandidate?.technician.specialties.some((s) =>
+        isSpecialtyMatchingCategory(s, { category_name: reqCategory }),
+      ),
+    );
+
+  if (
+    topCandidate &&
+    !topCandidate.hasErrorConflict &&
+    topCandidate.score > 40 &&
+    topHasSpecialty
+  ) {
+    topCandidate.isBestMatch = true;
   }
 
   return ranked;

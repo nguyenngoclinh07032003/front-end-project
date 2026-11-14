@@ -43,6 +43,7 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   '/admin/employees': { title: 'Quản lý nhân viên', category: 'Quản lý' },
   '/admin/customers': { title: 'Quản lý khách hàng', category: 'Quản lý' },
   '/admin/services': { title: 'Quản lý dịch vụ', category: 'Quản lý' },
+  '/admin/orders': { title: 'Yêu cầu dịch vụ', category: 'Quản lý' },
   '/admin/technicians': { title: 'Điều phối & Lịch hẹn', category: 'Quản lý' },
   '/admin/service-categories': {
     title: 'Loại dịch vụ',
@@ -50,6 +51,15 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   },
   '/admin/roles': { title: 'Vai trò & phân quyền', category: 'Hệ thống' },
   '/admin/menus': { title: 'Quản lý menu', category: 'Hệ thống' },
+
+  // Orders & Requests
+  '/orders': { title: 'Yêu cầu dịch vụ', category: 'Quản lý' },
+  '/requests': { title: 'Yêu cầu dịch vụ', category: 'Quản lý' },
+  '/admin/requests': { title: 'Yêu cầu dịch vụ', category: 'Quản lý' },
+  '/service-requests': { title: 'Yêu cầu dịch vụ', category: 'Quản lý' },
+  '/admin/service-requests': { title: 'Yêu cầu dịch vụ', category: 'Quản lý' },
+  '/office/requests': { title: 'Yêu cầu dịch vụ', category: 'Quản lý' },
+  '/admin/office/requests': { title: 'Yêu cầu dịch vụ', category: 'Quản lý' },
 
   // Nhân sự (HR)
   '/services': { title: 'Danh mục Dịch vụ', category: 'Quản lý' },

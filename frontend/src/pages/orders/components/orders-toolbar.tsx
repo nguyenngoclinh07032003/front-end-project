@@ -1,8 +1,8 @@
 import {
   PhoneCall,
   RefreshCw,
-  RotateCcw,
   Search,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,16 +13,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { RequestSource } from '../types/order.types';
+import { RequestSource, RequestType } from '../types/order.types';
 
 interface OrdersToolbarProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   selectedSource: RequestSource | 'ALL';
   onSourceChange: (source: RequestSource | 'ALL') => void;
+  selectedRequestType: RequestType | 'ALL';
+  onRequestTypeChange: (type: RequestType | 'ALL') => void;
   onOpenCreateHotline: () => void;
   onRefresh: () => Promise<void>;
-  onResetDemoData: () => void;
   isRefreshing?: boolean;
 }
 
@@ -31,9 +32,10 @@ export function OrdersToolbar({
   onSearchChange,
   selectedSource,
   onSourceChange,
+  selectedRequestType,
+  onRequestTypeChange,
   onOpenCreateHotline,
   onRefresh,
-  onResetDemoData,
   isRefreshing = false,
 }: OrdersToolbarProps) {
   return (
@@ -47,13 +49,24 @@ export function OrdersToolbar({
             type="text"
             placeholder="Tìm theo mã đơn (REQ-..., KP-...), tên khách, SĐT..."
             value={searchQuery}
+            maxLength={100}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="h-9 text-xs pl-8"
+            className="h-9 text-xs pl-8 pr-7"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              title="Xóa tìm kiếm"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
         </div>
 
         {/* Source Filter */}
-        <div className="min-w-[170px]">
+        <div className="min-w-[160px]">
           <Select value={selectedSource} onValueChange={(v) => onSourceChange(v as any)}>
             <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="Nguồn đơn hàng" />
@@ -74,6 +87,26 @@ export function OrdersToolbar({
             </SelectContent>
           </Select>
         </div>
+
+        {/* Request Type Filter */}
+        <div className="min-w-[150px]">
+          <Select value={selectedRequestType} onValueChange={(v) => onRequestTypeChange(v as any)}>
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="Loại yêu cầu" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL" className="text-xs">
+                Tất cả loại yêu cầu
+              </SelectItem>
+              <SelectItem value="STANDARD" className="text-xs">
+                🛠️ Tiêu chuẩn (STANDARD)
+              </SelectItem>
+              <SelectItem value="WARRANTY" className="text-xs">
+                🛡️ Bảo hành (WARRANTY)
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Right: Actions */}
@@ -88,17 +121,6 @@ export function OrdersToolbar({
         >
           <RefreshCw className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
           Làm mới
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-9 text-xs text-muted-foreground gap-1 hover:text-foreground"
-          onClick={onResetDemoData}
-          title="Khôi phục dữ liệu ban đầu từ src/DataJson"
-        >
-          <RotateCcw className="size-3.5" />
-          Reset Demo
         </Button>
 
         <Button

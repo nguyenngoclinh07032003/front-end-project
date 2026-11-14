@@ -93,6 +93,8 @@ export interface CreateUserDto {
   hireDate?: string;
   employmentStatus?: EmploymentStatus;
   roleIds?: number[];
+  category_ids?: string[];
+  categoryIds?: string[];
   specialties?: string[];
   profile?: UserProfile;
 }
@@ -104,6 +106,8 @@ export interface UpdateUserDto {
   department?: string | null;
   positionId?: number | null;
   hireDate?: string | null;
+  category_ids?: string[];
+  categoryIds?: string[];
   profile?: UserProfile | null;
 }
 

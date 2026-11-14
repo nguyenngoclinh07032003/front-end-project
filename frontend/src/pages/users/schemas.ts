@@ -106,6 +106,8 @@ export const createUserSchema = z.object({
     .enum(['active', 'on_leave', 'terminated'])
     .default('active'),
   roleIds: z.array(z.number()).default([]),
+  category_ids: z.array(z.string()).optional(),
+  categoryIds: z.array(z.string()).optional(),
   specialties: z.array(z.string()).optional().default([]),
   profile: userProfileSchema.optional(),
 });
@@ -142,6 +144,8 @@ export const updateUserSchema = z.object({
     .or(z.literal(''))
     .optional()
     .default(''),
+  category_ids: z.array(z.string()).optional(),
+  categoryIds: z.array(z.string()).optional(),
   profile: userProfileSchema.optional(),
 });
 
