@@ -86,7 +86,7 @@ function formatRelativeTime(dateString?: string | null): string {
 export function AccountUserTable() {
   const navigate = useNavigate();
   const { user: currentUser, profile: currentProfile } = useAuth();
-  const currentUserId = currentUser?.id || currentProfile?.id;
+  const currentUserId = currentUser?.id != null ? String(currentUser.id) : currentProfile?.id != null ? String(currentProfile.id) : undefined;
   const {
     canCreateUser: canCreate,
     canLockUser: canChangeStatus,
@@ -193,7 +193,7 @@ export function AccountUserTable() {
         ),
         cell: ({ row }) => {
           const user = row.original;
-          const isSelf = user.id === currentUserId;
+          const isSelf = currentUserId != null && String(user.id) === currentUserId;
 
           return (
             <div className="flex items-center gap-2.5 py-1">
@@ -369,7 +369,7 @@ export function AccountUserTable() {
         ),
         cell: ({ row }) => {
           const user = row.original;
-          const isSelf = user.id === currentUserId;
+          const isSelf = currentUserId != null && String(user.id) === currentUserId;
 
           return (
             <div className="flex justify-center">
@@ -705,21 +705,21 @@ export function AccountUserTable() {
         user={statusUser}
         open={Boolean(statusUser)}
         onOpenChange={(open) => !open && setStatusUser(null)}
-        isSelf={statusUser?.id === currentUserId}
+        isSelf={Boolean(statusUser && currentUserId != null && String(statusUser.id) === currentUserId)}
       />
 
       <UserResetPasswordDialog
         user={resetPasswordUser}
         open={Boolean(resetPasswordUser)}
         onOpenChange={(open) => !open && setResetPasswordUser(null)}
-        isSelf={resetPasswordUser?.id === currentUserId}
+        isSelf={Boolean(resetPasswordUser && currentUserId != null && String(resetPasswordUser.id) === currentUserId)}
       />
 
       <UserDeleteDialog
         user={deleteUser}
         open={Boolean(deleteUser)}
         onOpenChange={(open) => !open && setDeleteUser(null)}
-        isSelf={deleteUser?.id === currentUserId}
+        isSelf={Boolean(deleteUser && currentUserId != null && String(deleteUser.id) === currentUserId)}
       />
 
       <UserDetailsDialog
@@ -734,7 +734,7 @@ export function AccountUserTable() {
         }}
         canUpdate={canChangeStatus}
         canCreate={canCreate}
-        isSelf={detailsUser?.id === currentUserId}
+        isSelf={Boolean(detailsUser && currentUserId != null && String(detailsUser.id) === currentUserId)}
       />
     </DataGrid>
   );

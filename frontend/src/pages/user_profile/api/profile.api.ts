@@ -53,25 +53,19 @@ export const profileApi = {
   },
 
   /**
-   * GET /auth/sessions
-   * List of active sessions for current user
+   * Sessions management is not supported by backend
    */
-  getSessions: (signal?: AbortSignal) =>
-    api.get<SessionItem[]>('/auth/sessions', { signal }),
+  getSessions: async (_signal?: AbortSignal): Promise<SessionItem[]> => [],
 
   /**
-   * DELETE /auth/sessions/:sessionId
-   * Revoke a single active session (204 No Content)
+   * Sessions management is not supported by backend
    */
-  deleteSession: async (sessionId: string): Promise<void> => {
-    await apiClient.delete(`/auth/sessions/${sessionId}`);
-  },
+  deleteSession: async (_sessionId: string): Promise<void> => {},
 
   /**
-   * POST /auth/logout-all
-   * Revokes all active sessions across all devices (including current)
+   * Sessions management is not supported by backend
    */
-  logoutAll: () => api.post<{ revoked: number }>('/auth/logout-all'),
+  logoutAll: async () => ({ revoked: 0 }),
 
   /**
    * POST /auth/change-password
@@ -96,33 +90,32 @@ export const profileApi = {
     api.post<EmailVerificationConfirmResponse>('/auth/verify-email', { code }),
 
   /**
-   * GET /auth/2fa
-   * Get 2FA status for the current user
+   * 2FA is not supported by backend
    */
-  get2faStatus: (signal?: AbortSignal) =>
-    api.get<TwoFactorStatusResponse>('/auth/2fa', { signal }),
+  get2faStatus: async (_signal?: AbortSignal): Promise<TwoFactorStatusResponse> => ({
+    enabled: false,
+    enabledAt: null,
+    remainingRecoveryCodes: 0,
+  }),
 
   /**
-   * POST /auth/2fa/setup
-   * Generate 2FA secret and OTP auth URI
+   * 2FA is not supported by backend
    */
-  setup2fa: () => api.post<TwoFactorSetupResponse>('/auth/2fa/setup'),
+  setup2fa: async (): Promise<TwoFactorSetupResponse> => {
+    throw new Error('Tính năng xác thực 2FA chưa được hỗ trợ trên hệ thống máy chủ.');
+  },
 
   /**
-   * POST /auth/2fa/enable
-   * Verify code and enable 2FA, receiving recovery codes
+   * 2FA is not supported by backend
    */
-  enable2fa: (code: string) =>
-    api.post<TwoFactorEnableResponse>('/auth/2fa/enable', { code: code.trim() }),
+  enable2fa: async (_code: string): Promise<TwoFactorEnableResponse> => {
+    throw new Error('Tính năng xác thực 2FA chưa được hỗ trợ trên hệ thống máy chủ.');
+  },
 
   /**
-   * POST /auth/2fa/disable
-   * Disable 2FA using password and verification code
+   * 2FA is not supported by backend
    */
-  disable2fa: async (payload: TwoFactorDisablePayload): Promise<void> => {
-    await apiClient.post('/auth/2fa/disable', {
-      password: payload.password,
-      code: payload.code.trim(),
-    });
+  disable2fa: async (_payload: TwoFactorDisablePayload): Promise<void> => {
+    throw new Error('Tính năng xác thực 2FA chưa được hỗ trợ trên hệ thống máy chủ.');
   },
 };

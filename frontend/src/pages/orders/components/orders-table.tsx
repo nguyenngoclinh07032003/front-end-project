@@ -46,6 +46,7 @@ import {
 
 interface OrdersTableProps {
   items: OfficeRequestItem[];
+  isPlaceholderData?: boolean;
   pagination?: {
     page: number;
     limit: number;
@@ -128,6 +129,7 @@ type SortOrder = 'asc' | 'desc';
 
 export function OrdersTable({
   items,
+  isPlaceholderData = false,
   pagination,
   onPageChange,
   onLimitChange,
@@ -321,7 +323,7 @@ export function OrdersTable({
             <TableHead className="w-[180px] text-right font-semibold">Thao tác</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody className="text-xs">
+        <TableBody className={`text-xs transition-opacity duration-200 ${isPlaceholderData ? 'opacity-60' : 'opacity-100'}`}>
           {sortedItems.map((order) => {
             const sourceBadge = getSourceBadge(order.request_source);
             const statusClass = getStatusBadgeStyle(order.request_status);

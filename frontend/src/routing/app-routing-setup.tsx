@@ -162,10 +162,7 @@ export function AppRoutingSetup() {
               element={
                 <RequirePermission
                   anyOf={[
-                    PERMISSIONS.REQUEST_READ_ASSIGNED,
-                    PERMISSIONS.REQUEST_READ_ALL,
                     PERMISSIONS.REQUEST_MANAGE,
-                    PERMISSIONS.MENU_MANAGE,
                     PERMISSIONS.USER_READ_ALL,
                   ]}
                 >
@@ -181,13 +178,7 @@ export function AppRoutingSetup() {
             <Route
               path="/admin/orders"
               element={
-                <RequirePermission
-                  anyOf={[
-                    PERMISSIONS.REQUEST_MANAGE,
-                    PERMISSIONS.REQUEST_READ_ALL,
-                    PERMISSIONS.REQUEST_READ_ASSIGNED,
-                  ]}
-                >
+                <RequirePermission code={PERMISSIONS.REQUEST_MANAGE}>
                   <OrdersPage />
                 </RequirePermission>
               }

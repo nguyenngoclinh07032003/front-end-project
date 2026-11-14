@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,
@@ -7,7 +6,6 @@ import {
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
@@ -50,8 +48,8 @@ export function TechniciansDispatchPage() {
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
 
   const { can } = useAuth();
-  const hasRequestManagePermission =
-    can(PERMISSIONS.REQUEST_MANAGE) || can(PERMISSIONS.REQUEST_READ_ALL);
+  const canReadUsers = can(PERMISSIONS.USER_READ_ALL);
+  const canManageRequests = can(PERMISSIONS.REQUEST_MANAGE);
 
   // Dialog states
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
@@ -63,9 +61,13 @@ export function TechniciansDispatchPage() {
   const [notifyDialogOpen, setNotifyDialogOpen] = useState(false);
   const [notifyTargetAppointment, setNotifyTargetAppointment] = useState<Appointment | null>(null);
 
-  // Data fetching
-  const { data: technicians = [], isLoading: isTechsLoading, refetch: refetchTechs } = useTechnicians();
-  const { data: appointments = [], isLoading: isApptsLoading, refetch: refetchAppts } = useAppointments();
+  // Data fetching - strictly guarded by permissions
+  const { data: technicians = [], isLoading: isTechsLoading, refetch: refetchTechs } = useTechnicians({
+    enabled: canReadUsers,
+  });
+  const { data: appointments = [], isLoading: isApptsLoading, refetch: refetchAppts } = useAppointments({
+    enabled: canManageRequests,
+  });
 
   // Mutations
   const assignMutation = useAssignTechnicianMutation();
@@ -139,6 +141,35 @@ export function TechniciansDispatchPage() {
 
   const isLoading = isTechsLoading || isApptsLoading;
 
+  if (!canReadUsers && !canManageRequests) {
+    return (
+      <Container width="fluid" className="flex flex-col gap-5 py-5">
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarPageTitle text="Điều phối & Lịch hẹn" />
+            <ToolbarDescription>
+              Theo dõi kỹ thuật viên và phân bổ lịch hẹn dịch vụ.
+            </ToolbarDescription>
+          </ToolbarHeading>
+        </Toolbar>
+
+        <Card className="border border-border">
+          <CardContent className="flex flex-col items-center justify-center p-12 text-center">
+            <div className="size-16 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-4">
+              <ShieldAlert className="size-8" />
+            </div>
+            <h3 className="text-lg font-semibold text-foreground mb-1">
+              Bạn không có quyền xem trang này
+            </h3>
+            <p className="text-sm text-muted-foreground max-w-md">
+              Tài khoản của bạn chưa được cấp quyền truy cập điều phối kỹ thuật viên và lịch hẹn dịch vụ. Vui lòng liên hệ quản trị viên để được cấp quyền.
+            </p>
+          </CardContent>
+        </Card>
+      </Container>
+    );
+  }
+
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       {/* 1. Page Header */}
@@ -157,31 +188,6 @@ export function TechniciansDispatchPage() {
         appointments={appointments}
         selectedDate={selectedDate}
       />
-
-      {/* Permission Warning Banner if user lacks permission to fetch real orders */}
-      {!hasRequestManagePermission && (
-        <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-3">
-            <ShieldAlert className="size-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
-            <div>
-              <p className="font-semibold text-amber-800 dark:text-amber-300">
-                Tài khoản chưa được cấp quyền đọc & điều phối đơn hàng (`request.manage` / `request.read.all`)
-              </p>
-              <p className="text-amber-700/80 dark:text-amber-400/80 text-[11px] mt-0.5">
-                Backend trả về mã lỗi 403 (Forbidden) khi tải đơn hàng. Giao diện đang tạm hiển thị dữ liệu mô phỏng dự phòng. Hãy gán quyền cho vai trò của bạn rồi đăng nhập lại để xem dữ liệu đơn hàng thật từ server.
-              </p>
-            </div>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            asChild
-            className="h-8 text-xs font-medium border-amber-500/40 text-amber-900 dark:text-amber-200 hover:bg-amber-500/20 shrink-0"
-          >
-            <Link to="/admin/roles">Phân quyền tại đây</Link>
-          </Button>
-        </div>
-      )}
 
       {/* 3. Filter & Search Toolbar */}
       <DispatchToolbar

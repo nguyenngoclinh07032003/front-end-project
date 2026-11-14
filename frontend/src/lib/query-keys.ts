@@ -16,9 +16,9 @@ const createResourceKeys = <TRoot extends string>(root: TRoot) => ({
   lists: () => [root, 'list'] as const,
   list: (params: Params = {}) => [root, 'list', params] as const,
   details: () => [root, 'detail'] as const,
-  detail: (id: number | string) => [root, 'detail', id] as const,
+  detail: (id: number | string) => [root, 'detail', String(id)] as const,
   /** Lightweight list for dropdowns / filters */
-  options: () => [root, 'options'] as const,
+  options: (params?: Params) => (params ? ([root, 'options', params] as const) : ([root, 'options'] as const)),
 });
 
 export const queryKeys = {
@@ -36,7 +36,7 @@ export const queryKeys = {
     /** Next employee code suggestion (GET /users/next-employee-code) */
     nextEmployeeCode: () => ['users', 'next-employee-code'] as const,
     /** Technician specialties (GET /admin/technicians/:id/specialties) */
-    specialties: (id: number | string) => ['users', 'specialties', id] as const,
+    specialties: (id: number | string) => ['users', 'specialties', String(id)] as const,
   },
   /** Per-account security data of the logged-in user */
   auth: {
@@ -82,4 +82,21 @@ export const queryKeys = {
 
   // Shop customers (/customers).
   shopCustomers: createResourceKeys('shop-customers'),
+
+  // Office Orders (Yêu cầu dịch vụ)
+  officeOrders: {
+    ...createResourceKeys('office-orders'),
+    candidates: (id: number | string) =>
+      ['office-orders', 'candidates', String(id)] as const,
+    receipt: (id: number | string) =>
+      ['office-orders', 'receipt', String(id)] as const,
+  },
+
+  // Dispatch (Điều phối KTV)
+  dispatch: {
+    ...createResourceKeys('dispatch'),
+    technicians: () => ['dispatch', 'technicians'] as const,
+    appointments: () => ['dispatch', 'appointments'] as const,
+    logs: () => ['dispatch', 'logs'] as const,
+  },
 } as const;

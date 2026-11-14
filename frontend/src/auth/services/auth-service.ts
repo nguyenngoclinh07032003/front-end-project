@@ -89,40 +89,31 @@ export const authService = {
   },
 
   /**
-   * GET /auth/2fa
-   * Returns current 2FA status
+   * 2FA is not supported by backend - returns disabled status without API call
    */
   async get2faStatus(): Promise<TwoFactorStatusResponse> {
-    return await api.get<TwoFactorStatusResponse>('/auth/2fa');
+    return { enabled: false, enabledAt: null, remainingRecoveryCodes: 0 };
   },
 
   /**
-   * POST /auth/2fa/setup
-   * Step 1: Start 2FA setup and get QR / secret
+   * 2FA setup is not supported by backend
    */
   async setup2fa(): Promise<TwoFactorSetupResponse> {
-    return await api.post<TwoFactorSetupResponse>('/auth/2fa/setup');
+    throw new Error('Tính năng xác thực 2FA chưa được hỗ trợ trên hệ thống máy chủ.');
   },
 
   /**
-   * POST /auth/2fa/enable
-   * Step 2: Confirm 2FA setup with 6-digit code and get recovery codes
+   * 2FA enable is not supported by backend
    */
-  async enable2fa(code: string): Promise<TwoFactorEnableResponse> {
-    return await api.post<TwoFactorEnableResponse>('/auth/2fa/enable', {
-      code: code.trim(),
-    });
+  async enable2fa(_code: string): Promise<TwoFactorEnableResponse> {
+    throw new Error('Tính năng xác thực 2FA chưa được hỗ trợ trên hệ thống máy chủ.');
   },
 
   /**
-   * POST /auth/2fa/disable
-   * Disable 2FA with current password and code (TOTP or recovery code)
+   * 2FA disable is not supported by backend
    */
-  async disable2fa(payload: TwoFactorDisablePayload): Promise<void> {
-    await apiClient.post('/auth/2fa/disable', {
-      password: payload.password,
-      code: payload.code.trim(),
-    });
+  async disable2fa(_payload: TwoFactorDisablePayload): Promise<void> {
+    throw new Error('Tính năng xác thực 2FA chưa được hỗ trợ trên hệ thống máy chủ.');
   },
 
   /**
@@ -150,11 +141,10 @@ export const authService = {
   },
 
   /**
-   * POST /auth/logout-all
-   * Revokes all active sessions across all devices.
+   * Sessions management is not supported by backend
    */
   async logoutAll(): Promise<{ revoked: number }> {
-    return await api.post<{ revoked: number }>('/auth/logout-all');
+    return { revoked: 0 };
   },
 
   /**
@@ -167,11 +157,10 @@ export const authService = {
   },
 
   /**
-   * GET /auth/sessions
-   * List of active sessions for current user
+   * Sessions management is not supported by backend - returns empty list without API call
    */
   async getSessions(): Promise<SessionItem[]> {
-    return await api.get<SessionItem[]>('/auth/sessions');
+    return [];
   },
 
   /**

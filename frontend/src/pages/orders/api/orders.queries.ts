@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { queryKeys } from '@/lib/query-keys';
 import {
   AcceptancePayload,
   CancelRequestPayload,
@@ -10,19 +16,7 @@ import {
 } from '../types/order.types';
 import { officeOrdersApi } from './orders.api';
 
-export const officeOrderQueryKeys = {
-  all: ['office-orders'] as const,
-  lists: () => ['office-orders', 'list'] as const,
-  list: (params: OfficeListFilterParams) =>
-    ['office-orders', 'list', params] as const,
-  details: () => ['office-orders', 'detail'] as const,
-  detail: (id: number | string) =>
-    ['office-orders', 'detail', String(id)] as const,
-  candidates: (id: number | string) =>
-    ['office-orders', 'candidates', String(id)] as const,
-  receipt: (id: number | string) =>
-    ['office-orders', 'receipt', String(id)] as const,
-};
+export const officeOrderQueryKeys = queryKeys.officeOrders;
 
 export function useOfficeOrders(
   params: OfficeListFilterParams = {},
@@ -31,6 +25,7 @@ export function useOfficeOrders(
   return useQuery({
     queryKey: officeOrderQueryKeys.list(params),
     queryFn: ({ signal }) => officeOrdersApi.list(params, signal),
+    placeholderData: keepPreviousData,
     enabled: options?.enabled !== undefined ? options.enabled : true,
     staleTime: 10_000,
     retry: (failureCount, error: any) => {
@@ -109,8 +104,11 @@ export function useCreateHotlineOrder() {
     retry: false,
     mutationFn: (payload: CreateHotlineRequestPayload) =>
       officeOrdersApi.createHotline(payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+      ]);
     },
   });
 }
@@ -126,8 +124,11 @@ export function useCancelOrder() {
       id: number | string;
       payload: CancelRequestPayload;
     }) => officeOrdersApi.cancel(id, payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+      ]);
     },
   });
 }
@@ -143,8 +144,11 @@ export function useAssignOrderTechnician() {
       id: number | string;
       technicianId: number | string;
     }) => officeOrdersApi.assign(id, technicianId),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+      ]);
     },
   });
 }
@@ -160,8 +164,8 @@ export function useConfirmCounterPayment() {
       id: number | string;
       payload: ConfirmPaymentPayload;
     }) => officeOrdersApi.confirmPayment(id, payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all });
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all });
     },
   });
 }
@@ -177,8 +181,8 @@ export function useAcceptanceOrder() {
       id: number | string;
       payload: AcceptancePayload;
     }) => officeOrdersApi.acceptance(id, payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all });
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all });
     },
   });
 }
@@ -194,8 +198,11 @@ export function useCreateReworkOrder() {
       id: number | string;
       payload: ReworkPayload;
     }) => officeOrdersApi.createRework(id, payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+      ]);
     },
   });
 }
@@ -211,8 +218,11 @@ export function useWarrantyDecision() {
       id: number | string;
       payload: WarrantyDecisionPayload;
     }) => officeOrdersApi.warrantyDecision(id, payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+      ]);
     },
   });
 }

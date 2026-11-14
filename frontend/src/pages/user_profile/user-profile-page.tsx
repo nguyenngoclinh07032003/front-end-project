@@ -15,7 +15,6 @@ import { ProfileEditDialog } from './components/profile-edit-dialog';
 import { PublicProfileHero } from './components/public-profile-hero';
 import { RolesCard } from './components/roles-card';
 import { SecurityCard } from './components/security-card';
-import { SessionsCard } from './components/sessions-card';
 import { UserProfileSkeleton } from './components/user-profile-skeleton';
 import { WorkInfoCard } from './components/work-info-card';
 import { useMyProfile, useUserProfile } from './api';
@@ -208,10 +207,9 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
             <RolesCard roles={resolvedRoles} className="flex-1" />
           </div>
 
-          {/* Right Column: Security (Password + Email + 2FA), Sessions (Thiết bị đăng nhập) */}
+          {/* Right Column: Security (Password + Email) */}
           <div className="flex flex-col gap-6 h-full">
             <SecurityCard user={user} />
-            <SessionsCard className="flex-1" />
           </div>
         </div>
       ) : (

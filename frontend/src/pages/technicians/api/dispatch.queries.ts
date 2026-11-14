@@ -1,29 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/query-keys';
 import { dispatchService } from './dispatch.service';
-import { officeOrderQueryKeys } from '@/pages/orders/api/orders.queries';
 
-export const dispatchQueryKeys = {
-  all: ['dispatch'] as const,
-  technicians: () => ['dispatch', 'technicians'] as const,
-  appointments: () => ['dispatch', 'appointments'] as const,
-  logs: () => ['dispatch', 'logs'] as const,
-};
+export const dispatchQueryKeys = queryKeys.dispatch;
 
-export function useTechnicians() {
+export function useTechnicians(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: dispatchQueryKeys.technicians(),
-    queryFn: () => dispatchService.getTechnicians(),
+    queryFn: ({ signal }) => dispatchService.getTechnicians(signal),
     staleTime: 30_000,
+    enabled: options?.enabled ?? true,
+    retry: (failureCount, error: any) => {
+      if (error?.response?.status === 401 || error?.response?.status === 403) return false;
+      return failureCount < 2;
+    },
   });
 }
 
-export function useAppointments() {
+export function useAppointments(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: dispatchQueryKeys.appointments(),
-    queryFn: () => dispatchService.getAppointments(),
+    queryFn: ({ signal }) => dispatchService.getAppointments(signal),
     staleTime: 30_000,
+    enabled: options?.enabled ?? true,
     retry: (failureCount, error: any) => {
-      if (error?.response?.status === 403 || error?.status === 403) return false;
+      if (error?.response?.status === 401 || error?.response?.status === 403) return false;
       return failureCount < 2;
     },
     refetchOnWindowFocus: false,
@@ -42,9 +43,11 @@ export function useAssignTechnicianMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: dispatchService.assignTechnician,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: dispatchQueryKeys.all });
-      void qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+      ]);
     },
   });
 }
@@ -53,9 +56,11 @@ export function useReassignTechnicianMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: dispatchService.reassignTechnician,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: dispatchQueryKeys.all });
-      void qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+      ]);
     },
   });
 }
@@ -64,9 +69,11 @@ export function useNotifyAssignmentMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: dispatchService.notifyAssignment,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: dispatchQueryKeys.all });
-      void qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+      ]);
     },
   });
 }

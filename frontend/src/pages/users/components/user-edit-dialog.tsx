@@ -1,4 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/auth/context/auth-context';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
+import { CategoryIcon } from '@/pages/services/category-icon';
+import type { CategoryListItem } from '@/schemas/service-category.schemas';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Building,
@@ -16,17 +21,13 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '@/lib/query-keys';
-import { mediaUrl } from '@/lib/media';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
-import { useAuth } from '@/auth/context/auth-context';
+import { mediaUrl } from '@/lib/media';
+import { queryKeys } from '@/lib/query-keys';
 import { usePermission } from '@/hooks/use-permission';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
-import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
-import { CategoryIcon } from '@/pages/services/category-icon';
 import {
   Dialog,
   DialogBody,
@@ -54,15 +55,6 @@ import {
 import { updateUserSchema } from '../schemas';
 import { UpdateUserDto, UserListItem } from '../types';
 import { isTechnicianRoleName } from './user-create-dialog';
-import {
-  FALLBACK_SERVICE_CATEGORIES,
-  findMatchingCategory,
-} from '../utils/specialty-category-mapper';
-import {
-  getTechnicianSpecialties,
-  setTechnicianSpecialties,
-} from '../utils/technician-specialties-storage';
-import type { CategoryListItem } from '@/schemas/service-category.schemas';
 
 interface Props {
   user: UserListItem | null;
@@ -94,7 +86,12 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   const [bankAccount, setBankAccount] = useState('');
   const [bankName, setBankName] = useState('');
 
-  const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  const ALLOWED_AVATAR_TYPES = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+  ];
   const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5 MB
 
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -172,20 +169,20 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   const { data: positions = [] } = usePositions({ enabled: open });
 
   // Active service categories (only fetch when technician specialties are shown)
-  const { data: activeCategories = [], isLoading: isLoadingCategories } =
-    useActiveCategoriesQuery(open && showSpecialties);
+  const {
+    data: activeCategories = [],
+    isLoading: isLoadingCategories,
+    error: categoriesError,
+  } = useActiveCategoriesQuery(open && showSpecialties);
 
-  const categoriesToDisplay: CategoryListItem[] = useMemo(() => {
-    if (Array.isArray(activeCategories) && activeCategories.length > 0) {
-      return activeCategories;
-    }
-    return FALLBACK_SERVICE_CATEGORIES;
-  }, [activeCategories]);
+  const categoriesToDisplay: CategoryListItem[] = activeCategories;
 
   // Fetch technician specialties from backend
   const {
     data: backendSpecialties,
     isLoading: isLoadingSpecialties,
+    isFetching: isFetchingSpecialties,
+    error: specialtiesError,
   } = useTechnicianSpecialties(user?.id, {
     enabled: open && showSpecialties,
   });
@@ -199,7 +196,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
 
   // Fill the form ONCE per opening, so a background refetch never wipes in-progress edits
   const [filledForUserId, setFilledForUserId] = useState<number | null>(null);
-  const [seededSpecialtiesForUserId, setSeededSpecialtiesForUserId] = useState<number | null>(null);
+  const [seededSpecialtiesForUserId, setSeededSpecialtiesForUserId] = useState<
+    number | null
+  >(null);
 
   useEffect(() => {
     if (!open) {
@@ -242,7 +241,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     setAvatarUrl(profile?.avatarUrl || '');
     setAvatarFile(null);
     setAvatarPreview(
-      profile?.avatarUrl ? mediaUrl(profile.avatarUrl) || profile.avatarUrl : null,
+      profile?.avatarUrl
+        ? mediaUrl(profile.avatarUrl) || profile.avatarUrl
+        : null,
     );
     setRemoveAvatar(false);
     if (fileInputRef.current) {
@@ -264,29 +265,14 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     if (isSpecialtiesTouched) return;
     if (isLoadingSpecialties) return;
 
-    if (backendSpecialties && backendSpecialties.length > 0) {
-      const ids = backendSpecialties.map((s) => String(s.category_id));
-      setSelectedCategoryIds(ids);
-      setSeededSpecialtiesForUserId(user.id);
-    } else if (backendSpecialties !== undefined) {
-      // Backend returned list (could be empty or 0 specialties)
-      // Check if local storage has any fallback data
-      const localSpecs = getTechnicianSpecialties(user);
-      if (localSpecs.length > 0 && categoriesToDisplay.length > 0) {
-        const mappedIds: string[] = [];
-        localSpecs.forEach((spec) => {
-          const match = findMatchingCategory(spec, categoriesToDisplay);
-          if (match && !mappedIds.includes(String(match.category_id))) {
-            mappedIds.push(String(match.category_id));
-          }
-        });
-        if (mappedIds.length > 0) {
-          setSelectedCategoryIds(mappedIds);
-          setSeededSpecialtiesForUserId(user.id);
-          return;
-        }
-      }
-      setSelectedCategoryIds([]);
+    if (
+      backendSpecialties !== undefined &&
+      !specialtiesError &&
+      !isFetchingSpecialties
+    ) {
+      setSelectedCategoryIds(
+        backendSpecialties.map((item) => item.category_id),
+      );
       setSeededSpecialtiesForUserId(user.id);
     }
   }, [
@@ -295,6 +281,8 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     showSpecialties,
     backendSpecialties,
     isLoadingSpecialties,
+    specialtiesError,
+    isFetchingSpecialties,
     categoriesToDisplay,
     isSpecialtiesTouched,
     seededSpecialtiesForUserId,
@@ -305,6 +293,13 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   };
 
   const handleToggleCategory = (cat: CategoryListItem) => {
+    if (
+      isFetchingSpecialties ||
+      specialtiesError ||
+      categoriesError ||
+      isSubmitting
+    )
+      return;
     setIsSpecialtiesTouched(true);
     const id = String(cat.category_id);
     setSelectedCategoryIds((prev) =>
@@ -313,22 +308,32 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   };
 
   const handleSelectAllCategories = () => {
+    if (
+      isFetchingSpecialties ||
+      specialtiesError ||
+      categoriesError ||
+      isSubmitting
+    )
+      return;
     setIsSpecialtiesTouched(true);
-    setSelectedCategoryIds(categoriesToDisplay.map((c) => String(c.category_id)));
+    setSelectedCategoryIds(
+      categoriesToDisplay.map((c) => String(c.category_id)),
+    );
   };
 
   const handleClearAllCategories = () => {
+    if (
+      isFetchingSpecialties ||
+      specialtiesError ||
+      categoriesError ||
+      isSubmitting
+    )
+      return;
     setIsSpecialtiesTouched(true);
     setSelectedCategoryIds([]);
   };
 
   const selectedCategoryCount = selectedCategoryIds.length;
-
-  const selectedSpecialtyNames = useMemo(() => {
-    return categoriesToDisplay
-      .filter((cat) => selectedCategoryIds.includes(String(cat.category_id)))
-      .map((cat) => cat.category_name);
-  }, [categoriesToDisplay, selectedCategoryIds]);
 
   const handleSubmit = async () => {
     if (!user || isSubmitting || isLoadingDetail) return;
@@ -356,7 +361,10 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       department: department.trim() || undefined,
       positionId: positionId ? Number(positionId) : null,
       hireDate: hireDate.trim() || undefined,
-      category_ids: showSpecialties && isSpecialtiesTouched ? selectedCategoryIds : undefined,
+      category_ids:
+        showSpecialties && isSpecialtiesTouched
+          ? selectedCategoryIds
+          : undefined,
       profile: profileData,
     });
 
@@ -494,6 +502,16 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     }
 
     // Only send category_ids if technician, has permission, and user touched the specialties!
+    if (
+      showSpecialties &&
+      isSpecialtiesTouched &&
+      (specialtiesError || categoriesError || isFetchingSpecialties)
+    ) {
+      setErrorMsg(
+        'Chưa tải được dữ liệu chuyên môn chính xác. Vui lòng thử lại trước khi thay đổi chuyên môn.',
+      );
+      return;
+    }
     if (showSpecialties && isSpecialtiesTouched) {
       payload.category_ids = selectedCategoryIds;
       hasChanges = true;
@@ -513,19 +531,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       });
 
       if (showSpecialties && isSpecialtiesTouched) {
-        setTechnicianSpecialties(
-          {
-            id: user.id,
-            fullName: fullName.trim(),
-            username: user.username,
-            employeeCode: employeeCode.trim(),
-            email: email.trim(),
-            phone: phone.trim() || undefined,
-            avatarUrl: avatarPreview || undefined,
-          },
-          selectedSpecialtyNames,
-        );
-        queryClient.invalidateQueries({
+        await queryClient.invalidateQueries({
           queryKey: queryKeys.users.specialties(user.id),
         });
       }
@@ -597,6 +603,12 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
         </DialogHeader>
 
         <DialogBody className="space-y-4 px-6 py-2 overflow-y-auto">
+          {showSpecialties && (specialtiesError || categoriesError) && (
+            <p role="alert" className="text-sm text-destructive">
+              Không tải được dữ liệu chuyên môn:{' '}
+              {parseApiError(specialtiesError || categoriesError).message}
+            </p>
+          )}
           {isLoadingDetail ? (
             <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
               <Loader2 className="size-8 animate-spin text-primary" />
@@ -677,7 +689,8 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       disabled={isSubmitting}
                     />
                     <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                      Thay đổi email sẽ thay đổi tài khoản đăng nhập của nhân viên.
+                      Thay đổi email sẽ thay đổi tài khoản đăng nhập của nhân
+                      viên.
                     </p>
                     {fieldErrors.email && (
                       <span className="text-[11px] text-destructive">
@@ -761,7 +774,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
 
                   {/* Hire Date */}
                   <div className="flex flex-col gap-1">
-                    <Label className="text-xs font-semibold">Ngày vào làm</Label>
+                    <Label className="text-xs font-semibold">
+                      Ngày vào làm
+                    </Label>
                     <DatePicker
                       value={hireDate}
                       onChange={setHireDate}
@@ -789,7 +804,8 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                           </span>
                         </h5>
                         <p className="text-[11px] text-muted-foreground">
-                          Chỉ định các loại thiết bị / loại dịch vụ kỹ thuật viên đủ điều kiện phụ trách.
+                          Chỉ định các loại thiết bị / loại dịch vụ kỹ thuật
+                          viên đủ điều kiện phụ trách.
                         </p>
                       </div>
                     </div>
@@ -836,7 +852,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                         return (
                           <div
                             key={String(cat.category_id)}
-                            onClick={() => !isSubmitting && handleToggleCategory(cat)}
+                            onClick={() =>
+                              !isSubmitting && handleToggleCategory(cat)
+                            }
                             className={`flex items-center gap-2.5 p-2 rounded-xl border cursor-pointer select-none transition-all ${
                               isChosen
                                 ? 'bg-primary/10 border-primary text-primary font-medium shadow-xs'
@@ -851,10 +869,14 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                                 iconClassName="size-3.5"
                               />
                             </div>
-                            <span className="text-xs truncate flex-1">{cat.category_name}</span>
+                            <span className="text-xs truncate flex-1">
+                              {cat.category_name}
+                            </span>
                             {isChosen && (
                               <div className="size-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-                                <span className="text-[10px] leading-none">✓</span>
+                                <span className="text-[10px] leading-none">
+                                  ✓
+                                </span>
                               </div>
                             )}
                           </div>
@@ -944,7 +966,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                         />
                         <div className="flex items-center gap-3">
                           <div
-                            onClick={() => !isSubmitting && fileInputRef.current?.click()}
+                            onClick={() =>
+                              !isSubmitting && fileInputRef.current?.click()
+                            }
                             className="size-14 rounded-full border-2 border-dashed border-border hover:border-primary/60 bg-muted/40 overflow-hidden shrink-0 flex items-center justify-center cursor-pointer transition-colors group relative"
                             title="Nhấp để tải ảnh từ máy lên"
                           >
@@ -954,7 +978,8 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                                 alt="Xem trước avatar"
                                 className="size-full object-cover"
                                 onError={(e) => {
-                                  (e.target as HTMLElement).style.display = 'none';
+                                  (e.target as HTMLElement).style.display =
+                                    'none';
                                 }}
                               />
                             ) : (
@@ -974,7 +999,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                                 disabled={isSubmitting}
                               >
                                 <Upload className="size-3.5" />
-                                {avatarFile || avatarPreview ? 'Đổi ảnh khác' : 'Tải ảnh từ máy lên'}
+                                {avatarFile || avatarPreview
+                                  ? 'Đổi ảnh khác'
+                                  : 'Tải ảnh từ máy lên'}
                               </Button>
                               {(avatarFile || avatarPreview) && (
                                 <Button
@@ -992,15 +1019,18 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                             </div>
                             {avatarFile ? (
                               <span className="text-[11px] font-medium text-foreground truncate">
-                                {avatarFile.name} ({(avatarFile.size / 1024).toFixed(0)} KB)
+                                {avatarFile.name} (
+                                {(avatarFile.size / 1024).toFixed(0)} KB)
                               </span>
                             ) : avatarPreview ? (
                               <span className="text-[10px] text-muted-foreground">
-                                Đang dùng ảnh đại diện hiện tại. Nhấn để thay đổi hoặc xóa.
+                                Đang dùng ảnh đại diện hiện tại. Nhấn để thay
+                                đổi hoặc xóa.
                               </span>
                             ) : (
                               <span className="text-[10px] text-muted-foreground">
-                                Hỗ trợ JPG, PNG, WebP (tối đa 5 MB). Có thể để trống và cập nhật sau.
+                                Hỗ trợ JPG, PNG, WebP (tối đa 5 MB). Có thể để
+                                trống và cập nhật sau.
                               </span>
                             )}
                           </div>

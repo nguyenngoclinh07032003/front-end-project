@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
+import { CategoryIcon } from '@/pages/services/category-icon';
+import type { CategoryListItem } from '@/schemas/service-category.schemas';
 import {
   AlertCircle,
   AlertTriangle,
@@ -26,7 +29,6 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { usePermission } from '@/hooks/use-permission';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
-import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
 import {
   Dialog,
   DialogBody,
@@ -53,12 +55,6 @@ import {
 } from '../api';
 import { createUserSchema } from '../schemas';
 import { CreateUserDto, formatRoleName } from '../types';
-import { setTechnicianSpecialties } from '../utils/technician-specialties-storage';
-import { CategoryIcon } from '@/pages/services/category-icon';
-import {
-  FALLBACK_SERVICE_CATEGORIES,
-} from '../utils/specialty-category-mapper';
-import type { CategoryListItem } from '@/schemas/service-category.schemas';
 
 interface Props {
   open: boolean;
@@ -192,15 +188,13 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
   const showSpecialties = isTechnicianSelected && canManageSpecialties;
 
   // Query active service categories for technician specialties
-  const { data: activeCategories = [], isLoading: isLoadingCategories } =
-    useActiveCategoriesQuery(open && showSpecialties);
+  const {
+    data: activeCategories = [],
+    isLoading: isLoadingCategories,
+    error: categoriesError,
+  } = useActiveCategoriesQuery(open && showSpecialties);
 
-  const categoriesToDisplay: CategoryListItem[] = useMemo(() => {
-    if (Array.isArray(activeCategories) && activeCategories.length > 0) {
-      return activeCategories;
-    }
-    return FALLBACK_SERVICE_CATEGORIES;
-  }, [activeCategories]);
+  const categoriesToDisplay: CategoryListItem[] = activeCategories;
 
   const isCategorySelected = (cat: CategoryListItem) => {
     return selectedCategoryIds.includes(String(cat.category_id));
@@ -214,7 +208,9 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
   };
 
   const handleSelectAllCategories = () => {
-    setSelectedCategoryIds(categoriesToDisplay.map((c) => String(c.category_id)));
+    setSelectedCategoryIds(
+      categoriesToDisplay.map((c) => String(c.category_id)),
+    );
   };
 
   const handleClearAllCategories = () => {
@@ -238,7 +234,12 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     }
   };
 
-  const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  const ALLOWED_AVATAR_TYPES = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+  ];
   const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5 MB
 
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -469,26 +470,10 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
           : {}),
       };
 
-      const createdUser = await createMutation.mutateAsync({
+      await createMutation.mutateAsync({
         dto: payload,
         file: avatarFile,
       });
-
-      // If technician with specialty manage permission, sync specialties
-      if (showSpecialties) {
-        setTechnicianSpecialties(
-          {
-            id: createdUser?.id,
-            fullName: fullName.trim(),
-            username: username.trim(),
-            employeeCode: employeeCode.trim(),
-            email: email.trim(),
-            phone: phone.trim() || undefined,
-            avatarUrl: avatarPreview || undefined,
-          },
-          selectedSpecialtyNames,
-        );
-      }
 
       toast.success('Tạo tài khoản nhân viên thành công!');
       onSuccess?.();
@@ -501,10 +486,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         specialties: showSpecialties ? selectedSpecialtyNames : undefined,
       });
     } catch (e) {
-      const error = parseApiError(
-        e,
-        'Đã có lỗi xảy ra khi tạo nhân viên.',
-      );
+      const error = parseApiError(e, 'Đã có lỗi xảy ra khi tạo nhân viên.');
 
       if (error.code === 'NOT_TECHNICIAN') {
         setErrorMsg('Tài khoản không phải kỹ thuật viên');
@@ -531,7 +513,9 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         );
       } else if (error.errors && Object.keys(error.errors).length > 0) {
         setFieldErrors(error.errors);
-        setErrorMsg('Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường được đánh dấu.');
+        setErrorMsg(
+          'Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường được đánh dấu.',
+        );
       } else {
         setErrorMsg(error.message);
       }
@@ -554,6 +538,12 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
 
         {createdSummary ? (
           <DialogBody className="space-y-4 py-2">
+            {showSpecialties && categoriesError && (
+              <p role="alert" className="text-sm text-destructive">
+                Không tải được danh mục chuyên môn:{' '}
+                {parseApiError(categoriesError).message}
+              </p>
+            )}
             <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 flex flex-col gap-2">
               <div className="flex items-center gap-2 font-semibold text-sm">
                 <Check className="size-5 text-emerald-500" />
@@ -593,24 +583,25 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                   Yêu cầu khi đăng nhập lần đầu
                 </span>
               </div>
-              {createdSummary.specialties && createdSummary.specialties.length > 0 && (
-                <div className="flex flex-col gap-1.5 py-1 pt-2 border-t border-border/50">
-                  <span className="text-muted-foreground font-sans flex items-center gap-1.5">
-                    <Wrench className="size-3.5 text-primary" />
-                    Chuyên môn Kỹ thuật viên:
-                  </span>
-                  <div className="flex flex-wrap gap-1 font-sans">
-                    {createdSummary.specialties.map((spec) => (
-                      <span
-                        key={spec}
-                        className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium border border-primary/20"
-                      >
-                        {spec}
-                      </span>
-                    ))}
+              {createdSummary.specialties &&
+                createdSummary.specialties.length > 0 && (
+                  <div className="flex flex-col gap-1.5 py-1 pt-2 border-t border-border/50">
+                    <span className="text-muted-foreground font-sans flex items-center gap-1.5">
+                      <Wrench className="size-3.5 text-primary" />
+                      Chuyên môn Kỹ thuật viên:
+                    </span>
+                    <div className="flex flex-wrap gap-1 font-sans">
+                      {createdSummary.specialties.map((spec) => (
+                        <span
+                          key={spec}
+                          className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium border border-primary/20"
+                        >
+                          {spec}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
@@ -637,6 +628,12 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         ) : (
           <>
             <DialogBody className="space-y-4 py-2">
+              {showSpecialties && categoriesError && (
+                <p role="alert" className="text-sm text-destructive">
+                  Không tải được danh mục chuyên môn:{' '}
+                  {parseApiError(categoriesError).message}
+                </p>
+              )}
               {/* Important Admin Note */}
               <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
                 <ShieldAlert className="size-4 text-amber-500 shrink-0 mt-0.5" />
@@ -1051,7 +1048,9 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                             />
                             <div className="flex items-center gap-3">
                               <div
-                                onClick={() => !isSubmitting && fileInputRef.current?.click()}
+                                onClick={() =>
+                                  !isSubmitting && fileInputRef.current?.click()
+                                }
                                 className="size-14 rounded-full border-2 border-dashed border-border hover:border-primary/60 bg-muted/40 overflow-hidden shrink-0 flex items-center justify-center cursor-pointer transition-colors group relative"
                                 title="Nhấp để tải ảnh từ máy lên"
                               >
@@ -1074,11 +1073,15 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                                     variant="outline"
                                     size="sm"
                                     className="h-8 text-xs gap-1.5"
-                                    onClick={() => fileInputRef.current?.click()}
+                                    onClick={() =>
+                                      fileInputRef.current?.click()
+                                    }
                                     disabled={isSubmitting}
                                   >
                                     <Upload className="size-3.5" />
-                                    {avatarFile ? 'Đổi ảnh khác' : 'Tải ảnh từ máy lên'}
+                                    {avatarFile
+                                      ? 'Đổi ảnh khác'
+                                      : 'Tải ảnh từ máy lên'}
                                   </Button>
                                   {avatarFile && (
                                     <Button
@@ -1096,11 +1099,13 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                                 </div>
                                 {avatarFile ? (
                                   <span className="text-[11px] font-medium text-foreground truncate">
-                                    {avatarFile.name} ({(avatarFile.size / 1024).toFixed(0)} KB)
+                                    {avatarFile.name} (
+                                    {(avatarFile.size / 1024).toFixed(0)} KB)
                                   </span>
                                 ) : (
                                   <span className="text-[10px] text-muted-foreground">
-                                    Hỗ trợ JPG, PNG, WebP (tối đa 5 MB). Có thể để trống và cập nhật sau.
+                                    Hỗ trợ JPG, PNG, WebP (tối đa 5 MB). Có thể
+                                    để trống và cập nhật sau.
                                   </span>
                                 )}
                               </div>
@@ -1283,7 +1288,8 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                                 </span>
                               </h5>
                               <p className="text-[11px] text-muted-foreground">
-                                Chỉ định các loại thiết bị / loại dịch vụ kỹ thuật viên đủ điều kiện phụ trách.
+                                Chỉ định các loại thiết bị / loại dịch vụ kỹ
+                                thuật viên đủ điều kiện phụ trách.
                               </p>
                             </div>
                           </div>
@@ -1319,7 +1325,8 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                           </div>
                         ) : categoriesToDisplay.length === 0 ? (
                           <div className="p-3 rounded-lg bg-muted/30 border border-dashed text-center text-xs text-muted-foreground italic">
-                            Chưa có Loại dịch vụ nào đang hoạt động trong hệ thống.
+                            Chưa có Loại dịch vụ nào đang hoạt động trong hệ
+                            thống.
                           </div>
                         ) : (
                           <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
@@ -1350,7 +1357,10 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                                     className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg"
                                     iconClassName="size-3.5"
                                   />
-                                  <span className="text-xs truncate flex-1" title={cat.category_name}>
+                                  <span
+                                    className="text-xs truncate flex-1"
+                                    title={cat.category_name}
+                                  >
                                     {cat.category_name}
                                   </span>
                                 </div>

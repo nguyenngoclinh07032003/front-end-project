@@ -1,4 +1,29 @@
 import { useMemo } from 'react';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
+import { CategoryIcon } from '@/pages/services/category-icon';
+import {
+  Briefcase,
+  Building2,
+  Calendar,
+  Clock,
+  CreditCard,
+  Edit3,
+  KeyRound,
+  Landmark,
+  Loader2,
+  Mail,
+  MapPin,
+  Phone,
+  Power,
+  ShieldAlert,
+  ShieldCheck,
+  User,
+  Wrench,
+} from 'lucide-react';
+import { parseApiError } from '@/lib/api-error';
+import { mediaUrl } from '@/lib/media';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Sheet,
   SheetBody,
@@ -8,37 +33,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import {
-  User,
-  Mail,
-  Building2,
-  Calendar,
-  Clock,
-  ShieldCheck,
-  Power,
-  Edit3,
-  KeyRound,
-  ShieldAlert,
-  Phone,
-  CreditCard,
-  MapPin,
-  Landmark,
-  Briefcase,
-  Loader2,
-  Wrench,
-} from 'lucide-react';
-import { formatRoleName, UserListItem } from '../types';
-import { mediaUrl } from '@/lib/media';
-import { useAuth } from '@/auth/context/auth-context';
-import { PERMISSIONS } from '@/config/permissions';
 import { useTechnicianSpecialties, useUserDetail } from '../api';
-import { getTechnicianSpecialties } from '../utils/technician-specialties-storage';
+import { formatRoleName, UserListItem } from '../types';
 import { isTechnicianRoleName } from './user-create-dialog';
-import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
-import { CategoryIcon } from '@/pages/services/category-icon';
-import { findMatchingCategory } from '../utils/specialty-category-mapper';
 
 interface Props {
   user: UserListItem | null;
@@ -110,10 +107,8 @@ export function UserDetailsDialog({
   isSelf,
 }: Props) {
   // Full record incl. `profile` when permitted; on error we fall back to the table row
-  const { data: detailedUser = null, isLoading: isLoadingDetail } = useUserDetail(
-    user?.id,
-    { enabled: open && Boolean(user) },
-  );
+  const { data: detailedUser = null, isLoading: isLoadingDetail } =
+    useUserDetail(user?.id, { enabled: open && Boolean(user) });
 
   const { data: activeCategories = [] } = useActiveCategoriesQuery(open);
 
@@ -124,66 +119,45 @@ export function UserDetailsDialog({
 
   const isTechnician = Boolean(
     roles.some((r) => isTechnicianRoleName(r.name)) ||
-      activeUser?.department?.toLowerCase().includes('kỹ thuật'),
+    activeUser?.department?.toLowerCase().includes('kỹ thuật'),
   );
 
-  const { can } = useAuth();
-  const canManageSpecialties = can(PERMISSIONS.SPECIALTY_MANAGE);
+  const {
+    data: backendSpecialties,
+    isLoading: isLoadingSpecialties,
+    error: specialtiesError,
+    refetch: refetchSpecialties,
+    isFetching: isFetchingSpecialties,
+  } = useTechnicianSpecialties(activeUser?.id, {
+    enabled: open && Boolean(activeUser) && isTechnician,
+  });
 
-  const { data: backendSpecialties, isLoading: isLoadingSpecialties } =
-    useTechnicianSpecialties(activeUser?.id, {
-      enabled: open && Boolean(activeUser) && isTechnician,
-    });
-
-  const specialtyItems = useMemo(() => {
-    if (!isTechnician || !activeUser) return [];
-
-    // 1. If backend data is loaded
-    if (backendSpecialties !== undefined) {
-      if (backendSpecialties.length > 0) {
-        return backendSpecialties.map((item) => {
-          const cat = activeCategories.find(
-            (c) => String(c.category_id) === String(item.category_id),
-          );
-          return {
-            id: String(item.category_id),
-            name: cat?.category_name || item.category_name || `Loại ${item.category_id}`,
-            cat,
-          };
-        });
-      }
-      // If user lacks permission to manage specialties, fallback to local storage
-      if (!canManageSpecialties) {
-        const local = getTechnicianSpecialties(activeUser);
-        return local.map((spec) => {
-          const cat = findMatchingCategory(spec, activeCategories);
-          return {
-            id: cat ? String(cat.category_id) : spec,
-            name: cat ? cat.category_name : spec,
-            cat,
-          };
-        });
-      }
-      return [];
-    }
-
-    // 2. Fallback to localStorage when backend hasn't returned yet
-    const local = getTechnicianSpecialties(activeUser);
-    return local.map((spec) => {
-      const cat = findMatchingCategory(spec, activeCategories);
-      return {
-        id: cat ? String(cat.category_id) : spec,
-        name: cat ? cat.category_name : spec,
-        cat,
-      };
-    });
-  }, [isTechnician, activeUser, backendSpecialties, activeCategories, canManageSpecialties]);
+  const specialtyItems = useMemo(
+    () =>
+      (backendSpecialties ?? []).map((item) => {
+        const cat = activeCategories.find(
+          (category) => String(category.category_id) === item.category_id,
+        );
+        return {
+          id: item.category_id,
+          name:
+            item.category_name ||
+            cat?.category_name ||
+            'Loại ' + item.category_id,
+          cat,
+        };
+      }),
+    [backendSpecialties, activeCategories],
+  );
 
   if (!user || !activeUser) return null;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-xl h-full flex flex-col p-0">
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-xl h-full flex flex-col p-0"
+      >
         <SheetHeader className="p-6 pb-2">
           <div className="flex items-center gap-3">
             {profile?.avatarUrl ? (
@@ -262,7 +236,9 @@ export function UserDetailsDialog({
                   </span>
                   <span className="font-medium text-foreground">
                     {activeUser.department || (
-                      <span className="text-muted-foreground/60 italic">Chưa phân</span>
+                      <span className="text-muted-foreground/60 italic">
+                        Chưa phân
+                      </span>
                     )}
                   </span>
                 </div>
@@ -275,7 +251,9 @@ export function UserDetailsDialog({
                   <span className="font-medium text-foreground">
                     {detailedUser?.position?.name ||
                       activeUser.position?.name || (
-                        <span className="text-muted-foreground/60 italic">Chưa phân</span>
+                        <span className="text-muted-foreground/60 italic">
+                          Chưa phân
+                        </span>
                       )}
                     {(detailedUser?.position?.defaultSalary ||
                       activeUser.position?.defaultSalary) && (
@@ -294,7 +272,8 @@ export function UserDetailsDialog({
                 {/* Chuyên môn Kỹ thuật viên (Specialties) */}
                 <div className="flex items-start justify-between p-3 gap-2">
                   <span className="flex items-center gap-2 text-muted-foreground shrink-0 pt-0.5">
-                    <Wrench className="size-3.5" /> Chuyên môn Kỹ thuật viên (Specialties)
+                    <Wrench className="size-3.5" /> Chuyên môn Kỹ thuật viên
+                    (Specialties)
                   </span>
                   <div className="flex flex-wrap gap-1 justify-end max-w-[280px]">
                     {isLoadingSpecialties ? (
@@ -302,6 +281,10 @@ export function UserDetailsDialog({
                         <Loader2 className="size-3 animate-spin text-primary" />
                         <span className="text-[11px]">Đang tải...</span>
                       </div>
+                    ) : specialtiesError ? (
+                      <span role="alert" className="text-xs text-destructive">
+                        Không tải được chuyên môn
+                      </span>
                     ) : specialtyItems.length > 0 ? (
                       specialtyItems.map((item) => (
                         <Badge
@@ -448,7 +431,8 @@ export function UserDetailsDialog({
                   <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 flex items-center gap-2 text-xs">
                     <ShieldAlert className="size-4 text-amber-500 shrink-0" />
                     <span>
-                      Tài khoản chưa được gán vai trò nào. Người dùng sẽ thấy menu trống khi đăng nhập.
+                      Tài khoản chưa được gán vai trò nào. Người dùng sẽ thấy
+                      menu trống khi đăng nhập.
                     </span>
                   </div>
                 ) : (
@@ -493,6 +477,24 @@ export function UserDetailsDialog({
                     <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground justify-center">
                       <Loader2 className="size-3.5 animate-spin text-primary" />
                       Đang tải dữ liệu chuyên môn...
+                    </div>
+                  ) : specialtiesError ? (
+                    <div
+                      role="alert"
+                      className="space-y-2 text-xs text-destructive"
+                    >
+                      <p>
+                        Không tải được chuyên môn:{' '}
+                        {parseApiError(specialtiesError).message}
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={isFetchingSpecialties}
+                        onClick={() => void refetchSpecialties()}
+                      >
+                        Thử lại
+                      </Button>
                     </div>
                   ) : specialtyItems.length === 0 ? (
                     <div className="p-3 rounded-lg bg-muted/20 border border-dashed border-border text-muted-foreground flex items-center gap-2 text-xs italic">
@@ -565,7 +567,8 @@ export function UserDetailsDialog({
               }}
               className="gap-1.5 text-xs h-8"
             >
-              <Power className="size-3.5" /> {activeUser.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+              <Power className="size-3.5" />{' '}
+              {activeUser.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
             </Button>
           )}
           {canCreate && onResetPassword && !isSelf && (

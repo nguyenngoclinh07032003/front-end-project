@@ -82,7 +82,7 @@ function formatRelativeTime(dateString?: string | null): string {
 
 export function UserTable() {
   const { user: currentUser } = useAuth();
-  const currentUserId = currentUser?.id != null ? Number(currentUser.id) : undefined;
+  const currentUserId = currentUser?.id != null ? String(currentUser.id) : undefined;
 
   const {
     canCreateUser: canCreate,
@@ -234,7 +234,7 @@ export function UserTable() {
         ),
         cell: ({ row }) => {
           const user = row.original;
-          const isSelf = user.id === currentUserId;
+          const isSelf = currentUserId != null && String(user.id) === currentUserId;
 
           return (
             <div className="flex items-center gap-2.5 py-1">
@@ -779,7 +779,7 @@ export function UserTable() {
         user={statusUser}
         open={Boolean(statusUser)}
         onOpenChange={(open) => !open && setStatusUser(null)}
-        isSelf={statusUser?.id === currentUserId}
+        isSelf={Boolean(statusUser && currentUserId != null && String(statusUser.id) === currentUserId)}
       />
 
       <UserRolesDialog
@@ -792,7 +792,7 @@ export function UserTable() {
         user={resetPasswordUser}
         open={Boolean(resetPasswordUser)}
         onOpenChange={(open) => !open && setResetPasswordUser(null)}
-        isSelf={resetPasswordUser?.id === currentUserId}
+        isSelf={Boolean(resetPasswordUser && currentUserId != null && String(resetPasswordUser.id) === currentUserId)}
       />
 
       <UserDetailsDialog
@@ -814,7 +814,7 @@ export function UserTable() {
         canUpdate={canUpdate}
         canAssignRoles={canAssignRoles}
         canCreate={canCreate}
-        isSelf={detailsUser?.id === currentUserId}
+        isSelf={Boolean(detailsUser && currentUserId != null && String(detailsUser.id) === currentUserId)}
       />
     </DataGrid>
   );

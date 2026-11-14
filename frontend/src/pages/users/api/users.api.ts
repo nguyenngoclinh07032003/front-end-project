@@ -12,6 +12,7 @@ import type {
   UserListResponse,
   UserRole,
 } from '../types';
+import { fetchTechnicianSpecialties } from './technician-specialties-client';
 
 export interface CreatePositionDto {
   name: string;
@@ -30,7 +31,7 @@ export const usersApi = {
     api.get<UserListResponse>('/users', { params, signal }),
 
   /** Response includes `profile` only if caller has profile permission */
-  detail: (id: number, signal?: AbortSignal) =>
+  detail: (id: number | string, signal?: AbortSignal) =>
     api.get<UserListItem>(`/users/${id}`, { signal }),
 
   /** Suggests the next available employee code (e.g. EMP004) */
@@ -42,42 +43,43 @@ export const usersApi = {
     return api.post<UserListItem>('/users', body);
   },
 
-  update: (id: number, dto: UpdateUserDto, avatarFile?: File | null) => {
+  update: (id: number | string, dto: UpdateUserDto, avatarFile?: File | null) => {
     const body = avatarFile ? toBody(dto, [avatarFile], 'avatar') : dto;
     return api.patch<UserListItem>(`/users/${id}`, body);
   },
 
-  updateStatus: (id: number, dto: UpdateUserStatusDto) =>
+  updateStatus: (id: number | string, dto: UpdateUserStatusDto) =>
     api.patch<UserListItem>(`/users/${id}/status`, dto),
 
   /** 422 USER_HAS_DATA if the account has operational records */
-  remove: (id: number) => api.delete<void>(`/users/${id}`),
+  remove: (id: number | string) => api.delete<void>(`/users/${id}`),
 
-  resetPassword: (id: number, dto: ResetPasswordDto) =>
+  resetPassword: (id: number | string, dto: ResetPasswordDto) =>
     api.post<ResetPasswordResponse>(`/users/${id}/reset-password`, dto),
 
-  assignRole: (id: number, roleId: number) =>
+  assignRole: (id: number | string, roleId: number | string) =>
     api.post(`/users/${id}/roles`, { roleId }),
 
-  unassignRole: (id: number, roleId: number) =>
+  unassignRole: (id: number | string, roleId: number | string) =>
     api.delete(`/users/${id}/roles/${roleId}`),
 
   roleOptions: (signal?: AbortSignal) =>
     api.get<UserRole[]>('/users/roles', { signal }),
 
   /** Technician specialties (GET /admin/technicians/:id/specialties) */
-  getTechnicianSpecialties: (userId: number, signal?: AbortSignal) =>
-    api.get<{ specialties?: Array<{ category_id: string | number; category_name?: string }> }>(
-      `/admin/technicians/${userId}/specialties`,
-      { signal },
-    ),
+  getTechnicianSpecialties: (userId: number | string, signal?: AbortSignal) =>
+    fetchTechnicianSpecialties(api.get, userId, signal),
 
   /** Legacy / direct update specialties (PUT /admin/technicians/:id/specialties) */
-  updateTechnicianSpecialties: (userId: number, categoryIds: string[]) =>
-    api.put<{ specialties?: Array<{ category_id: string | number; category_name?: string }> }>(
-      `/admin/technicians/${userId}/specialties`,
-      { category_ids: categoryIds },
-    ),
+  updateTechnicianSpecialties: (userId: number | string, categoryIds: string[]) =>
+    api.put<{
+      specialties?: Array<{
+        category_id: string | number;
+        category_name?: string;
+      }>;
+    }>(`/admin/technicians/${userId}/specialties`, {
+      category_ids: categoryIds,
+    }),
 };
 
 export const positionsApi = {

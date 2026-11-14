@@ -3,8 +3,8 @@ import type { UpdateUserStatusDto, UserListItem } from '../types';
 export async function updateUserStatuses(
   items: UserListItem[],
   active: boolean,
-  currentUserId: number | undefined,
-  update: (id: number, dto: UpdateUserStatusDto) => Promise<unknown>,
+  currentUserId: number | string | undefined,
+  update: (id: number | string, dto: UpdateUserStatusDto) => Promise<unknown>,
   onProgress: (done: number) => void = () => {},
 ) {
   const success: string[] = [];

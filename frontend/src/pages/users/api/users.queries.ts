@@ -1,9 +1,13 @@
 import { useEffect } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_QUERY_OPTIONS } from '@/hooks/use-api-query';
-import { queryKeys } from '@/lib/query-keys';
-import { hrmss } from '@/lib/axios.config';
 import { StaffListSchema } from '@/schemas/resource.schemas';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { hrmss } from '@/lib/axios.config';
+import { queryKeys } from '@/lib/query-keys';
+import { DEFAULT_QUERY_OPTIONS } from '@/hooks/use-api-query';
 import type { UserFilterParams } from '../types';
 import { positionsApi, usersApi } from './users.api';
 
@@ -33,9 +37,7 @@ export function useUsers(params: UserFilterParams) {
     void qc.prefetchQuery({
       queryKey: queryKeys.users.list(next),
       queryFn: async () =>
-        StaffListSchema.parse(
-          await hrmss.get('/users', { params: next }),
-        ),
+        StaffListSchema.parse(await hrmss.get('/users', { params: next })),
       staleTime: 30_000,
     });
   }, [result.data, query, qc]);
@@ -45,12 +47,12 @@ export function useUsers(params: UserFilterParams) {
 
 /** Full user record (incl. `profile` when permitted). Errors are handled by the caller's fallback UI. */
 export function useUserDetail(
-  id: number | undefined,
+  id: number | string | undefined,
   options: { enabled?: boolean } = {},
 ) {
   return useQuery({
     queryKey: queryKeys.users.detail(id ?? 0),
-    queryFn: ({ signal }) => usersApi.detail(id as number, signal),
+    queryFn: ({ signal }) => usersApi.detail(id!, signal),
     ...DEFAULT_QUERY_OPTIONS,
     staleTime: 0,
     enabled: (options.enabled ?? true) && id != null,
@@ -93,37 +95,19 @@ export function useNextEmployeeCode(options: { enabled?: boolean } = {}) {
   });
 }
 
-export interface TechnicianSpecialtyItem {
-  category_id: string;
-  category_name?: string;
-}
+export type { TechnicianSpecialtyItem } from './technician-specialties-client';
 
-/** Technician specialties (GET /admin/technicians/:id/specialties) */
+/** Errors remain query errors; an empty server list remains an empty list. */
 export function useTechnicianSpecialties(
-  userId: number | undefined,
+  userId: number | string | undefined,
   options: { enabled?: boolean } = {},
 ) {
   return useQuery({
     queryKey: queryKeys.users.specialties(userId ?? 0),
-    queryFn: async ({ signal }) => {
-      try {
-        const res = await usersApi.getTechnicianSpecialties(userId as number, signal);
-        const data = (res as any)?.data || res;
-        const list = Array.isArray(data?.specialties)
-          ? data.specialties
-          : Array.isArray(data)
-            ? data
-            : [];
-        return list.map((item: any) => ({
-          category_id: String(item.category_id ?? item.categoryId ?? item.id),
-          category_name: item.category_name ?? item.categoryName ?? '',
-        })) as TechnicianSpecialtyItem[];
-      } catch (err) {
-        console.warn('Could not fetch technician specialties from backend', err);
-        return [] as TechnicianSpecialtyItem[];
-      }
-    },
+    queryFn: ({ signal }) => usersApi.getTechnicianSpecialties(userId!, signal),
     ...DEFAULT_QUERY_OPTIONS,
+    retry: false,
+    meta: { handleErrorLocally: true },
     staleTime: 60_000,
     enabled: Boolean((options.enabled ?? true) && userId != null),
   });

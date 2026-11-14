@@ -4,7 +4,6 @@ import { officeOrdersApi } from '@/pages/orders/api/orders.api';
 import { servicesApi } from '@/pages/services/api/services.api';
 import type { OfficeRequestItem } from '@/pages/orders/types/order.types';
 import { isTechnicianRoleName } from '@/pages/users/components/user-create-dialog';
-import { getTechnicianSpecialties } from '@/pages/users/utils/technician-specialties-storage';
 import { findMatchingCategory } from '@/pages/users/utils/specialty-category-mapper';
 import {
   Appointment,
@@ -163,10 +162,11 @@ function mapOfficeRequestToAppointment(
  */
 export const dispatchService = {
   // --- 1. LẤY DANH SÁCH KỸ THUẬT VIÊN THẬT (GET /users?type=staff) ---
-  getTechnicians: async (): Promise<Technician[]> => {
+  getTechnicians: async (signal?: AbortSignal): Promise<Technician[]> => {
     try {
       const raw = await hrmss.get<unknown>('/users', {
         params: { type: 'staff', limit: 100 },
+        signal,
       });
       const parsed = StaffListSchema.parse(raw);
 
@@ -181,7 +181,9 @@ export const dispatchService = {
       // Nếu hệ thống đã có tài khoản KTV, map trực tiếp từ DB
       if (techUsers.length > 0) {
         return techUsers.map((u) => {
-          const specialties = getTechnicianSpecialties(u);
+          const specialties = Array.isArray((u as { specialties?: string[] }).specialties)
+            ? (u as { specialties?: string[] }).specialties!
+            : [];
           return {
             id: String(u.id),
             userId: typeof u.id === 'number' ? u.id : Number(u.id) || null,
@@ -225,7 +227,9 @@ export const dispatchService = {
         phone: u.phone || '—',
         email: u.email || '',
         status: u.isActive ? 'AVAILABLE' : 'ON_LEAVE',
-        specialties: getTechnicianSpecialties(u),
+        specialties: Array.isArray((u as { specialties?: string[] }).specialties)
+          ? (u as { specialties?: string[] }).specialties!
+          : [],
         rating: 5.0,
         completedJobs: 0,
         currentLocation: {
@@ -250,13 +254,13 @@ export const dispatchService = {
   },
 
   // --- 2. LẤY DANH SÁCH LỊCH HẸN THẬT TỪ ĐƠN HÀNG (GET /office/requests/all) ---
-  getAppointments: async (): Promise<Appointment[]> => {
+  getAppointments: async (signal?: AbortSignal): Promise<Appointment[]> => {
     try {
       // 1. Lấy danh sách Loại dịch vụ để đối soát chuyên môn
-      const categories = await servicesApi.activeCategoryOptions().catch(() => []);
+      const categories = await servicesApi.activeCategoryOptions(signal).catch(() => []);
 
       // 2. Lấy danh sách đơn hàng thật từ backend
-      const res = await officeOrdersApi.list({ limit: 100 });
+      const res = await officeOrdersApi.list({ limit: 100 }, signal);
       const orders = res.items || [];
 
       // 3. Map từng đơn hàng thật thành lịch hẹn điều phối

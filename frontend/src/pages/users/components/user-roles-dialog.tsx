@@ -1,7 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
+import { CategoryIcon } from '@/pages/services/category-icon';
+import type { CategoryListItem } from '@/schemas/service-category.schemas';
 import { useQueryClient } from '@tanstack/react-query';
-import { parseApiError } from '@/lib/api-error';
+import {
+  AlertCircle,
+  Check,
+  Loader2,
+  ShieldCheck,
+  Sparkles,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
+import { queryKeys } from '@/lib/query-keys';
+import { usePermission } from '@/hooks/use-permission';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,30 +27,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
-  ShieldCheck,
-  Loader2,
-  Check,
-  AlertCircle,
-  Sparkles,
-  Wrench,
-  X,
-} from 'lucide-react';
+  useRoleOptions,
+  usersApi,
+  useTechnicianSpecialties,
+  useUpdateUserRoles,
+} from '../api';
 import { formatRoleName, UserListItem } from '../types';
-import { useRoleOptions, useUpdateUserRoles, usersApi } from '../api';
-import { queryKeys } from '@/lib/query-keys';
 import { isTechnicianRoleName } from './user-create-dialog';
-import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
-import { CategoryIcon } from '@/pages/services/category-icon';
-import { usePermission } from '@/hooks/use-permission';
-import {
-  getTechnicianSpecialties,
-  setTechnicianSpecialties,
-} from '../utils/technician-specialties-storage';
-import {
-  FALLBACK_SERVICE_CATEGORIES,
-  isSpecialtyMatchingCategory,
-} from '../utils/specialty-category-mapper';
-import type { CategoryListItem } from '@/schemas/service-category.schemas';
 
 interface Props {
   user: UserListItem | null;
@@ -45,13 +42,22 @@ interface Props {
   onSuccess?: () => void;
 }
 
-export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) {
+export function UserRolesDialog({
+  user,
+  open,
+  onOpenChange,
+  onSuccess,
+}: Props) {
   const queryClient = useQueryClient();
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
   const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
 
   const rolesMutation = useUpdateUserRoles();
-  const isSubmitting = rolesMutation.isPending;
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [roleBaseline, setRoleBaseline] = useState<number[]>([]);
+  const [specialtiesTouched, setSpecialtiesTouched] = useState(false);
+  const isSubmitting = saving || rolesMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
 
   // Fetch available roles
@@ -68,15 +74,23 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
   const showSpecialties = isTechnicianSelected && canManageSpecialties;
 
   // Fetch active service categories
-  const { data: activeCategories = [], isLoading: isLoadingCategories } =
-    useActiveCategoriesQuery(open);
+  const {
+    data: activeCategories = [],
+    isLoading: isLoadingCategories,
+    error: categoriesError,
+  } = useActiveCategoriesQuery(open && showSpecialties);
 
-  const categoriesToDisplay: CategoryListItem[] = useMemo(() => {
-    if (Array.isArray(activeCategories) && activeCategories.length > 0) {
-      return activeCategories;
-    }
-    return FALLBACK_SERVICE_CATEGORIES;
-  }, [activeCategories]);
+  const categoriesToDisplay: CategoryListItem[] = activeCategories;
+  const {
+    data: serverSpecialties,
+    error: specialtiesError,
+    isFetching: fetchingSpecialties,
+  } = useTechnicianSpecialties(user?.id, {
+    enabled:
+      open &&
+      showSpecialties &&
+      Boolean(user?.roles.some((role) => isTechnicianRoleName(role.name))),
+  });
 
   useEffect(() => {
     if (!user || !open) {
@@ -89,126 +103,173 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
     const initialIds = (user.roles || []).map((r) => r.id);
     setSelectedRoleIds(initialIds);
     setErrorMsg('');
-    setSelectedSpecialties(getTechnicianSpecialties(user));
+    setSelectedSpecialties([]);
+    setSpecialtiesTouched(false);
+    setRoleBaseline(initialIds);
   }, [user, open]);
+
+  useEffect(() => {
+    if (
+      open &&
+      !specialtiesTouched &&
+      serverSpecialties !== undefined &&
+      !fetchingSpecialties &&
+      !specialtiesError
+    ) {
+      setSelectedSpecialties(serverSpecialties.map((item) => item.category_id));
+    }
+  }, [
+    open,
+    specialtiesTouched,
+    serverSpecialties,
+    fetchingSpecialties,
+    specialtiesError,
+  ]);
 
   const toggleRole = (roleId: number) => {
     setSelectedRoleIds((prev) =>
-      prev.includes(roleId) ? prev.filter((id) => id !== roleId) : [...prev, roleId],
+      prev.includes(roleId)
+        ? prev.filter((id) => id !== roleId)
+        : [...prev, roleId],
     );
   };
 
   const isCategorySelected = (cat: CategoryListItem) => {
-    return selectedSpecialties.some((spec) => isSpecialtyMatchingCategory(spec, cat));
+    return selectedSpecialties.some((spec) => String(cat.category_id) === spec);
   };
 
   const handleToggleCategory = (cat: CategoryListItem) => {
+    if (
+      fetchingSpecialties ||
+      specialtiesError ||
+      categoriesError ||
+      isSubmitting
+    )
+      return;
+    setSpecialtiesTouched(true);
     const isCurrentlySelected = isCategorySelected(cat);
     if (isCurrentlySelected) {
       // Bỏ chọn: xóa bất kỳ chuyên môn nào đang khớp với danh mục này
       setSelectedSpecialties((prev) =>
-        prev.filter((spec) => !isSpecialtyMatchingCategory(spec, cat)),
+        prev.filter((spec) => String(cat.category_id) !== spec),
       );
     } else {
       // Chọn: lưu tên Loại dịch vụ chính thức
-      setSelectedSpecialties((prev) => [...prev, cat.category_name]);
+      setSelectedSpecialties((prev) => [...prev, String(cat.category_id)]);
     }
   };
 
   const handleSelectAllCategories = () => {
-    setSelectedSpecialties(categoriesToDisplay.map((c) => c.category_name));
+    if (
+      fetchingSpecialties ||
+      specialtiesError ||
+      categoriesError ||
+      isSubmitting
+    )
+      return;
+    setSpecialtiesTouched(true);
+    setSelectedSpecialties(
+      categoriesToDisplay.map((c) => String(c.category_id)),
+    );
   };
 
   const handleClearAllCategories = () => {
+    if (
+      fetchingSpecialties ||
+      specialtiesError ||
+      categoriesError ||
+      isSubmitting
+    )
+      return;
+    setSpecialtiesTouched(true);
     setSelectedSpecialties([]);
   };
 
-  const selectedCategoryCount = useMemo(() => {
-    return categoriesToDisplay.filter((cat) => isCategorySelected(cat)).length;
-  }, [categoriesToDisplay, selectedSpecialties]);
+  const selectedCategoryCount = categoriesToDisplay.filter((category) =>
+    selectedSpecialties.includes(String(category.category_id)),
+  ).length;
 
   const unmappedSpecialties = useMemo(() => {
     return selectedSpecialties.filter(
       (spec) =>
-        !categoriesToDisplay.some((cat) => isSpecialtyMatchingCategory(spec, cat)),
+        !categoriesToDisplay.some((cat) => String(cat.category_id) === spec),
     );
   }, [categoriesToDisplay, selectedSpecialties]);
 
   const handleSave = async () => {
-    if (!user) return;
-    setErrorMsg('');
-
-    const initialRoleIds = (user.roles || []).map((r) => r.id);
-
-    // Calculate diff
-    const addedRoleIds = selectedRoleIds.filter((id) => !initialRoleIds.includes(id));
-    const removedRoleIds = initialRoleIds.filter((id) => !selectedRoleIds.includes(id));
-
-    if (addedRoleIds.length === 0 && removedRoleIds.length === 0) {
-      // Nếu chỉ thay đổi chuyên môn kỹ thuật viên
-      if (showSpecialties) {
-        setTechnicianSpecialties(user, selectedSpecialties);
-        const categoryIds = categoriesToDisplay
-          .filter((c) => isCategorySelected(c))
-          .map((c) => String(c.category_id));
-        try {
-          await usersApi.updateTechnicianSpecialties(user.id, categoryIds);
-        } catch (e) {
-          console.warn('Could not update technician specialties via backend API', e);
-        }
-        queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(user.id) });
-        queryClient.invalidateQueries({ queryKey: queryKeys.users.specialties(user.id) });
-        queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
-        queryClient.invalidateQueries({ queryKey: ['dispatch'] });
-        toast.success(`Đã cập nhật chuyên môn kỹ thuật cho ${user.fullName}!`);
-      } else {
-        toast.info('Không có thay đổi vai trò nào');
-      }
-      onOpenChange(false);
-      onSuccess?.();
+    if (!user || savingRef.current) return;
+    if (
+      showSpecialties &&
+      (fetchingSpecialties || specialtiesError || categoriesError)
+    ) {
+      setErrorMsg(
+        'Chưa tải được dữ liệu chuyên môn. Vui lòng thử lại trước khi lưu.',
+      );
       return;
     }
-
+    const addedRoleIds = selectedRoleIds.filter(
+      (id) => !roleBaseline.includes(id),
+    );
+    const removedRoleIds = roleBaseline.filter(
+      (id) => !selectedRoleIds.includes(id),
+    );
+    const roleChanged = addedRoleIds.length > 0 || removedRoleIds.length > 0;
+    if (!roleChanged && !(showSpecialties && specialtiesTouched)) {
+      onOpenChange(false);
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    setErrorMsg('');
+    let roleSaved = false;
     try {
-      await rolesMutation.mutateAsync({
-        userId: user.id,
-        addRoleIds: addedRoleIds,
-        removeRoleIds: removedRoleIds,
-      });
-
-      // Lưu chuyên môn nếu vai trò có TECHNICIAN và có quyền
-      if (showSpecialties) {
-        setTechnicianSpecialties(user, selectedSpecialties);
-        const categoryIds = categoriesToDisplay
-          .filter((c) => isCategorySelected(c))
-          .map((c) => String(c.category_id));
-        try {
-          await usersApi.updateTechnicianSpecialties(user.id, categoryIds);
-        } catch (e) {
-          console.warn('Could not update technician specialties via backend API', e);
-        }
-        queryClient.invalidateQueries({ queryKey: queryKeys.users.specialties(user.id) });
+      if (roleChanged) {
+        await rolesMutation.mutateAsync({
+          userId: user.id,
+          addRoleIds: addedRoleIds,
+          removeRoleIds: removedRoleIds,
+        });
+        setRoleBaseline(selectedRoleIds);
+        roleSaved = true;
       }
-
-      queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(user.id) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
-      queryClient.invalidateQueries({ queryKey: ['dispatch'] });
-
-      toast.success(`Đã cập nhật vai trò cho ${user.fullName} thành công!`);
+      if (showSpecialties && specialtiesTouched) {
+        await usersApi.updateTechnicianSpecialties(
+          user.id,
+          selectedSpecialties,
+        );
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.users.specialties(user.id),
+        });
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.users.all }),
+        queryClient.invalidateQueries({ queryKey: ['dispatch'] }),
+      ]);
+      toast.success('Đã lưu thay đổi vào máy chủ.');
       onSuccess?.();
       onOpenChange(false);
-    } catch (e) {
+    } catch (error) {
       setErrorMsg(
-        parseApiError(e, 'Có lỗi xảy ra khi cập nhật vai trò.').message,
+        (roleSaved
+          ? 'Vai trò đã lưu, nhưng chuyên môn chưa lưu thành công. '
+          : '') + parseApiError(error).message,
       );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
   if (!user) return null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!isSubmitting) onOpenChange(next);
+      }}
+    >
+      <DialogContent showCloseButton={!isSubmitting} className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="size-5 text-primary" />
@@ -216,16 +277,24 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
           </DialogTitle>
           <DialogDescription>
             Cấu hình vai trò hệ thống cho{' '}
-            <strong className="text-foreground">{user.fullName}</strong> (@{user.username}).
+            <strong className="text-foreground">{user.fullName}</strong> (@
+            {user.username}).
           </DialogDescription>
         </DialogHeader>
 
+        {(specialtiesError || categoriesError) && showSpecialties && (
+          <p role="alert" className="text-sm text-destructive">
+            Không tải được dữ liệu chuyên môn:{' '}
+            {parseApiError(specialtiesError || categoriesError).message}
+          </p>
+        )}
         <DialogBody className="space-y-4 py-2">
           {/* Real-time effect banner */}
           <div className="p-3 rounded-lg bg-primary/10 border border-primary/20 text-primary text-xs flex items-start gap-2.5">
             <Sparkles className="size-4 shrink-0 mt-0.5" />
             <div className="leading-relaxed">
-              Quyền hạn có hiệu lực ngay trong yêu cầu tiếp theo của nhân viên qua Redis Cache. Không yêu cầu đăng xuất.
+              Quyền hạn có hiệu lực ngay trong yêu cầu tiếp theo của nhân viên
+              qua Redis Cache. Không yêu cầu đăng xuất.
             </div>
           </div>
 
@@ -241,7 +310,8 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
 
             {isLoadingRoles ? (
               <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" /> Đang tải danh sách vai trò...
+                <Loader2 className="size-4 animate-spin" /> Đang tải danh sách
+                vai trò...
               </div>
             ) : roles.length === 0 ? (
               <div className="p-4 rounded-lg bg-muted/30 text-center text-xs text-muted-foreground italic">
@@ -308,7 +378,8 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
                         </span>
                       </h5>
                       <p className="text-[11px] text-muted-foreground">
-                        Chỉ định các loại thiết bị / loại dịch vụ kỹ thuật viên đủ điều kiện phụ trách.
+                        Chỉ định các loại thiết bị / loại dịch vụ kỹ thuật viên
+                        đủ điều kiện phụ trách.
                       </p>
                     </div>
                   </div>
@@ -375,7 +446,10 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
                             className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg"
                             iconClassName="size-3.5"
                           />
-                          <span className="text-xs truncate flex-1" title={cat.category_name}>
+                          <span
+                            className="text-xs truncate flex-1"
+                            title={cat.category_name}
+                          >
                             {cat.category_name}
                           </span>
                         </div>
@@ -398,9 +472,12 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
                         {spec}
                         <button
                           type="button"
-                          onClick={() =>
-                            setSelectedSpecialties((prev) => prev.filter((s) => s !== spec))
-                          }
+                          onClick={() => {
+                            setSpecialtiesTouched(true);
+                            setSelectedSpecialties((prev) =>
+                              prev.filter((s) => s !== spec),
+                            );
+                          }}
                           className="hover:text-destructive cursor-pointer"
                           title="Xóa chuyên môn này"
                         >
@@ -418,7 +495,8 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
             <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex items-center gap-2">
               <AlertCircle className="size-4 text-amber-500 shrink-0" />
               <span>
-                Cảnh báo: Nếu bỏ chọn tất cả vai trò, người dùng này sẽ không thấy menu điều hướng nào khi đăng nhập.
+                Cảnh báo: Nếu bỏ chọn tất cả vai trò, người dùng này sẽ không
+                thấy menu điều hướng nào khi đăng nhập.
               </span>
             </div>
           )}
@@ -438,7 +516,11 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
           >
             Hủy
           </Button>
-          <Button onClick={handleSave} disabled={isSubmitting} className="gap-1.5">
+          <Button
+            onClick={handleSave}
+            disabled={isSubmitting}
+            className="gap-1.5"
+          >
             {isSubmitting && <Loader2 className="size-4 animate-spin" />}
             Xác nhận & Lưu
           </Button>

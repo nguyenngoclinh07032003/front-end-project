@@ -132,7 +132,7 @@ export function useServiceCategoryOptionsQuery(enabled = true) {
  */
 export function useActiveCategoriesQuery(enabled = true) {
   return useQuery({
-    queryKey: queryKeys.serviceCategories.list({ limit: 100, is_active: true }),
+    queryKey: queryKeys.serviceCategories.options({ is_active: true }),
     queryFn: ({ signal }) => servicesApi.activeCategoryOptions(signal),
     enabled,
     staleTime: 60_000,
@@ -165,10 +165,8 @@ export function useServiceCategoriesQuery(
 export function useServiceCategories(enabled = true) {
   return useQuery({
     queryKey: queryKeys.serviceCategories.list({ limit: 100 }),
-    queryFn: async ({ signal }) => {
-      const res = await servicesApi.categories({ limit: 100 }, signal);
-      return res.items;
-    },
+    queryFn: ({ signal }) => servicesApi.categories({ limit: 100 }, signal),
+    select: (data) => data.items,
     enabled,
     staleTime: 60_000,
     retry: false,
@@ -186,13 +184,13 @@ export function useSaveServiceMutation() {
     mutationFn: async (payload: ServiceSavePayload) => {
       return servicesApi.save(payload);
     },
-    onSuccess: (service) => {
+    onSuccess: async (service) => {
       if (service.images) {
         qc.setQueryData(queryKeys.services.images(String(service.service_id)), {
           images: service.images,
         });
       }
-      qc.invalidateQueries({ queryKey: queryKeys.services.all });
+      await qc.invalidateQueries({ queryKey: queryKeys.services.all });
     },
   });
 }
@@ -213,8 +211,8 @@ export function useServiceStatusMutation() {
     }) => {
       return servicesApi.status(id, is_active);
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.services.all });
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: queryKeys.services.all });
     },
   });
 }
@@ -276,9 +274,11 @@ export function useSaveCategoryMutation() {
     meta: { handleErrorLocally: true },
     mutationFn: (payload: CategorySavePayload) =>
       servicesApi.saveCategory(payload),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.serviceCategories.all });
-      qc.invalidateQueries({ queryKey: queryKeys.services.all });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.serviceCategories.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.services.all }),
+      ]);
     },
   });
 }
@@ -297,9 +297,11 @@ export function useCategoryStatusMutation() {
       id: string | number;
       is_active: boolean;
     }) => servicesApi.categoryStatus(id, is_active),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.serviceCategories.all });
-      qc.invalidateQueries({ queryKey: queryKeys.services.all });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.serviceCategories.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.services.all }),
+      ]);
     },
   });
 }
@@ -312,8 +314,8 @@ export function useImportServicesMutation() {
   return useMutation({
     meta: { handleErrorLocally: true },
     mutationFn: (file: File) => servicesApi.importExcel(file),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.services.all });
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: queryKeys.services.all });
     },
   });
 }

@@ -9,6 +9,7 @@ import {
 } from '@/partials/common/toolbar';
 import { AlertCircle, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/context/auth-context';
@@ -41,9 +42,8 @@ import {
 } from './types/order.types';
 
 export function OrdersPage() {
-  const { can, roles } = useAuth();
-  const canManage = can(PERMISSIONS.REQUEST_MANAGE) || can(PERMISSIONS.REQUEST_READ_ALL);
-  const [forceFetch, setForceFetch] = useState(false);
+  const { can } = useAuth();
+  const canManage = can(PERMISSIONS.REQUEST_MANAGE);
 
   // 1. Đồng bộ hóa bộ lọc qua URL SearchParams
   const [searchParams, setSearchParams] = useSearchParams();
@@ -118,15 +118,15 @@ export function OrdersPage() {
     return p;
   }, [currentTab, searchParam, selectedSource, selectedRequestType, currentPage, currentLimit]);
 
-  // 4. Data fetching từ Backend thật (Polling 30s khi có quyền, chặn spam 403 nếu thiếu quyền)
-  const shouldFetch = canManage || forceFetch;
+  // 4. Data fetching từ Backend thật (Polling 30s khi có quyền request.manage)
   const {
     data: response,
     isLoading,
+    isPlaceholderData,
     isError,
     error,
     refetch,
-  } = useOfficeOrders(queryParams, { enabled: shouldFetch });
+  } = useOfficeOrders(queryParams, { enabled: canManage });
 
   const orders = useMemo(() => response?.items || [], [response]);
   const pagination = response?.pagination;
@@ -174,6 +174,35 @@ export function OrdersPage() {
     selectedRequestType !== 'ALL' ||
     Boolean(searchParam.trim());
 
+  if (!canManage) {
+    return (
+      <Container width="fluid" className="flex flex-col gap-5 py-5">
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarPageTitle text="Yêu cầu dịch vụ" />
+            <ToolbarDescription>
+              Quản lý các yêu cầu dịch vụ của khách hàng.
+            </ToolbarDescription>
+          </ToolbarHeading>
+        </Toolbar>
+
+        <Card className="border border-border">
+          <CardContent className="flex flex-col items-center justify-center p-12 text-center">
+            <div className="size-16 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-4">
+              <ShieldAlert className="size-8" />
+            </div>
+            <h3 className="text-lg font-semibold text-foreground mb-1">
+              Bạn không có quyền xem trang này
+            </h3>
+            <p className="text-sm text-muted-foreground max-w-md">
+              Tài khoản của bạn chưa được cấp quyền quản lý yêu cầu dịch vụ (<code>request.manage</code>). Vui lòng liên hệ quản trị viên để được cấp quyền.
+            </p>
+          </CardContent>
+        </Card>
+      </Container>
+    );
+  }
+
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       {/* 1. Page Header */}
@@ -181,43 +210,10 @@ export function OrdersPage() {
         <ToolbarHeading>
           <ToolbarPageTitle text="Yêu cầu dịch vụ" />
           <ToolbarDescription>
-            Tìm kiếm, theo dõi trạng thái toàn trình các yêu cầu dịch vụ: phân công thợ, đối soát linh kiện mua ngoài, thu tiền và xử lý bảo hành.
+            Tìm kiếm, theo dõi trạng thái toàn trình các yêu cầu dịch vụ: đối soát linh kiện mua ngoài, thu tiền và xử lý bảo hành.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>
-
-      {/* Permission Warning Banner if user lacks request.manage */}
-      {!canManage && (
-        <div className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="size-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-amber-800 dark:text-amber-300 text-sm">
-                Tài khoản chưa có quyền quản lý đơn (`request.manage`)
-              </p>
-              <p className="text-amber-700/90 dark:text-amber-400/90 text-xs mt-1">
-                Theo đặc tả Backend, API <code>GET /office/requests/all</code> chỉ cho phép các vai trò <strong>ADMIN</strong>, <strong>MANAGER</strong> hoặc <strong>OFFICE_STAFF</strong> có quyền <code>request.manage</code>. Tài khoản của bạn hiện có vai trò: <span className="font-mono font-semibold">[{roles?.join(', ') || 'N/A'}]</span>.
-              </p>
-              <p className="text-amber-600/80 dark:text-amber-400/80 text-[11px] mt-1 font-mono">
-                💡 Để xem được đơn thật, vui lòng đăng nhập bằng tài khoản Quản trị viên (Admin/Manager) hoặc phân quyền `request.manage` cho vai trò này tại menu "Vai trò & phân quyền".
-              </p>
-            </div>
-          </div>
-          {!forceFetch && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setForceFetch(true);
-                void refetch();
-              }}
-              className="h-8 text-xs border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 shrink-0"
-            >
-              Vẫn thử tải từ Server
-            </Button>
-          )}
-        </div>
-      )}
 
       {/* 2. Toolbar & Filters (Debounced Search + Strict dropdowns) */}
       <OrdersToolbar
@@ -279,6 +275,7 @@ export function OrdersPage() {
       ) : (
         <OrdersTable
           items={orders}
+          isPlaceholderData={isPlaceholderData}
           pagination={pagination}
           onPageChange={(page) => updateFilter({ page: String(page) })}
           onLimitChange={(limit) => updateFilter({ limit: String(limit), page: '1' })}

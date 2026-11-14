@@ -59,8 +59,15 @@ export interface QuotationItemSummary {
 
 export interface QuotationSummary {
   quotation_id: number;
-  type: 'INITIAL' | 'SUPPLEMENTAL';
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVISED';
+  type: 'INITIAL' | 'SUPPLEMENTAL' | string;
+  status:
+    | 'PENDING'
+    | 'APPROVED'
+    | 'REJECTED'
+    | 'REVISED'
+    | 'REVISION_REQUESTED'
+    | string;
+  quotation_total?: number;
   items: QuotationItemSummary[];
 }
 

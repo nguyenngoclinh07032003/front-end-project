@@ -46,6 +46,60 @@ interface OrderDetailDialogProps {
   onOpenReceiptViewer: (attachmentId: number) => void;
 }
 
+function getQuotationTypeBadge(type?: string) {
+  if (type === 'INITIAL') {
+    return {
+      label: 'Báo giá ban đầu',
+      className: 'border-blue-500/40 text-blue-600 bg-blue-500/10',
+    };
+  }
+  if (type === 'SUPPLEMENTAL') {
+    return {
+      label: 'Báo giá phát sinh',
+      className: 'border-amber-500/40 text-amber-600 bg-amber-500/10',
+    };
+  }
+  return {
+    label: type || 'Báo giá',
+    className: 'text-muted-foreground',
+  };
+}
+
+function getQuotationStatusBadge(status?: string) {
+  switch (status) {
+    case 'REVISION_REQUESTED':
+      return {
+        label: 'Khách yêu cầu báo giá lại',
+        className: 'border-amber-500/40 text-amber-600 bg-amber-500/10 font-semibold',
+      };
+    case 'PENDING':
+      return {
+        label: 'Chờ khách duyệt',
+        className: 'border-sky-500/40 text-sky-600 bg-sky-500/10',
+      };
+    case 'APPROVED':
+      return {
+        label: 'Đã duyệt',
+        className: 'border-emerald-500/40 text-emerald-600 bg-emerald-500/10',
+      };
+    case 'REJECTED':
+      return {
+        label: 'Đã từ chối',
+        className: 'border-destructive/40 text-destructive bg-destructive/10',
+      };
+    case 'REVISED':
+      return {
+        label: 'Đã cập nhật',
+        className: 'border-purple-500/40 text-purple-600 bg-purple-500/10',
+      };
+    default:
+      return {
+        label: status || '—',
+        className: 'text-muted-foreground',
+      };
+  }
+}
+
 export function OrderDetailDialog({
   open,
   onOpenChange,
@@ -265,63 +319,113 @@ export function OrderDetailDialog({
 
           {/* 3. Chi tiết Báo giá & Linh kiện mua ngoài (nếu có) */}
           {Boolean(order.quotations && order.quotations.length > 0) && (
-            <div className="space-y-2">
+            <div className="space-y-3">
               <span className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
                 <FileText className="size-3.5 text-primary" />
-                Hạng mục Báo giá & Linh kiện phát sinh
+                Danh sách Báo giá ({order.quotations!.length}) & Linh kiện phát sinh
               </span>
-              <div className="rounded-xl border border-border/80 overflow-hidden bg-card">
-                <Table>
-                  <TableHeader className="bg-muted/30">
-                    <TableRow className="text-[11px]">
-                      <TableHead>Hạng mục / Linh kiện</TableHead>
-                      <TableHead className="w-[80px]">Loại</TableHead>
-                      <TableHead className="w-[60px] text-center">SL</TableHead>
-                      <TableHead className="w-[100px] text-right">Đơn giá</TableHead>
-                      <TableHead className="w-[110px] text-right">Biên lai</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody className="text-[11px]">
-                    {order.quotations?.flatMap((q) => q.items).map((item, idx) => (
-                      <TableRow key={idx}>
-                        <TableCell className="font-medium">
-                          {item.description_snapshot}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="text-[10px] py-0 px-1">
-                            {item.item_type}
+
+              {[...order.quotations!]
+                .sort((a, b) => a.quotation_id - b.quotation_id)
+                .map((q, qIdx, allArr) => {
+                  const typeBadge = getQuotationTypeBadge(q.type);
+                  const statusBadge = getQuotationStatusBadge(q.status);
+                  const isLatest = qIdx === allArr.length - 1;
+                  const sortedItems = [...(q.items || [])].sort(
+                    (a, b) => a.quotation_item_id - b.quotation_item_id,
+                  );
+
+                  return (
+                    <div
+                      key={q.quotation_id || qIdx}
+                      className="rounded-xl border border-border/80 overflow-hidden bg-card"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-muted/40 border-b border-border/60 text-xs">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-foreground">
+                            Báo giá #{q.quotation_id}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] py-0 px-1.5 font-medium ${typeBadge.className}`}
+                          >
+                            {typeBadge.label}
                           </Badge>
-                        </TableCell>
-                        <TableCell className="text-center font-mono">
-                          {item.quantity}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-medium">
-                          {formatVnd(Number(item.unit_price))}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {item.is_external_purchase ? (
-                            item.receipt_attachment_id ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-6 text-[10px] gap-1 px-1.5 text-sky-600 border-sky-500/30"
-                                onClick={() => onOpenReceiptViewer(item.receipt_attachment_id!)}
-                              >
-                                <FileCheck className="size-2.5" />
-                                Xem biên lai
-                              </Button>
-                            ) : (
-                              <span className="text-[10px] text-amber-600">Chưa nộp ảnh</span>
-                            )
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">—</span>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] py-0 px-1.5 font-medium ${statusBadge.className}`}
+                          >
+                            {statusBadge.label}
+                          </Badge>
+                          {isLatest && allArr.length > 1 && (
+                            <Badge
+                              variant="secondary"
+                              className="text-[10px] py-0 px-1.5 font-normal text-muted-foreground"
+                            >
+                              Mới nhất
+                            </Badge>
                           )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                        </div>
+                        {Boolean(q.quotation_total) && (
+                          <div className="text-[11px] font-mono text-muted-foreground">
+                            Tổng mục: <span className="font-semibold text-foreground">{formatVnd(Number(q.quotation_total))}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <Table>
+                        <TableHeader className="bg-muted/20">
+                          <TableRow className="text-[11px]">
+                            <TableHead>Hạng mục / Linh kiện</TableHead>
+                            <TableHead className="w-[80px]">Loại</TableHead>
+                            <TableHead className="w-[60px] text-center">SL</TableHead>
+                            <TableHead className="w-[100px] text-right">Đơn giá</TableHead>
+                            <TableHead className="w-[110px] text-right">Biên lai</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody className="text-[11px]">
+                          {sortedItems.map((item, idx) => (
+                            <TableRow key={item.quotation_item_id || idx}>
+                              <TableCell className="font-medium">
+                                {item.description_snapshot}
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="outline" className="text-[10px] py-0 px-1">
+                                  {item.item_type}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-center font-mono">
+                                {item.quantity}
+                              </TableCell>
+                              <TableCell className="text-right font-mono font-medium">
+                                {formatVnd(Number(item.unit_price))}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {item.is_external_purchase ? (
+                                  item.receipt_attachment_id ? (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-6 text-[10px] gap-1 px-1.5 text-sky-600 border-sky-500/30"
+                                      onClick={() => onOpenReceiptViewer(item.receipt_attachment_id!)}
+                                    >
+                                      <FileCheck className="size-2.5" />
+                                      Xem biên lai
+                                    </Button>
+                                  ) : (
+                                    <span className="text-[10px] text-amber-600">Chưa nộp ảnh</span>
+                                  )
+                                ) : (
+                                  <span className="text-[10px] text-muted-foreground">—</span>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  );
+                })}
             </div>
           )}
 

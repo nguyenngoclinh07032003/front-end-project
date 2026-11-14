@@ -38,18 +38,18 @@ export function useUserProfile(
   });
 }
 
-/** 2FA status — shared by SecurityCard and TwoFactorCard (one request, one cache) */
+/** 2FA status — 2FA is currently not supported by backend */
 export function useTwoFactorStatus(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.auth.twoFactor(),
     queryFn: ({ signal }) => profileApi.get2faStatus(signal),
     ...DEFAULT_QUERY_OPTIONS,
-    enabled: options.enabled ?? true,
+    enabled: options.enabled ?? false,
     meta: LOCAL,
   });
 }
 
-/** Active login sessions, newest activity first */
+/** Active login sessions — sessions management is currently not supported by backend */
 export function useSessions(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.auth.sessions(),
@@ -57,7 +57,7 @@ export function useSessions(options: { enabled?: boolean } = {}) {
     select: (data) => [...data].sort((a, b) => b.lastUsedAt - a.lastUsedAt),
     ...DEFAULT_QUERY_OPTIONS,
     staleTime: 0,
-    enabled: options.enabled ?? true,
+    enabled: options.enabled ?? false,
     meta: LOCAL,
   });
 }

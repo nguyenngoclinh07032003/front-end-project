@@ -24,7 +24,7 @@ export const isEmployee = (user: UserListItem) =>
   );
 export function useUserBulkSelection(
   scope: string,
-  currentUserId: number | undefined,
+  currentUserId: number | string | undefined,
   enabled: boolean,
   loading: boolean,
   showSelection: boolean = true,
@@ -189,7 +189,7 @@ export function UserBulkActions({
   fetchPage: (page: number) => Promise<UserListResponse>;
   total: number;
   loading: boolean;
-  currentUserId: number | undefined;
+  currentUserId: number | string | undefined;
   accept?: (user: UserListItem) => boolean;
 }) {
   const [selecting, setSelecting] = useState(false);
@@ -295,7 +295,7 @@ function UserBulkStatusDialog({
 }: {
   items: UserListItem[];
   active: boolean;
-  currentUserId: number | undefined;
+  currentUserId: number | string | undefined;
   onClose: () => void;
   onComplete: (ids: string[]) => void;
 }) {
