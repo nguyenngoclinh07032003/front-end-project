@@ -194,7 +194,10 @@ apiClient.interceptors.response.use(
           'API Error (403): Insufficient permissions or account restricted.',
         );
         void queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.menus.all });
+        // A denied menu request must not invalidate and refetch itself forever.
+        if (originalRequest?.url?.split('?')[0] !== '/menu') {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.menus.all });
+        }
       }
 
       // Handle 429 Rate Limit

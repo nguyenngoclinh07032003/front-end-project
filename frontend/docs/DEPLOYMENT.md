@@ -69,7 +69,6 @@ vào container; Compose truyền từng build argument được cho phép.
 | `VITE_API_URL` | Bắt buộc; URL HTTP(S) tuyệt đối của API, gồm prefix `/api/v1` nếu backend dùng prefix này |
 | `VITE_APP_NAME` | Tên hiển thị, mặc định HRMSS |
 | `VITE_APP_VERSION` | Phiên bản hiển thị; mặc định theo package hiện tại 9.5.0 |
-| `VITE_MENU_API_ENABLED` | Chỉ bật khi backend có API menu, mặc định false |
 | `HRMSS_FRONTEND_IMAGE` | Tag image riêng cho mỗi release để rollback |
 | `NODE_IMAGE`, `STATIC_SERVER_IMAGE` | Base images; có thể thay bằng image@sha256:digest đã kiểm tra để pin release |
 | `FRONTEND_MEMORY_LIMIT`, `FRONTEND_CPU_LIMIT` | Giới hạn runtime; mặc định 256m và 1 CPU |
@@ -181,3 +180,5 @@ máy này. Caddyfile thực tế và domain vẫn cần được cung cấp đ�
 
 Nguồn cấu hình base image: [Node official image](https://github.com/nodejs/docker-node),
 [Nginx unprivileged](https://github.com/nginx/docker-nginx-unprivileged).
+
+Menu không cần build flag: GET `/menu` trả 404/501 thì dùng menu dự phòng đã lọc quyền. Lỗi khác không đổi nguồn; refetch kiểm tra lại API theo cache của TanStack Query.

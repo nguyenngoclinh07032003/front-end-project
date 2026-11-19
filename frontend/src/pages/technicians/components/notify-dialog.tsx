@@ -6,7 +6,6 @@ import {
   Send,
   Smartphone,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -36,7 +35,6 @@ export function NotifyDialog({
   open,
   onOpenChange,
   appointment,
-  onConfirmNotify,
   isLoading = false,
 }: NotifyDialogProps) {
   const [pushChannel, setPushChannel] = useState(true);
@@ -44,31 +42,6 @@ export function NotifyDialog({
   const [zaloChannel, setZaloChannel] = useState(false);
 
   if (!appointment) return null;
-
-  const handleSubmit = async () => {
-    const channels: ('PUSH' | 'SMS' | 'ZALO')[] = [];
-    if (pushChannel) channels.push('PUSH');
-    if (smsChannel) channels.push('SMS');
-    if (zaloChannel) channels.push('ZALO');
-
-    if (channels.length === 0) {
-      toast.error('Vui lòng chọn ít nhất một kênh gửi thông báo.');
-      return;
-    }
-
-    try {
-      await onConfirmNotify({
-        appointmentId: appointment.id,
-        channels,
-      });
-      toast.success(
-        `Đã gửi thông báo phân công cho KTV ${appointment.assignedTechnicianName} thành công!`,
-      );
-      onOpenChange(false);
-    } catch (err: any) {
-      toast.error(err?.message || 'Có lỗi xảy ra khi gửi thông báo.');
-    }
-  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -79,7 +52,7 @@ export function NotifyDialog({
             Gửi Thông báo Phân công
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Hệ thống gửi tin phân công chi tiết tới Kỹ thuật viên và tin xác nhận cho Khách hàng.
+            Chức năng PUSH/SMS/ZALO chưa được tích hợp backend. Chưa có thông báo nào được gửi.
           </DialogDescription>
         </DialogHeader>
 
@@ -193,8 +166,7 @@ export function NotifyDialog({
           <Button
             type="button"
             size="sm"
-            onClick={handleSubmit}
-            disabled={isLoading || (!pushChannel && !smsChannel && !zaloChannel)}
+            disabled title="Chưa tích hợp backend"
             className="gap-1.5"
           >
             {isLoading ? (

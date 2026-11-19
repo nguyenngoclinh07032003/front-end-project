@@ -75,7 +75,7 @@ export function useExtensionDecisionMutation() {
       requestId: number | string;
       payload: ExtensionDecisionPayload;
     }) => extensionsApi.decide(requestId, payload),
-    onSuccess: (data, vars) => {
+    onSuccess: (_data, vars) => {
       if (vars.payload.decision === 'APPROVED') {
         toast.success(`Đã duyệt gia hạn đơn #${vars.requestId} thành công!`);
       } else {

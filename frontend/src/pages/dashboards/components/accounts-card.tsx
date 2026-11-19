@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Shield, UserCheck, UserX, Users } from 'lucide-react';
+import { UserCheck, UserX, Users } from 'lucide-react';
 import { Link } from 'react-router';
 import type { DashboardAccountsBlock } from '../types/dashboard.types';
 

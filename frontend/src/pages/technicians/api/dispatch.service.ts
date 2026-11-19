@@ -1,3 +1,4 @@
+import { notifyAssignment } from './dispatch-notifications';
 import axios from 'axios';
 import { hrmss } from '@/lib/axios.config';
 import { StaffListSchema } from '@/schemas/resource.schemas';
@@ -342,10 +343,5 @@ export const dispatchService = {
   },
 
   // --- 6. GỬI THÔNG BÁO CHO THỢ ---
-  notifyAssignment: async (params: {
-    appointmentId: string;
-    channels: ('PUSH' | 'SMS' | 'ZALO')[];
-  }): Promise<{ success: boolean; appointmentId: string }> => {
-    return { success: true, appointmentId: params.appointmentId };
-  },
+  notifyAssignment,
 };

@@ -13,7 +13,6 @@ services:
         VITE_API_URL: ${VITE_API_URL:?Set VITE_API_URL in .env.production}
         VITE_APP_NAME: ${VITE_APP_NAME:-HRMSS}
         VITE_APP_VERSION: ${VITE_APP_VERSION:-9.5.0}
-        VITE_MENU_API_ENABLED: ${VITE_MENU_API_ENABLED:-false}
     restart: unless-stopped
     expose:
       - "8080"

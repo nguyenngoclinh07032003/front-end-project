@@ -3,10 +3,7 @@ import { Container } from '@/components/common/container';
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/card';
+  } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -22,10 +19,7 @@ import {
   Activity,
   Search,
   RefreshCw,
-  Clock,
   ShieldCheck,
-  AlertTriangle,
-  Info,
   ChevronLeft,
   ChevronRight,
   Code2,
@@ -151,7 +145,7 @@ export function ActivityLogsPage() {
                 <Button
                   key={t}
                   size="sm"
-                  variant={type === t ? 'default' : 'ghost'}
+                  variant={type === t ? 'primary' : 'ghost'}
                   onClick={() => {
                     setType(t);
                     setPage(1);

@@ -52,7 +52,7 @@ export function useUpdateShiftMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number | string; payload: UpdateShiftPayload }) =>
       shiftsApi.update(id, payload),
-    onSuccess: (data, vars) => {
+    onSuccess: (_data, vars) => {
       if (vars.payload.shift_status === 'CANCELLED') {
         toast.info('Đã hủy ca làm việc thành công!');
       } else {

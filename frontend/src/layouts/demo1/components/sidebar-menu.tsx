@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { Link, useLocation } from 'react-router';
 import { MenuConfig, MenuItem } from '@/config/types';
 import { MENU_SIDEBAR } from '@/config/menu.config';
+import { selectMenuSource } from '@/lib/menu-source';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import { useMenu } from '@/hooks/use-menu';
 import { useAuth } from '@/auth/context/auth-context';
@@ -146,7 +147,7 @@ export function SidebarMenuSkeleton() {
 
 export function SidebarMenu({ items }: { items?: MenuConfig }) {
   const { can } = useAuth();
-  const { menuItems, isLoading, isError, refetch } = useDynamicMenu();
+  const { source, menuItems, isLoading, isError, error, refetch } = useDynamicMenu();
   const { pathname } = useLocation();
   const { isActive } = useMenu(pathname);
 
@@ -194,13 +195,13 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
         return can(PERMISSIONS.MENU_MANAGE);
       }
 
-      // Vai trò & quyền: chỉ hiển thị khi có ROLE_READ hoặc ROLE_MANAGE
+      // Match the role page route guard.
       if (targetPath === '/admin/roles') {
-        return can(PERMISSIONS.ROLE_READ) || can(PERMISSIONS.ROLE_MANAGE);
+        return can(PERMISSIONS.ROLE_READ);
       }
 
       // Quản lý nhân viên: chỉ hiển thị khi có USER_READ_ALL
-      if (targetPath === '/admin/users') {
+      if ((targetPath === '/admin/users' || targetPath === '/admin/employees')) {
         return can(PERMISSIONS.USER_READ_ALL);
       }
 
@@ -208,6 +209,14 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
       if (targetPath === '/admin/customers') {
         return can(PERMISSIONS.CUSTOMER_READ);
       }
+
+      if (targetPath === '/admin/services') {
+        return can(PERMISSIONS.SERVICE_READ) || can(PERMISSIONS.SERVICE_MANAGE) || can(PERMISSIONS.CATEGORY_READ) || can(PERMISSIONS.CATEGORY_MANAGE);
+      }
+      if (targetPath === '/admin/service-categories') {
+        return can(PERMISSIONS.CATEGORY_READ) || can(PERMISSIONS.CATEGORY_MANAGE);
+      }
+      if (targetPath === '/admin/activity-logs') return can(PERMISSIONS.ACCOUNT_READ);
 
       // Chấm công của tôi (ADMIN không thấy menu này)
       if (targetPath === '/attendance/me' || item.key === 'attendance_me') {
@@ -284,21 +293,20 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
     [isItemPermitted],
   );
 
-  const isMenuApiEnabled = import.meta.env.VITE_MENU_API_ENABLED === 'true';
-  const rawItems =
-    items || (isMenuApiEnabled && menuItems.length > 0 ? menuItems : MENU_SIDEBAR);
+  const rawItems = selectMenuSource(items, source, menuItems, MENU_SIDEBAR);
   const currentItems = useMemo(
     () => filterMenuTree(rawItems),
     [rawItems, filterMenuTree],
   );
 
   // If dynamic menu is loading and no explicit items were passed, show skeleton
-  if (!items && isMenuApiEnabled && isLoading) {
+  if (!items && isLoading) {
     return <SidebarMenuSkeleton />;
   }
 
-  // If menu fetch failed
-  if (!items && isMenuApiEnabled && isError) {
+  const errorStatus = (error as { response?: { status?: number } } | null)?.response?.status;
+  // Permission/session failures must not display a previously cached menu.
+  if (!items && isError && (!source || errorStatus === 401 || errorStatus === 403)) {
     return (
       <div className="flex flex-col items-center justify-center p-4 text-center gap-2">
         <AlertCircle className="size-6 text-destructive" />
@@ -321,7 +329,7 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
     return (
       <div className="flex flex-col items-center justify-center p-6 text-center gap-2 text-muted-foreground">
         <ShieldAlert className="size-8 text-muted-foreground/60" />
-        <p className="text-xs font-medium">Bạn chưa được cấp quyền quản trị</p>
+        <p className="text-xs font-medium">Không có mục menu khả dụng cho tài khoản này</p>
       </div>
     );
   }
@@ -441,6 +449,12 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
       matchPath={isActive}
       className="w-full"
     >
+      {source === 'static' && (
+        <p role="status" className="px-3 py-2 text-xs text-muted-foreground">Đang dùng menu dự phòng: API menu chưa khả dụng.</p>
+      )}
+      {isError && source && (
+        <Button variant="outline" size="sm" onClick={() => void refetch()}>Không cập nhật được menu. Thử lại</Button>
+      )}
       <AccordionMenuGroup>
         {currentItems.map((item, idx) => renderMenuItem(item, idx))}
       </AccordionMenuGroup>

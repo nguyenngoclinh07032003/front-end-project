@@ -2,11 +2,9 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Calendar,
-  Clock,
   Loader2,
   Trash2,
   User,
-  Wrench,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,7 +30,7 @@ import {
   useCreateShiftMutation,
   useUpdateShiftMutation,
 } from '../api/shifts.queries';
-import type { ShiftItem, ShiftStatus } from '../types/shift.types';
+import type { ShiftItem } from '../types/shift.types';
 
 interface ShiftFormDialogProps {
   open: boolean;

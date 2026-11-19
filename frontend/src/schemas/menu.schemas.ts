@@ -2,21 +2,28 @@ import { z } from 'zod';
 import { IdSchema } from './common.schemas';
 
 // --- Sidebar Menu Schemas (GET /menu) ---
+const MenuBooleanSchema = z.union([
+  z.boolean(),
+  z.literal(0),
+  z.literal(1),
+  z.enum(['true', 'false', '0', '1']),
+]).transform((value) => value === true || value === 1 || value === 'true' || value === '1');
+
 const RawMenuNodeBase = z.object({
   key: z.union([z.string(), z.number()]).transform(String),
   title: z.string().nullish(),
   heading: z.string().nullish(),
-  separator: z.union([z.boolean(), z.number(), z.string()]).nullish(),
+  separator: MenuBooleanSchema.nullish(),
   path: z.string().nullish(),
   icon: z.string().nullish(),
   badge: z.string().nullish(),
   badgeVariant: z.string().nullish(),
   badge_variant: z.string().nullish(),
-  isExternal: z.union([z.boolean(), z.number(), z.string()]).nullish(),
-  is_external: z.union([z.boolean(), z.number(), z.string()]).nullish(),
-  collapse: z.union([z.boolean(), z.number(), z.string()]).nullish(),
-  is_collapse: z.union([z.boolean(), z.number(), z.string()]).nullish(),
-  isCollapse: z.union([z.boolean(), z.number(), z.string()]).nullish(),
+  isExternal: MenuBooleanSchema.nullish(),
+  is_external: MenuBooleanSchema.nullish(),
+  collapse: MenuBooleanSchema.nullish(),
+  is_collapse: MenuBooleanSchema.nullish(),
+  isCollapse: MenuBooleanSchema.nullish(),
   collapseTitle: z.string().nullish(),
   collapse_title: z.string().nullish(),
   expandTitle: z.string().nullish(),

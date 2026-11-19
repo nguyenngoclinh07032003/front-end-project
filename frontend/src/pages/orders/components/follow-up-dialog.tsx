@@ -1,14 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  AlertCircle,
-  Calendar,
-  Clock,
-  HelpCircle,
   Loader2,
-  RefreshCw,
   RotateCcw,
   User,
-  Wrench,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -61,7 +55,7 @@ export function FollowUpDialog({
   const previousTech = order?.technician || order?.assigned_technician;
 
   // Lấy danh sách thợ phù hợp theo đơn
-  const { data: candidates = [], isLoading: isCandidatesLoading } =
+  const { data: candidates = [] } =
     useTechnicianCandidates(open && orderId ? orderId : null);
 
   const scheduleMutation = useScheduleFollowUpMutation();

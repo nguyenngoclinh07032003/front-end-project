@@ -3,10 +3,7 @@ import { Container } from '@/components/common/container';
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/card';
+  } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -23,8 +20,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldAlert,
-  User,
-  Phone,
   DollarSign,
 } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';

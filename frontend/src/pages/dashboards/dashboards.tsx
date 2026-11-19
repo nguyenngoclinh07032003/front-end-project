@@ -33,7 +33,7 @@ export function Dashboards() {
           <p className="text-xs text-muted-foreground mt-0.5">
             Xin chào,{' '}
             <span className="font-semibold text-foreground">
-              {user?.full_name || user?.username || 'Nhân viên'}
+              {user?.fullName || user?.username || 'Nhân viên'}
             </span>{' '}
             • Chúc bạn một ngày làm việc hiệu quả
           </p>

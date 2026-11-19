@@ -3,10 +3,8 @@ import {
   HandCoins,
   CheckCircle2,
   XCircle,
-  Clock,
   User,
   Phone,
-  AlertCircle,
   Loader2,
   Check,
   X,
@@ -32,7 +30,6 @@ import {
   useOfficeHandoverDetail,
   useRejectHandover,
 } from '../api/handovers.api';
-import type { HandoverItem } from '../types/handover.types';
 
 interface HandoverDetailDialogProps {
   handoverId: number | null;

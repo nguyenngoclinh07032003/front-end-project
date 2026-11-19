@@ -69,6 +69,7 @@ export function useNotifyAssignmentMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: dispatchService.notifyAssignment,
+    retry: false,
     onSuccess: async () => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),

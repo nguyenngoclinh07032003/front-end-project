@@ -58,7 +58,7 @@ export function AssignDialog({
 }: AssignDialogProps) {
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [note, setNote] = useState('');
-  const [sendNotification, setSendNotification] = useState(true);
+  const [sendNotification, setSendNotification] = useState(false);
 
   // Rank technicians using smart recommender
   const rankedTechnicians = useMemo(() => {
@@ -285,6 +285,7 @@ export function AssignDialog({
           <div className="flex items-center space-x-2 rounded-lg border border-border/60 bg-muted/20 p-2.5">
             <Checkbox
               id="notify-tech"
+              disabled
               checked={sendNotification}
               onCheckedChange={(checked) => setSendNotification(Boolean(checked))}
             />
@@ -293,7 +294,7 @@ export function AssignDialog({
               className="text-xs font-medium cursor-pointer text-foreground flex items-center gap-1.5"
             >
               <Bell className="size-3.5 text-primary" />
-              Tự động gửi thông báo phân công qua App và SMS cho KTV
+              Thông báo App/SMS chưa được tích hợp backend
             </label>
           </div>
         </div>

@@ -13,9 +13,7 @@ import {
   ShieldAlert,
   User,
   Users,
-  Wrench,
-  XCircle,
-} from 'lucide-react';
+  } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
 import { Container } from '@/components/common/container';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +29,7 @@ import {
 } from '@/partials/common/toolbar';
 import { useDailySchedule } from './api/shifts.queries';
 import { ShiftFormDialog } from './components/shift-form-dialog';
-import type { ShiftItem, TechnicianDailySchedule } from './types/shift.types';
+import type { ShiftItem } from './types/shift.types';
 
 const getTodayVnDate = () => {
   const now = new Date();
@@ -42,7 +40,7 @@ const getTodayVnDate = () => {
 };
 
 // Chuyển đổi giờ ISO sang % trên trục 24 giờ (0 - 1440 phút)
-function getTimePosition(isoString: string, targetDate: string) {
+function getTimePosition(isoString: string, _targetDate: string) {
   const d = new Date(isoString);
   const hours = d.getHours();
   const minutes = d.getMinutes();

@@ -1,3 +1,4 @@
+import { ReceiptViewerDialog } from '@/pages/orders/components/receipt-viewer-dialog';
 import { useState, useMemo } from 'react';
 import { Container } from '@/components/common/container';
 import {
@@ -22,7 +23,6 @@ import {
   CheckCircle2,
   XCircle,
   RefreshCw,
-  Search,
   ExternalLink,
 } from 'lucide-react';
 import {
@@ -52,6 +52,7 @@ function formatDateInput(date: Date): string {
 }
 
 export function ReportsPage() {
+  const [receiptId, setReceiptId] = useState<number | null>(null);
   // Default: 30 days ago to today
   const defaultTo = useMemo(() => formatDateInput(new Date()), []);
   const defaultFrom = useMemo(() => {
@@ -459,7 +460,7 @@ export function ReportsPage() {
                     <Button
                       key={v}
                       size="sm"
-                      variant={jobView === v ? 'default' : 'ghost'}
+                      variant={jobView === v ? 'primary' : 'ghost'}
                       onClick={() => {
                         setJobView(v);
                         setJobPage(1);
@@ -568,12 +569,14 @@ export function ReportsPage() {
         </TabsContent>
       </Tabs>
 
+      <ReceiptViewerDialog open={receiptId !== null} attachmentId={receiptId} onOpenChange={(open) => { if (!open) setReceiptId(null); }} />
       {/* Order Detail Modal */}
       {detailOrder && (
         <OrderDetailDialog
           order={detailOrder}
           open={detailOpen}
           onOpenChange={setDetailOpen}
+          onOpenReceiptViewer={setReceiptId}
           onOpenCancel={() => {}}
           onOpenPayment={() => {}}
           onOpenAcceptance={() => {}}

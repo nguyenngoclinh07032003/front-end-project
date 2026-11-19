@@ -30,7 +30,7 @@ import { TechnicianWorkloadList } from './components/technician-workload-list';
 import { isSpecialtyMatchingCategory } from '@/pages/users/utils/specialty-category-mapper';
 import { UnassignedAppointments } from './components/unassigned-appointments';
 import { Appointment, Technician } from './types/dispatch.types';
-import { ShieldAlert, Users, Wrench, Zap } from 'lucide-react';
+import { ShieldAlert, Users, Wrench } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
 import { PERMISSIONS } from '@/config/permissions';
 

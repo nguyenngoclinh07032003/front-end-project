@@ -18,8 +18,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Vite dev server cấu hình cổng 5174. `VITE_APP_NAME`, `VITE_APP_VERSION` và
-`VITE_MENU_API_ENABLED` là cấu hình công khai của browser. Không đặt secret
+Vite dev server cấu hình cổng 5174. `VITE_APP_NAME` và `VITE_APP_VERSION` là cấu hình công khai của browser. Không đặt secret
 trong biến có tiền tố `VITE_`.
 
 ## Build
@@ -53,3 +52,5 @@ npm run docker:deploy
 Không tạo thêm Caddy, không publish port frontend, không chạy migration hay
 script tạo tài khoản khi start container. Các script Supabase/demo cũ chỉ là
 tiện ích của template, không thuộc luồng triển khai HRMSS.
+
+Menu tự gọi GET `/menu` sau đăng nhập. Chỉ HTTP 404/501 sử dụng menu dự phòng đã lọc quyền; danh sách rỗng và lỗi khác không kích hoạt fallback.

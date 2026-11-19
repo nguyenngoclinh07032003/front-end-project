@@ -225,7 +225,7 @@ export function DispatchToolbar({
         {onBatchAutoDispatch && (
           <Button
             size="sm"
-            variant={unassignedCount > 0 ? 'default' : 'outline'}
+            variant={unassignedCount > 0 ? 'primary' : 'outline'}
             className={cn(
               'h-9 text-xs gap-1.5 font-medium transition-all shadow-xs',
               unassignedCount > 0

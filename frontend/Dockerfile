@@ -13,11 +13,9 @@ COPY . .
 ARG VITE_API_URL
 ARG VITE_APP_NAME=HRMSS
 ARG VITE_APP_VERSION=9.5.0
-ARG VITE_MENU_API_ENABLED=false
 ENV VITE_API_URL=${VITE_API_URL} \
     VITE_APP_NAME=${VITE_APP_NAME} \
-    VITE_APP_VERSION=${VITE_APP_VERSION} \
-    VITE_MENU_API_ENABLED=${VITE_MENU_API_ENABLED}
+    VITE_APP_VERSION=${VITE_APP_VERSION}
 RUN node -e "const u = new URL(process.env.VITE_API_URL); if (!['https:', 'http:'].includes(u.protocol) || u.username || u.password) throw new Error('VITE_API_URL must be a public HTTP(S) API URL without credentials');"
 RUN npm run build
 
