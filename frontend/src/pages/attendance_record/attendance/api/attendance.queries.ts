@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type Query } from '@tanstack/react-query';
 import { DEFAULT_QUERY_OPTIONS } from '@/hooks/use-api-query';
 import { queryKeys } from '@/lib/query-keys';
+import type { TodayStatus } from '@/schemas/attendance.schemas';
 import {
   attendanceApi,
   type GetAttendanceRecordsParams,
@@ -10,7 +11,7 @@ import {
  * Today status for current employee (GET /attendance/me/today)
  */
 export function useTodayStatus(options?: {
-  refetchInterval?: number | false | ((query: unknown) => number | false);
+  refetchInterval?: number | false | ((query: Query<TodayStatus, Error>) => number | false);
   enabled?: boolean;
 }) {
   return useQuery({

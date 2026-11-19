@@ -101,7 +101,7 @@ export function AttendancePage() {
   const { data: usersResponse } = useUsers({ type: 'staff', limit: 100 });
   const staffList: StaffUserOption[] = useMemo(() => {
     return (usersResponse?.items || []).map((u) => ({
-      id: u.id,
+      id: Number(u.id),
       fullName: u.fullName,
       employeeCode: u.employeeCode,
       roleCode: u.roles?.[0]?.name,

@@ -21,6 +21,9 @@ const RawMenuNodeBase = z.object({
   collapse_title: z.string().nullish(),
   expandTitle: z.string().nullish(),
   expand_title: z.string().nullish(),
+  permission: z.string().nullish(),
+  permissionId: z.union([z.string(), z.number()]).nullish(),
+  permission_id: z.union([z.string(), z.number()]).nullish(),
 });
 
 export type MenuNode = {
@@ -36,6 +39,8 @@ export type MenuNode = {
   collapse?: boolean;
   collapseTitle?: string;
   expandTitle?: string;
+  permission?: string;
+  permissionId?: number;
   children?: MenuNode[];
 };
 
@@ -54,6 +59,13 @@ export const MenuNodeSchema: z.ZodType<MenuNode, z.ZodTypeDef, unknown> = RawMen
   collapse: Boolean(raw.collapse ?? raw.isCollapse ?? raw.is_collapse),
   collapseTitle: raw.collapseTitle ?? raw.collapse_title ?? undefined,
   expandTitle: raw.expandTitle ?? raw.expand_title ?? undefined,
+  permission: raw.permission ?? undefined,
+  permissionId:
+    raw.permissionId !== null && raw.permissionId !== undefined
+      ? Number(raw.permissionId)
+      : raw.permission_id !== null && raw.permission_id !== undefined
+      ? Number(raw.permission_id)
+      : undefined,
   children: raw.children && raw.children.length > 0 ? raw.children : undefined,
 }));
 

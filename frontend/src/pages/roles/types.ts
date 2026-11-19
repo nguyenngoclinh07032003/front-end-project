@@ -163,8 +163,11 @@ export const PERMISSION_MODULE_MAP: Record<string, string> = {
   'schedule.manage': 'technicians',
 
   // 7. Chấm công
+  'attendance.clock.own': 'attendance',
   'attendance.record.own': 'attendance',
   'attendance.read.all': 'attendance',
+  'attendance.review': 'attendance',
+  'attendance.config.manage': 'attendance',
   'attendance.manage': 'attendance',
 
   // 8. Lương & Phụ cấp
@@ -423,16 +426,28 @@ export const PERMISSION_METADATA: Record<string, PermissionMeta> = {
   },
 
   // --- 6. Chấm công & Điểm danh ---
-  'attendance.record.own': {
+  'attendance.clock.own': {
     title: 'Chấm công cá nhân',
+    description: 'Vào ca và kết thúc ca làm việc hàng ngày (GPS / Ghi chú)',
+  },
+  'attendance.record.own': {
+    title: 'Chấm công cá nhân (cũ)',
     description: 'Điểm danh vào ca và kết thúc ca làm việc hàng ngày',
   },
   'attendance.read.all': {
     title: 'Xem dữ liệu chấm công',
     description: 'Xem lịch sử và bảng tổng hợp chấm công của toàn bộ nhân sự',
   },
+  'attendance.review': {
+    title: 'Duyệt & Xử lý chấm công',
+    description: 'Phê duyệt hoặc từ chối yêu cầu chấm công của nhân viên',
+  },
+  'attendance.config.manage': {
+    title: 'Quản lý ca mẫu văn phòng',
+    description: 'Thêm, sửa, cấu hình các khung ca mẫu văn phòng cố định',
+  },
   'attendance.manage': {
-    title: 'Duyệt & Quản lý chấm công',
+    title: 'Duyệt & Quản lý chấm công (cũ)',
     description: 'Duyệt giải trình đi trễ, về sớm và chỉnh sửa công nhật',
   },
 

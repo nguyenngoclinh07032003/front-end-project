@@ -163,6 +163,12 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
       // 3. Leaf item: kiểm tra theo đường dẫn targetPath đã chuẩn hóa
       const targetPath = resolveMenuPath(item);
 
+      // Quyền cấu hình từ dynamic menu (nếu có)
+      const itemPerm = item.permission;
+      if (itemPerm && !can(itemPerm)) {
+        return false;
+      }
+
       // Yêu cầu dịch vụ: chỉ hiển thị khi có REQUEST_READ_ALL
       if (targetPath === '/admin/orders') {
         return can(PERMISSIONS.REQUEST_READ_ALL);

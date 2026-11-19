@@ -3,7 +3,7 @@ import { type LucideIcon } from 'lucide-react';
 export interface MenuItem {
   key?: string;
   title?: string;
-  icon?: LucideIcon | string | React.ComponentType<any>;
+  icon?: LucideIcon | string | React.ComponentType<unknown>;
   path?: string;
   rootPath?: string;
   childrenIndex?: number;
@@ -17,6 +17,8 @@ export interface MenuItem {
   badgeVariant?: string;
   isExternal?: boolean;
   separator?: boolean;
+  permission?: string;
+  permissionId?: number;
 }
 
 export type MenuConfig = MenuItem[];
