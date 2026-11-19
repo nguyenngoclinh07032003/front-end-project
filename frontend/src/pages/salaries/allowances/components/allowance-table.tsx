@@ -58,8 +58,8 @@ import { AllowanceFormDialog } from './allowance-form-dialog';
 import { AllowanceDeleteDialog } from './allowance-delete-dialog';
 
 export function AllowanceTable() {
-  const { isAdmin } = useAuth();
-  const canManage = isAdmin;
+  const { can } = useAuth();
+  const canManage = can('salary.config.manage');
 
   // Filters state
   const [asOf, setAsOf] = useState<string>(getTodayIsoDate());

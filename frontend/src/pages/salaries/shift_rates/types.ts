@@ -17,6 +17,11 @@ export interface ShiftRateCurrentRow {
   user: SalaryUser;
   weekday: ShiftRateItem | null;
   sunday: ShiftRateItem | null;
+  effective?: {
+    weekday: number | null;
+    sunday: number | null;
+    source: 'USER' | 'POSITION' | 'NONE';
+  };
 }
 
 export interface CreateShiftRateDto {

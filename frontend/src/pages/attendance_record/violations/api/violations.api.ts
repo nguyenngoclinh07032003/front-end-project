@@ -1,4 +1,4 @@
-import { api } from '@/lib/axios.config';
+import { hrmss } from '@/lib/axios.config';
 import type {
   CreateViolationDto,
   UpdateViolationDto,
@@ -7,7 +7,7 @@ import type {
   ViolationsResponse,
 } from '../types';
 
-/** 'all' = admin list (/violations), 'me' = current user's own list (/violations/me, no permission needed) */
+/** 'all' = admin list (/violations), 'me' = current user's own list (/violations/me) */
 export type ViolationScope = 'all' | 'me';
 
 /**
@@ -20,19 +20,19 @@ export const violationsApi = {
     params: ViolationFilterParams,
     signal?: AbortSignal,
   ) =>
-    api.get<ViolationsResponse>(
+    hrmss.get<ViolationsResponse>(
       scope === 'all' ? '/violations' : '/violations/me',
       { params, signal },
     ),
 
   /** Note: never send `recordedBy` — server derives it from the token */
   create: (dto: CreateViolationDto) =>
-    api.post<ViolationItem>('/violations', dto),
+    hrmss.post<ViolationItem>('/violations', dto),
 
   /** Note: `userId` is rejected by backend (400); send only changed fields */
   update: (id: number, dto: UpdateViolationDto) =>
-    api.patch<ViolationItem>(`/violations/${id}`, dto),
+    hrmss.patch<ViolationItem>(`/violations/${id}`, dto),
 
-  /** 204 No Content */
-  remove: (id: number) => api.delete<void>(`/violations/${id}`),
+  /** 200/204 No Content */
+  remove: (id: number) => hrmss.delete<null>(`/violations/${id}`),
 };

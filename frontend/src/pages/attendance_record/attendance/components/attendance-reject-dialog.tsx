@@ -18,7 +18,8 @@ import { useRejectShift } from '../api';
 
 interface TargetShiftInfo {
   attendanceId: number;
-  shiftId: number;
+  entryId?: number;
+  shiftId?: number;
   shiftName: string;
   shiftCode: string;
   employeeName: string;
@@ -58,10 +59,10 @@ export function AttendanceRejectDialog({ target, open, onOpenChange, onSuccess }
     }
 
     try {
-      // POST /attendance/:id/shifts/:shiftId/reject
+      // POST /attendance/:id/shifts/:entryId/reject
       await rejectMutation.mutateAsync({
         attendanceId: target.attendanceId,
-        shiftId: target.shiftId,
+        entryId: target.entryId ?? target.shiftId!,
         reason: reason.trim(),
       });
 

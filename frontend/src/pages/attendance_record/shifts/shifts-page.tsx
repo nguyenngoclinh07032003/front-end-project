@@ -6,13 +6,13 @@ import {
   ToolbarDescription,
 } from '@/partials/common/toolbar';
 import { useAuth } from '@/auth/context/auth-context';
-import { ShieldAlert } from 'lucide-react';
+import { Info, ShieldAlert } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { ShiftTable } from './components/shift-table';
 
 export function ShiftsPage() {
-  const { can, isAdmin, hasRole } = useAuth();
-  const canViewShifts = can('attendance.config.manage') || hasRole('admin') || isAdmin;
+  const { can } = useAuth();
+  const canViewShifts = can('attendance.config.manage');
 
   if (!canViewShifts) {
     return (
@@ -35,8 +35,7 @@ export function ShiftsPage() {
               Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Bạn không có quyền (<code>shifts:view</code>) để xem danh mục ca làm
-              việc. Vui lòng liên hệ quản trị viên hệ thống để được cấp quyền.
+              Bạn không có quyền (<code>attendance.config.manage</code>) để xem danh mục ca làm việc.
             </p>
           </CardContent>
         </Card>
@@ -54,6 +53,12 @@ export function ShiftsPage() {
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>
+
+      {/* Note about technician shifts */}
+      <div className="p-3 rounded-lg border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs flex items-center gap-2">
+        <Info className="size-4 shrink-0" />
+        <span>Ca của thợ do điều phối xếp tại Điều phối & Lịch hẹn, không tạo ở đây.</span>
+      </div>
 
       <ShiftTable />
     </Container>

@@ -58,8 +58,8 @@ import { ShiftRateFormDialog } from './shift-rate-form-dialog';
 import { ShiftRateDeleteDialog } from './shift-rate-delete-dialog';
 
 export function ShiftRateTable() {
-  const { isAdmin } = useAuth();
-  const canManage = isAdmin;
+  const { can } = useAuth();
+  const canManage = can('salary.config.manage');
 
   // Filters state
   const [asOf, setAsOf] = useState<string>(getTodayIsoDate());
@@ -523,10 +523,15 @@ export function ShiftRateTable() {
                               {row.user.fullName.charAt(0)}
                             </div>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="font-semibold text-foreground truncate">
                                   {row.user.fullName}
                                 </span>
+                                {row.user.positionName && (
+                                  <Badge variant="outline" size="xs" className="text-[10px] bg-primary/5 text-primary border-primary/20">
+                                    {row.user.positionName}
+                                  </Badge>
+                                )}
                                 {isUserInactive && (
                                   <Badge
                                     variant="outline"
@@ -548,13 +553,22 @@ export function ShiftRateTable() {
                           {weekday ? (
                             <div className="flex flex-col items-center">
                               <span className="font-mono font-bold text-foreground text-xs">
-                                {formatVndCurrency(weekday.ratePerCa)}/ca
+                                {formatVndCurrency(typeof weekday === 'object' ? weekday.ratePerCa : weekday)}/ca
                               </span>
-                              {weekday.note && (
+                              {typeof weekday === 'object' && weekday.note && (
                                 <span className="text-[10px] text-muted-foreground truncate max-w-[150px]" title={weekday.note}>
                                   {weekday.note}
                                 </span>
                               )}
+                            </div>
+                          ) : row.effective?.weekday != null ? (
+                            <div className="flex flex-col items-center">
+                              <span className="font-mono text-muted-foreground text-xs">
+                                {formatVndCurrency(row.effective.weekday)}/ca
+                              </span>
+                              <span className="text-[9px] text-muted-foreground italic">
+                                (theo chức vụ)
+                              </span>
                             </div>
                           ) : (
                             <Badge
@@ -571,13 +585,22 @@ export function ShiftRateTable() {
                           {sunday ? (
                             <div className="flex flex-col items-center">
                               <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-xs">
-                                {formatVndCurrency(sunday.ratePerCa)}/ca
+                                {formatVndCurrency(typeof sunday === 'object' ? sunday.ratePerCa : sunday)}/ca
                               </span>
-                              {sunday.note && (
+                              {typeof sunday === 'object' && sunday.note && (
                                 <span className="text-[10px] text-muted-foreground truncate max-w-[150px]" title={sunday.note}>
                                   {sunday.note}
                                 </span>
                               )}
+                            </div>
+                          ) : row.effective?.sunday != null ? (
+                            <div className="flex flex-col items-center">
+                              <span className="font-mono text-muted-foreground text-xs">
+                                {formatVndCurrency(row.effective.sunday)}/ca
+                              </span>
+                              <span className="text-[9px] text-muted-foreground italic">
+                                (theo chức vụ)
+                              </span>
                             </div>
                           ) : (
                             <Badge

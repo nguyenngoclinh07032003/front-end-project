@@ -11,8 +11,8 @@ import { ShieldAlert } from 'lucide-react';
 import { AttendanceBonusTable } from './components/attendance-bonus-table';
 
 export function AttendanceBonusPage() {
-  const { isAdmin } = useAuth();
-  const canView = isAdmin;
+  const { can } = useAuth();
+  const canView = can('salary.config.read');
 
   if (!canView) {
     return (
@@ -35,7 +35,7 @@ export function AttendanceBonusPage() {
               Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Bạn không có quyền (<code>attendance_config:view</code>) để xem danh
+              Bạn không có quyền (<code>salary.config.read</code>) để xem danh
               sách ngoại lệ mức thưởng chuyên cần riêng. Vui lòng liên hệ Quản trị viên
               để được cấp quyền.
             </p>

@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-table';
 import {
   AlertTriangle,
+  CheckSquare,
   KeyRound,
   Loader2,
   Mail,
@@ -456,25 +457,10 @@ export function UserTable() {
     [currentUserId],
   );
 
-  const [showSelection, setShowSelection] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('users_show_selection');
-      return saved !== null ? saved === 'true' : false;
-    } catch {
-      return false;
-    }
-  });
+  const [showSelection, setShowSelection] = useState<boolean>(false);
 
   function toggleShowSelection(value?: boolean) {
-    setShowSelection((prev) => {
-      const next = typeof value === 'boolean' ? value : !prev;
-      try {
-        localStorage.setItem('users_show_selection', String(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
+    setShowSelection((prev) => (typeof value === 'boolean' ? value : !prev));
   }
 
   const bulkFilters = { ...queryParams, page: undefined, limit: undefined };
@@ -491,9 +477,22 @@ export function UserTable() {
     showSelection,
     toggleShowSelection,
   );
-  const columns = canUpdate
-    ? [bulkSelection.column, ...baseColumns]
-    : baseColumns;
+
+  const handleToggleSelectAll = () => {
+    if (!showSelection) {
+      setShowSelection(true);
+      const selectableRows = items.filter(bulkSelection.selectable);
+      bulkSelection.replace(selectableRows);
+    } else {
+      bulkSelection.replace([]);
+      setShowSelection(false);
+    }
+  };
+
+  const columns =
+    canUpdate && showSelection
+      ? [bulkSelection.column, ...baseColumns]
+      : baseColumns;
   const table = useReactTable<any>({
     columns,
     data: items,
@@ -521,7 +520,7 @@ export function UserTable() {
       <EmployeeTableSkeleton
         table={table}
         canCreate={canCreate}
-        showBulkActions={canUpdate && (showSelection || bulkSelection.selected.size > 0)}
+        canUpdate={canUpdate}
         showResetFilters={Boolean(hasActiveFilters)}
       />
     );
@@ -658,6 +657,30 @@ export function UserTable() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            {canUpdate && (
+              <Button
+                variant={showSelection ? 'secondary' : 'outline'}
+                onClick={handleToggleSelectAll}
+                disabled={isTableLoading || items.length === 0}
+                title={
+                  showSelection
+                    ? 'Bỏ chọn tất cả và ẩn cột tích'
+                    : 'Chọn tất cả nhân viên trên trang để hiện cột tích'
+                }
+              >
+                {showSelection ? (
+                  <>
+                    <X className="size-4" />
+                    Bỏ chọn tất cả
+                  </>
+                ) : (
+                  <>
+                    <CheckSquare className="size-4" />
+                    Chọn tất cả
+                  </>
+                )}
+              </Button>
+            )}
             <Button
               variant="outline"
               onClick={() => void refetch()}
@@ -683,7 +706,7 @@ export function UserTable() {
         </div>
 
         {/* DataGrid Table */}
-        {canUpdate && (showSelection || bulkSelection.selected.size > 0) && (
+        {canUpdate && showSelection && (
           <UserBulkActions
             selection={bulkSelection}
             fetchPage={(page) =>
@@ -693,6 +716,10 @@ export function UserTable() {
             loading={isFetching}
             currentUserId={currentUserId}
             accept={isEmployee}
+            onClose={() => {
+              bulkSelection.replace([]);
+              setShowSelection(false);
+            }}
           />
         )}
         <CardTable>

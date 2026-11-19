@@ -26,8 +26,16 @@ export const PERMISSIONS = {
   REPORT_READ: 'report.read',
   ATTENDANCE_CLOCK_OWN: 'attendance.clock.own',
   ATTENDANCE_READ_ALL: 'attendance.read.all',
+  ATTENDANCE_MANAGE: 'attendance.manage',
   ATTENDANCE_REVIEW: 'attendance.review',
   ATTENDANCE_CONFIG_MANAGE: 'attendance.config.manage',
+  VIOLATION_READ: 'violation.read',
+  VIOLATION_MANAGE: 'violation.manage',
+  SALARY_CONFIG_READ: 'salary.config.read',
+  SALARY_CONFIG_MANAGE: 'salary.config.manage',
+  PAYROLL_READ: 'payroll.read',
+  PAYROLL_MANAGE: 'payroll.manage',
+  PAYROLL_UNLOCK: 'payroll.unlock',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

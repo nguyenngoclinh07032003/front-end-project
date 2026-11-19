@@ -46,8 +46,8 @@ import { ShiftStatusDialog } from './shift-status-dialog';
 import { useShifts } from '../api';
 
 export function ShiftTable() {
-  const { can, isAdmin, hasRole } = useAuth();
-  const canManage = can('attendance.config.manage') || hasRole('admin') || isAdmin;
+  const { can } = useAuth();
+  const canManage = can('attendance.config.manage');
 
   // Dialog States
   const [formShift, setFormShift] = useState<Shift | null>(null);

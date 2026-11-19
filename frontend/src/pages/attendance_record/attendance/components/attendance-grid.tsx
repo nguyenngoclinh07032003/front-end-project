@@ -39,10 +39,10 @@ interface Props {
 
 export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActive }: Props) {
   const navigate = useNavigate();
-  const { user: _currentUser, can, isAdmin, hasRole } = useAuth();
+  const { user: _currentUser, can } = useAuth();
 
-  const canRecord = can('attendance.review') || hasRole('admin') || isAdmin;
-  const canApprove = can('attendance.review') || hasRole('admin') || isAdmin;
+  const canManage = can('attendance.manage');
+  const canApprove = can('attendance.review');
 
   // Effective mode: personal attendance (/attendance/me) vs company-wide (/attendance)
   const isMeMode = mode === 'me';
@@ -188,7 +188,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
     return gridData.rows.filter(
       (r) =>
         r.user.fullName.toLowerCase().includes(q) ||
-        r.user.username.toLowerCase().includes(q) ||
+        (r.user.username && r.user.username.toLowerCase().includes(q)) ||
         (r.user.employeeCode && r.user.employeeCode.toLowerCase().includes(q)),
     );
   }, [gridData.rows, search]);
@@ -267,7 +267,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
               </Button>
 
               {/* Record Shift Button (attendance:manage) - Only on company grid */}
-              {!isMeMode && canRecord && (
+              {!isMeMode && canManage && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -322,7 +322,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                 </div>
 
                 {/* Include Inactive Toggle */}
-                {canRecord && (
+                {canManage && (
                   <label className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none">
                     <input
                       type="checkbox"
@@ -462,7 +462,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                         <td className="py-2.5 px-3 min-w-[190px] border-e border-border sticky left-0 bg-background z-10 shadow-xs">
                           <div className="flex items-center gap-2.5">
                             <div className="size-7 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center shrink-0">
-                              {row.user.fullName.charAt(0) || row.user.username.charAt(0)}
+                              {row.user.fullName.charAt(0) || (row.user.username ? row.user.username.charAt(0) : 'U')}
                             </div>
                             <div className="flex flex-col min-w-0">
                               <span
@@ -472,8 +472,10 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                                 {row.user.fullName}
                               </span>
                               <span className="text-[10px] text-muted-foreground font-mono truncate">
-                                {row.user.employeeCode ? `${row.user.employeeCode} · ` : ''}@
-                                {row.user.username}
+                                {row.user.positionName ? (
+                                  <span className="text-primary font-sans font-medium">{row.user.positionName} · </span>
+                                ) : null}
+                                {row.user.employeeCode ? `${row.user.employeeCode}` : row.user.username ? `@${row.user.username}` : ''}
                               </span>
                             </div>
                           </div>
@@ -522,18 +524,22 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                                     {shifts.map((s) => {
                                       const isApproved = s.status === 'approved';
                                       const isPending = s.status === 'pending';
+                                      const isOutside = Boolean(s.checkIn?.outsideOfficeArea);
+                                      const entryId = s.entryId ?? s.shiftId!;
 
                                       return (
                                         <span
-                                          key={s.shiftId}
-                                          className={`text-[9px] font-mono px-1 py-0.2 rounded font-semibold transition-all ${
+                                          key={entryId}
+                                          className={`text-[9px] font-mono px-1 py-0.2 rounded font-semibold transition-all inline-flex items-center gap-0.5 ${
                                             isApproved
                                               ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
                                               : isPending
                                                 ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40'
                                                 : 'bg-destructive/15 text-destructive line-through border border-destructive/20'
                                           }`}
-                                          title={`Ca ${s.shiftName} (${s.shiftCode}): ${
+                                          title={`Ca ${s.shiftName} (${s.shiftCode}): ${s.startTime} → ${s.endTime}${
+                                            isOutside ? ' [Ngoài VP]' : ''
+                                          } — ${
                                             isApproved
                                               ? 'Đã duyệt'
                                               : isPending
@@ -541,7 +547,10 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                                                 : `Từ chối: ${s.rejectReason || ''}`
                                           }`}
                                         >
-                                          {s.shiftCode}
+                                          {isOutside && (
+                                            <span className="size-1 rounded-full bg-amber-500 shrink-0 inline-block" />
+                                          )}
+                                          <span>{s.shiftCode}</span>
                                         </span>
                                       );
                                     })}
@@ -614,7 +623,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
             dateStr={cellDialogData.dateStr}
             userName={cellDialogData.userName}
             userId={cellDialogData.userId}
-            canManage={canRecord}
+            canManage={canManage}
             canApprove={canApprove}
             onSuccess={() => setCellDialogData(null)}
             onOpenAddShift={() => {

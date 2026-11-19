@@ -31,7 +31,8 @@ export function ViolationDeleteDialog({
       successMessage={`Đã xóa vi phạm của nhân viên "${violation.user.fullName}" thành công.`}
       notFoundMessage="Bản ghi vi phạm không tồn tại hoặc đã bị xóa trước đó."
       errorMessages={{
-        403: 'Bạn không có quyền (violations:manage) để xóa bản ghi vi phạm.',
+        403: 'Bạn không có quyền (violation.manage) để xóa bản ghi vi phạm.',
+        422: 'Vi phạm thuộc kỳ đã chốt lương, không thể xóa.',
       }}
       onSuccess={onSuccess}
     >

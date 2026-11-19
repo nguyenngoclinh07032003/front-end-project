@@ -8,8 +8,10 @@ import {
   AttendancePage,
   MyAttendancePage,
 } from '@/pages/attendance_record/attendance';
-import { ShiftTemplatesPage } from '@/pages/attendance_record/shift_templates';
-import { ComingSoonPage } from '@/pages/coming-soon';
+import { ShiftsPage } from '@/pages/attendance_record/shifts';
+import { ViolationsPage } from '@/pages/attendance_record/violations';
+import { SalaryConfigPage } from '@/pages/salaries';
+import { PayrollPage } from '@/pages/payroll';
 import { ShopCustomersPage } from '@/pages/customers';
 import { AdminCustomersPage } from '@/pages/customers/admin-customers-page';
 import { Dashboards } from '@/pages/dashboards';
@@ -298,108 +300,94 @@ export function AppRoutingSetup() {
               path="/attendance/approvals"
               element={<Navigate to="/attendance?tab=approvals" replace />}
             />
-            {/* SHIFT TEMPLATES (CA MẪU VĂN PHÒNG) */}
-            <Route
-              path="/attendance/shift-templates"
-              element={<ShiftTemplatesPage />}
-            />
+            {/* SHIFTS (CA LÀM VIỆC VĂN PHÒNG) */}
             <Route
               path="/attendance/shifts"
-              element={<Navigate to="/attendance/shift-templates" replace />}
+              element={
+                <RequirePermission code={PERMISSIONS.ATTENDANCE_CONFIG_MANAGE}>
+                  <ShiftsPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/attendance/shift-templates"
+              element={<Navigate to="/attendance/shifts" replace />}
             />
             <Route
               path="/shifts"
-              element={<Navigate to="/attendance/shift-templates" replace />}
+              element={<Navigate to="/attendance/shifts" replace />}
             />
 
-            {/* ATTENDANCE PERIODS (KỲ TÍNH LƯƠNG - COMING SOON) */}
+            {/* ATTENDANCE PERIODS (KỲ TÍNH LƯƠNG - REDIRECT TO SALARY CONFIG) */}
             <Route
               path="/attendance/periods"
-              element={
-                <ComingSoonPage
-                  title="Kỳ tính lương"
-                  description="Tính năng kỳ tính lương và chốt công đang được phát triển theo lộ trình backend."
-                />
-              }
+              element={<Navigate to="/salaries/config" replace />}
             />
             <Route
               path="/periods"
-              element={
-                <ComingSoonPage
-                  title="Kỳ tính lương"
-                  description="Tính năng kỳ tính lương và chốt công đang được phát triển theo lộ trình backend."
-                />
-              }
+              element={<Navigate to="/salaries/config" replace />}
             />
 
-            {/* VIOLATIONS (VI PHẠM & TIỀN PHẠT - COMING SOON) */}
-            <Route
-              path="/violations/me"
-              element={
-                <ComingSoonPage
-                  title="Vi phạm cá nhân"
-                  description="Tính năng theo dõi vi phạm đang được phát triển theo lộ trình backend."
-                />
-              }
-            />
+            {/* VIOLATIONS (VI PHẠM & TIỀN PHẠT) */}
             <Route
               path="/violations"
               element={
-                <ComingSoonPage
-                  title="Quản lý vi phạm"
-                  description="Tính năng theo dõi vi phạm đang được phát triển theo lộ trình backend."
-                />
+                <RequirePermission
+                  anyOf={[
+                    PERMISSIONS.ATTENDANCE_CLOCK_OWN,
+                    PERMISSIONS.VIOLATION_READ,
+                  ]}
+                >
+                  <ViolationsPage />
+                </RequirePermission>
               }
+            />
+            <Route
+              path="/violations/me"
+              element={<Navigate to="/violations?tab=me" replace />}
             />
             <Route
               path="/attendance/violations"
-              element={
-                <ComingSoonPage
-                  title="Quản lý vi phạm"
-                  description="Tính năng theo dõi vi phạm đang được phát triển theo lộ trình backend."
-                />
-              }
+              element={<Navigate to="/violations" replace />}
             />
 
-            {/* SALARIES CONFIG (CẤU HÌNH LƯƠNG - COMING SOON) */}
-            {/* TODO(payroll): bật lại khi có docs/FE_HANDOFF_PAYROLL.md */}
+            {/* SALARIES CONFIG (CẤU HÌNH LƯƠNG) */}
             <Route
               path="/salaries/config/*"
               element={
-                <ComingSoonPage
-                  title="Cấu hình lương"
-                  description="Hệ thống chính sách và cấu hình lương đang được xây dựng theo hợp đồng backend HRMSS mới."
-                />
+                <RequirePermission code={PERMISSIONS.SALARY_CONFIG_READ}>
+                  <SalaryConfigPage />
+                </RequirePermission>
               }
             />
             <Route
               path="/salaries/config"
               element={
-                <ComingSoonPage
-                  title="Cấu hình lương"
-                  description="Hệ thống chính sách và cấu hình lương đang được xây dựng theo hợp đồng backend HRMSS mới."
-                />
+                <RequirePermission code={PERMISSIONS.SALARY_CONFIG_READ}>
+                  <SalaryConfigPage />
+                </RequirePermission>
               }
             />
+            <Route
+              path="/salaries"
+              element={<Navigate to="/salaries/config" replace />}
+            />
 
-            {/* PAYROLL (BẢNG LƯƠNG TOÀN CÔNG TY - COMING SOON) */}
-            {/* TODO(payroll): bật lại khi có docs/FE_HANDOFF_PAYROLL.md */}
+            {/* PAYROLL (BẢNG LƯƠNG TOÀN CÔNG TY) */}
             <Route
               path="/payroll"
               element={
-                <ComingSoonPage
-                  title="Bảng tính lương"
-                  description="Tính năng tính và chốt bảng lương đang được xây dựng theo hợp đồng backend HRMSS mới."
-                />
+                <RequirePermission code={PERMISSIONS.PAYROLL_READ}>
+                  <PayrollPage />
+                </RequirePermission>
               }
             />
             <Route
               path="/payroll/*"
               element={
-                <ComingSoonPage
-                  title="Bảng tính lương"
-                  description="Tính năng tính và chốt bảng lương đang được xây dựng theo hợp đồng backend HRMSS mới."
-                />
+                <RequirePermission code={PERMISSIONS.PAYROLL_READ}>
+                  <PayrollPage />
+                </RequirePermission>
               }
             />
             {/* USER PROFILE ROUTES */}

@@ -1,5 +1,8 @@
 export interface DayShift {
-  shiftId: number;
+  entryId: number;
+  type?: 'CATALOG' | 'TECHNICIAN_SHIFT';
+  shiftId: number | null;
+  technicianShiftId?: number | null;
   shiftCode: string;
   shiftName: string;
   startTime: string; // 'HH:mm'
@@ -7,16 +10,16 @@ export interface DayShift {
   source: 'self' | 'manager' | 'system';
   status: 'pending' | 'approved' | 'rejected';
   checkedInAt: string | null; // ISO string or null for manager
-  recordedBy?: {
-    id: number;
-    username: string;
-    fullName: string;
+  recordedBy?: any;
+  checkIn?: {
+    latitude: number;
+    longitude: number;
+    accuracyM?: number | null;
+    distanceM?: number | null;
+    outsideOfficeArea: boolean;
+    note?: string | null;
   } | null;
-  approvedBy?: {
-    id: number;
-    username: string;
-    fullName: string;
-  } | null;
+  approvedBy?: any;
   approvedAt?: string | null;
   rejectReason?: string | null;
 }
@@ -42,9 +45,11 @@ export interface AttendanceSummary {
 export interface AttendanceRow {
   user: {
     id: number;
-    username: string;
+    username?: string;
     fullName: string;
     employeeCode?: string | null;
+    roleCode?: string;
+    positionName?: string | null;
   };
   days: AttendanceDay[];
   summary: AttendanceSummary;
@@ -60,25 +65,43 @@ export interface AttendanceGridResponse {
 
 export interface PendingApprovalItem {
   attendanceId: number;
+  entryId: number;
   date: string;
   dayType: 'weekday' | 'sunday';
   user: {
     id: number;
-    username: string;
+    username?: string;
     fullName: string;
     employeeCode?: string | null;
+    roleCode?: string;
+    positionName?: string | null;
   };
   shift: DayShift;
+  source?: 'self' | 'manager' | 'system';
+  checkIn?: {
+    latitude: number;
+    longitude: number;
+    accuracyM?: number | null;
+    distanceM?: number | null;
+    outsideOfficeArea: boolean;
+    note?: string | null;
+  } | null;
 }
 
 export interface CheckInDto {
-  shiftId: number;
+  shiftId?: number;
+  technicianShiftId?: number;
+  latitude: number;
+  longitude: number;
+  accuracyM?: number;
+  note?: string;
 }
 
 export interface RecordAttendanceDto {
   userId: number;
   workDate: string; // 'YYYY-MM-DD'
-  shiftIds: number[];
+  shiftIds?: number[];
+  technicianShiftIds?: number[];
   note?: string;
 }
 

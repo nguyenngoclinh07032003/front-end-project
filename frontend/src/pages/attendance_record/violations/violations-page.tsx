@@ -14,31 +14,32 @@ import { Building2, Plus, User } from 'lucide-react';
 import { ViolationsTable } from './components/violations-table';
 import { ViolationFormDialog } from './components/violation-form-dialog';
 
-export type ViolationTab = 'me' | 'company';
+export type ViolationTab = 'company' | 'me';
 
 /**
  * "Vi phạm" — mounted at `/violations`.
  * Unified page providing:
- * 1. "Vi phạm của tôi" (`me`): accessible to ALL employees without special permissions.
- * 2. "Toàn công ty" (`company`): requires `violations:view` permission (or admin).
- *
- * If a user lacks company view permission, the company tab is hidden and they only see their own violations.
+ * 1. "Toàn công ty" (`company`): requires `violation.read`.
+ * 2. "Vi phạm của tôi" (`me`): requires `attendance.clock.own`.
  */
 export function ViolationsPage() {
-  const { can, isAdmin, hasRole } = useAuth();
+  const { can } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const canViewAll = can('attendance.read.all') || hasRole('admin') || isAdmin;
-  const canManage = can('attendance.review') || hasRole('admin') || isAdmin;
+  const canViewAll = can('violation.read');
+  const canClockOwn = can('attendance.clock.own');
+  const canManage = can('violation.manage');
 
   const availableTabs = useMemo(() => {
     const tabs: { id: ViolationTab; label: string; icon: typeof Building2 }[] = [];
     if (canViewAll) {
       tabs.push({ id: 'company', label: 'Toàn công ty', icon: Building2 });
     }
-    tabs.push({ id: 'me', label: 'Vi phạm của tôi', icon: User });
+    if (canClockOwn) {
+      tabs.push({ id: 'me', label: 'Vi phạm của tôi', icon: User });
+    }
     return tabs;
-  }, [canViewAll]);
+  }, [canViewAll, canClockOwn]);
 
   const paramTab = searchParams.get('tab');
 
@@ -46,7 +47,6 @@ export function ViolationsPage() {
     if (requested && availableTabs.some((t) => t.id === requested)) {
       return requested as ViolationTab;
     }
-    // Always default to the first tab (e.g. 'me' - Vi phạm của tôi)
     return availableTabs[0]?.id || 'me';
   };
 
@@ -87,7 +87,7 @@ export function ViolationsPage() {
           <ToolbarDescription>{pageDescription}</ToolbarDescription>
         </ToolbarHeading>
 
-        {/* Create Violation Action in Toolbar (if manager/admin) */}
+        {/* Create Violation Action in Toolbar */}
         {canManage && activeTab === 'company' && (
           <div className="flex items-center gap-2">
             <Button
@@ -102,7 +102,7 @@ export function ViolationsPage() {
         )}
       </Toolbar>
 
-      {/* If user has access to more than 1 tab, render Tabs wrapper */}
+      {/* Tabs list if multiple tabs available */}
       {availableTabs.length > 1 ? (
         <Tabs
           value={activeTab}
@@ -125,30 +125,48 @@ export function ViolationsPage() {
             })}
           </TabsList>
 
-          <TabsContent value="me" className="m-0 focus-visible:outline-none">
-            <ViolationsTable mode="me" />
-          </TabsContent>
-
           {canViewAll && (
             <TabsContent value="company" className="m-0 focus-visible:outline-none">
               <ViolationsTable
-                mode="all"
-                onAddViolation={() => setIsCreateOpen(true)}
+                scope="all"
+                onOpenCreate={() => setIsCreateOpen(true)}
+                isActive={activeTab === 'company'}
+              />
+            </TabsContent>
+          )}
+
+          {canClockOwn && (
+            <TabsContent value="me" className="m-0 focus-visible:outline-none">
+              <ViolationsTable
+                scope="me"
+                isActive={activeTab === 'me'}
               />
             </TabsContent>
           )}
         </Tabs>
-      ) : (
-        /* Only personal mode available */
-        <ViolationsTable mode="me" />
-      )}
+      ) : availableTabs.length === 1 ? (
+        availableTabs[0].id === 'company' ? (
+          <ViolationsTable
+            scope="all"
+            onOpenCreate={() => setIsCreateOpen(true)}
+            isActive={true}
+          />
+        ) : (
+          <ViolationsTable
+            scope="me"
+            isActive={true}
+          />
+        )
+      ) : null}
 
-      {/* Create Violation Form Dialog */}
-      <ViolationFormDialog
-        open={isCreateOpen}
-        onOpenChange={setIsCreateOpen}
-        violation={null}
-      />
+      {/* Global Create Dialog */}
+      {canManage && (
+        <ViolationFormDialog
+          open={isCreateOpen}
+          onOpenChange={setIsCreateOpen}
+          violation={null}
+        />
+      )}
     </Container>
   );
 }

@@ -14,6 +14,10 @@ export interface AllowanceCurrentRow {
   user: SalaryUser;
   current: AllowanceItem | null;
   historyCount?: number;
+  effective?: {
+    value: number | null;
+    source: 'USER' | 'POSITION' | 'NONE';
+  };
 }
 
 export interface CreateAllowanceDto {

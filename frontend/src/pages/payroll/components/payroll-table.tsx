@@ -113,8 +113,13 @@ export function PayrollTable({
                 )}
 
                 {/* Nhân sự */}
-                <th className="py-3 px-4 min-w-[200px] border-r border-border/40">
+                <th className="py-3 px-4 min-w-[180px] border-r border-border/40">
                   Nhân viên
+                </th>
+
+                {/* Chức vụ */}
+                <th className="py-3 px-3 min-w-[130px] border-r border-border/40">
+                  Chức vụ
                 </th>
 
                 {/* Ngày thường */}
@@ -256,6 +261,23 @@ export function PayrollTable({
                       </div>
                     </td>
 
+                    {/* Chức vụ */}
+                    <td className="py-3 px-3 border-r border-border/40">
+                      {row.position ? (
+                        <Badge
+                          variant="outline"
+                          size="xs"
+                          className="font-medium text-[11px] bg-primary/5 text-primary border-primary/20"
+                        >
+                          {row.position.name}
+                        </Badge>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground italic">
+                          Chưa có
+                        </span>
+                      )}
+                    </td>
+
                     {/* Ca thường (Số ca + Đơn giá + Thành tiền) */}
                     <td className="py-3 px-3 text-right">
                       <div className="flex flex-col items-end">
@@ -263,8 +285,13 @@ export function PayrollTable({
                           {formatShifts(row.totalWeekdayShifts)}
                         </span>
                         {isPreviewRow && (
-                          <span className="text-[10px] text-muted-foreground font-mono">
-                            × {formatVnd((row as PayrollPreviewRow).weekdayRate)}
+                          <span className="text-[10px] text-muted-foreground font-mono flex items-center justify-end gap-1">
+                            <span>× {formatVnd((row as PayrollPreviewRow).weekdayRate)}</span>
+                            {(row as PayrollPreviewRow).rateSource?.weekday && (
+                              <span className="text-[9px] italic">
+                                ({(row as PayrollPreviewRow).rateSource?.weekday === 'USER' ? 'mức riêng' : (row as PayrollPreviewRow).rateSource?.weekday === 'POSITION' ? 'theo chức vụ' : ''})
+                              </span>
+                            )}
                           </span>
                         )}
                         <span className="text-[11px] font-mono text-foreground/80">
@@ -280,8 +307,13 @@ export function PayrollTable({
                           {formatShifts(row.totalSundayShifts)}
                         </span>
                         {isPreviewRow && (
-                          <span className="text-[10px] text-muted-foreground font-mono">
-                            × {formatVnd((row as PayrollPreviewRow).sundayRate)}
+                          <span className="text-[10px] text-muted-foreground font-mono flex items-center justify-end gap-1">
+                            <span>× {formatVnd((row as PayrollPreviewRow).sundayRate)}</span>
+                            {(row as PayrollPreviewRow).rateSource?.sunday && (
+                              <span className="text-[9px] italic">
+                                ({(row as PayrollPreviewRow).rateSource?.sunday === 'USER' ? 'mức riêng' : (row as PayrollPreviewRow).rateSource?.sunday === 'POSITION' ? 'theo chức vụ' : ''})
+                              </span>
+                            )}
                           </span>
                         )}
                         <span className="text-[11px] font-mono text-foreground/80">
@@ -568,6 +600,7 @@ export function PayrollTable({
                 <td className="py-3.5 px-4 border-r border-border/40">
                   TỔNG CỘNG ({columnTotals.count} người)
                 </td>
+                <td className="py-3.5 px-3 border-r border-border/40"></td>
                 <td className="py-3.5 px-3 text-right font-mono">
                   {formatShifts(columnTotals.totalWeekdayShifts)}
                 </td>

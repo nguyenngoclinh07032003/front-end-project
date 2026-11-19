@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Lock, Unlock, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { queryKeys } from '@/lib/query-keys';
 import { Button } from '@/components/ui/button';
@@ -39,11 +40,10 @@ export function useUserBulkSelection(
       state.scope === scope ? state.items : new Map<string, UserListItem>(),
     [state, scope],
   );
-  const selectable = (user: UserListItem) =>
+  const selectable = (user: { id: string | number }) =>
     enabled &&
-    currentUserId != null &&
-    String(user.id) !== String(currentUserId);
-  function replace(items: UserListItem[]) {
+    (currentUserId == null || String(user.id) !== String(currentUserId));
+  function replace(items: any[]) {
     setState({
       scope,
       items: new Map(
@@ -107,7 +107,10 @@ export function useUserBulkSelection(
                   size="icon"
                   className="size-5 p-0 text-muted-foreground hover:text-foreground"
                   title="Ẩn cột tích chọn"
-                  onClick={() => toggleShowSelection(false)}
+                  onClick={() => {
+                    replace([]);
+                    toggleShowSelection(false);
+                  }}
                 >
                   <ChevronLeft className="size-3.5" />
                 </Button>
@@ -174,7 +177,7 @@ export function useUserBulkSelection(
           </div>
         ),
       };
-  return { selected, column, replace, remove, scope };
+  return { selected, column, replace, remove, scope, selectable };
 }
 type Selection = ReturnType<typeof useUserBulkSelection>;
 export function UserBulkActions({
@@ -184,6 +187,7 @@ export function UserBulkActions({
   loading,
   currentUserId,
   accept = () => true,
+  onClose,
 }: {
   selection: Selection;
   fetchPage: (page: number) => Promise<UserListResponse>;
@@ -191,19 +195,19 @@ export function UserBulkActions({
   loading: boolean;
   currentUserId: number | string | undefined;
   accept?: (user: UserListItem) => boolean;
+  onClose?: () => void;
 }) {
   const [selecting, setSelecting] = useState(false);
-  const [error, setError] = useState('');
   const [action, setAction] = useState<{
     items: UserListItem[];
     active: boolean;
   }>();
   const scopeRef = useRef(selection.scope);
   scopeRef.current = selection.scope;
+
   async function all() {
     const startScope = selection.scope;
     setSelecting(true);
-    setError('');
     try {
       const items: UserListItem[] = [];
       for (let page = 1; ; page++) {
@@ -213,67 +217,106 @@ export function UserBulkActions({
         if (page >= response.meta.totalPages) break;
       }
       selection.replace(items);
+      toast.success(`Đã chọn tất cả ${items.length} nhân viên.`);
     } catch (e) {
-      setError(parseApiError(e).message);
+      toast.error(parseApiError(e).message);
     } finally {
       setSelecting(false);
     }
   }
+
+  // Floating Action Bar: only show when at least 1 employee is selected
+  if (selection.selected.size === 0) {
+    return action ? (
+      <UserBulkStatusDialog
+        items={action.items}
+        active={action.active}
+        currentUserId={currentUserId}
+        onClose={() => setAction(undefined)}
+        onComplete={selection.remove}
+      />
+    ) : null;
+  }
+
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 text-xs">
-        <span>Đã chọn {selection.selected.size}</span>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={loading || selecting || total === 0}
-          onClick={() => void all()}
-        >
-          {selecting ? 'Đang chọn…' : 'Chọn tất cả kết quả'}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={selecting || selection.selected.size === 0}
-          onClick={() => selection.replace([])}
-        >
-          Bỏ chọn
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={loading || selecting || selection.selected.size === 0}
-          onClick={() =>
-            setAction({
-              items: Array.from(selection.selected.values()),
-              active: false,
-            })
-          }
-        >
-          Khóa tài khoản
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={loading || selecting || selection.selected.size === 0}
-          onClick={() =>
-            setAction({
-              items: Array.from(selection.selected.values()),
-              active: true,
-            })
-          }
-        >
-          Mở khóa tài khoản
-        </Button>
-        <span className="text-muted-foreground">
-          Không chọn tài khoản đang đăng nhập.
-        </span>
-        {error && (
-          <p role="alert" className="w-full text-destructive">
-            {error}
-          </p>
-        )}
+      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 sm:gap-3 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div className="flex items-center gap-2 pe-2.5 sm:pe-3 border-e border-border">
+          <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold text-xs shrink-0">
+            {selection.selected.size}
+          </span>
+          <span className="text-xs font-semibold text-foreground whitespace-nowrap">
+            Đã chọn
+          </span>
+          {total > selection.selected.size && (
+            <button
+              type="button"
+              disabled={loading || selecting}
+              onClick={() => void all()}
+              className="text-[11px] text-primary underline underline-offset-2 hover:text-primary/80 cursor-pointer disabled:opacity-50 whitespace-nowrap ms-0.5"
+              title="Chọn toàn bộ nhân viên trên tất cả các trang"
+            >
+              {selecting ? (
+                <span className="inline-flex items-center gap-1">
+                  <Loader2 className="size-3 animate-spin" />
+                  Đang chọn…
+                </span>
+              ) : (
+                `(Chọn tất cả ${total})`
+              )}
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={loading || selecting}
+            onClick={() =>
+              setAction({
+                items: Array.from(selection.selected.values()),
+                active: false,
+              })
+            }
+            className="h-8 text-xs text-destructive hover:bg-destructive/10 border-destructive/30"
+          >
+            <Lock className="size-3.5 me-1.5" />
+            Khóa tài khoản
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={loading || selecting}
+            onClick={() =>
+              setAction({
+                items: Array.from(selection.selected.values()),
+                active: true,
+              })
+            }
+            className="h-8 text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 border-emerald-500/30"
+          >
+            <Unlock className="size-3.5 me-1.5" />
+            Mở khóa
+          </Button>
+
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              selection.replace([]);
+              onClose?.();
+            }}
+            className="h-8 text-xs text-muted-foreground hover:text-foreground ms-1"
+            title="Bỏ chọn tất cả và ẩn cột tích"
+          >
+            <X className="size-3.5 me-1" />
+            Bỏ chọn
+          </Button>
+        </div>
       </div>
+
       {action && (
         <UserBulkStatusDialog
           items={action.items}

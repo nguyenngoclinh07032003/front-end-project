@@ -16,21 +16,29 @@ const FIFTEEN_SECONDS = 15 * 1000;
  *   user history → <root>.list({ userId })
  */
 
-export function useAllowancesCurrent(params: CurrentConfigParams) {
+export function useAllowancesCurrent(
+  params: CurrentConfigParams,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: queryKeys.allowances.list({ scope: 'current', ...params }),
     queryFn: ({ signal }) => allowancesApi.current(params, signal),
     ...DEFAULT_QUERY_OPTIONS,
     staleTime: FIFTEEN_SECONDS,
+    enabled: options?.enabled,
   });
 }
 
-export function useShiftRatesCurrent(params: CurrentConfigParams) {
+export function useShiftRatesCurrent(
+  params: CurrentConfigParams,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: queryKeys.shiftRates.list({ scope: 'current', ...params }),
     queryFn: ({ signal }) => shiftRatesApi.current(params, signal),
     ...DEFAULT_QUERY_OPTIONS,
     staleTime: FIFTEEN_SECONDS,
+    enabled: options?.enabled,
   });
 }
 

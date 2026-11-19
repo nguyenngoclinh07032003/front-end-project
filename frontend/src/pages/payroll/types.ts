@@ -24,7 +24,16 @@ export type PayrollWarningCode =
   | 'NO_WEEKDAY_RATE'
   | 'NO_SUNDAY_RATE'
   | 'ALLOWANCE_CUT_BY_VIOLATIONS'
-  | 'INACTIVE_ACCOUNT';
+  | 'INACTIVE_ACCOUNT'
+  | 'NO_POSITION'
+  | 'NO_POSITION_POLICY';
+
+export interface PayrollRateSource {
+  weekday: 'USER' | 'POSITION' | 'NONE';
+  sunday: 'USER' | 'POSITION' | 'NONE';
+  allowance: 'USER' | 'POSITION' | 'NONE';
+  attendanceBonus: 'USER' | 'POSITION' | 'PERIOD';
+}
 
 /**
  * Preview row from POST /payroll/preview
@@ -33,6 +42,8 @@ export type PayrollWarningCode =
  */
 export interface PayrollPreviewRow {
   user: PayrollUser;
+  position?: { id: number; name: string } | null;
+  rateSource?: PayrollRateSource;
 
   totalWeekdayShifts: string;
   totalSundayShifts: string;
@@ -74,6 +85,7 @@ export interface PayrollPreviewRow {
 export interface PayrollClosedRow {
   id?: number;
   user: PayrollUser;
+  position?: { id: number; name: string } | null;
 
   totalWeekdayShifts: string;
   totalSundayShifts: string;

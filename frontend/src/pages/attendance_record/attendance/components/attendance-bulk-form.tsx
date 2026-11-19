@@ -118,8 +118,8 @@ export function AttendanceBulkForm({
   // Quick date preset handlers
   const handleSetQuickRange = (type: 'today' | '3days' | 'week' | 'nextWeek') => {
     const now = new Date();
-    let s = new Date(now);
-    let e = new Date(now);
+    const s = new Date(now);
+    const e = new Date(now);
 
     if (type === 'today') {
       // 1 day

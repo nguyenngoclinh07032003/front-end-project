@@ -2,6 +2,16 @@ export interface AttendanceBonusUser {
   id: number;
   username: string;
   fullName: string;
+  positionName?: string | null;
+}
+
+export interface AttendanceBonusCurrentRow {
+  user: AttendanceBonusUser;
+  current: number | string | null;
+  effective?: {
+    value: number | null;
+    source: 'USER' | 'POSITION' | 'PERIOD' | 'NONE';
+  };
 }
 
 export interface AttendanceBonusItem {

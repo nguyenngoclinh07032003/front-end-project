@@ -3,6 +3,7 @@ export interface SalaryUser {
   username: string;
   fullName: string;
   employeeCode?: string | null;
+  positionName?: string | null;
   isActive?: boolean;
   employmentStatus?: 'active' | 'on_leave' | 'terminated';
 }

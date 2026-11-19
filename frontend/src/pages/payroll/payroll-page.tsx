@@ -62,15 +62,15 @@ import { PayrollUnlockDialog } from './components/payroll-unlock-dialog';
 import { EmptyStateType, PayrollEmptyState } from './components/payroll-empty-state';
 
 export function PayrollPage() {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
   const { mutateAsync: runPreview } = usePayrollPreview();
   const closeMutation = useClosePayroll();
   const unlockMutation = useUnlockPayroll();
 
-  // Permission checks (TODO(payroll): cập nhật lại khi có docs/FE_HANDOFF_PAYROLL.md)
-  const canView = isAdmin;
-  const canManage = isAdmin;
-  const canUnlock = isAdmin;
+  // Permission checks
+  const canView = can('payroll.read');
+  const canManage = can('payroll.manage');
+  const canUnlock = can('payroll.unlock');
 
   // Selected Period State (Defaults to current month/year)
   const today = new Date();
@@ -201,16 +201,7 @@ export function PayrollPage() {
           setEmptyType('NO_ELIGIBLE_USERS');
           setUiState('empty');
         } else {
-          // Check if all users are missing rates
-          const missingWeekdayCount = rows.filter((r) =>
-            r.warnings?.includes('NO_WEEKDAY_RATE'),
-          ).length;
-          if (missingWeekdayCount === rows.length && rows.length > 0) {
-            // Keep data view but user can also see empty advice if zero pay
-            setUiState('data');
-          } else {
-            setUiState('data');
-          }
+          setUiState('data');
         }
       } catch (err: any) {
         console.error('Error running payroll preview:', err);
@@ -421,8 +412,7 @@ export function PayrollPage() {
               Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Bạn không có quyền (<code>payroll:view</code>) để xem bảng lương. Vui
-              lòng liên hệ Quản trị viên để được cấp quyền.
+              Bạn không có quyền (<code>payroll.read</code>) để xem bảng lương. Vui lòng liên hệ Quản trị viên để được cấp quyền.
             </p>
           </CardContent>
         </Card>
@@ -516,7 +506,7 @@ export function PayrollPage() {
             </Button>
           )}
 
-          {/* Dangerous Unlock Option Menu (Only for closed period and payroll:unlock permission) */}
+          {/* Dangerous Unlock Option Menu (Only for closed period and payroll.unlock permission) */}
           {canUnlock && mode === 'closed' && closedRows.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

@@ -118,22 +118,22 @@ export const MENU_SIDEBAR: MenuConfig = [
     heading: 'Chấm công',
   },
   {
-    key: 'attendance_me',
-    title: 'Chấm công của tôi',
-    icon: 'lucide:clock',
-    path: '/attendance/me',
+    key: 'attendance_shifts',
+    title: 'Ca làm việc',
+    icon: 'lucide:calendar-cog',
+    path: '/attendance/shifts',
   },
   {
     key: 'attendance_all',
-    title: 'Bảng công',
+    title: 'Bảng chấm công',
     icon: 'lucide:calendar-days',
     path: '/attendance',
   },
   {
-    key: 'attendance_shift_templates',
-    title: 'Ca mẫu văn phòng',
-    icon: 'lucide:calendar-cog',
-    path: '/attendance/shift-templates',
+    key: 'violations',
+    title: 'Vi phạm',
+    icon: 'lucide:alert-triangle',
+    path: '/violations',
   },
   {
     key: 'technician_schedule',
@@ -141,7 +141,22 @@ export const MENU_SIDEBAR: MenuConfig = [
     icon: 'lucide:calendar-clock',
     path: '/admin/schedule',
   },
-  // TODO(payroll): bật lại khi có docs/FE_HANDOFF_PAYROLL.md
+  {
+    key: 'hd_payroll',
+    heading: 'Lương',
+  },
+  {
+    key: 'salary_config',
+    title: 'Cấu hình lương',
+    icon: 'lucide:sliders-horizontal',
+    path: '/salaries/config',
+  },
+  {
+    key: 'payroll',
+    title: 'Bảng lương',
+    icon: 'lucide:calculator',
+    path: '/payroll',
+  },
   {
     key: 'hd_system',
     heading: 'Hệ thống',

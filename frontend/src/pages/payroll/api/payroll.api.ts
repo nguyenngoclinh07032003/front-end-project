@@ -1,4 +1,4 @@
-import { api } from '@/lib/axios.config';
+import { hrmss } from '@/lib/axios.config';
 import type {
   PayrollClosedRow,
   PayrollCloseRequest,
@@ -16,16 +16,17 @@ export interface PayrollPeriodParams {
 export const payrollApi = {
   /** Closed payroll rows. Strict query params: ONLY payMonth, payYear, userId */
   closed: (params: PayrollPeriodParams & { userId?: number }, signal?: AbortSignal) =>
-    api.get<PayrollClosedRow[]>('/payroll', { params, signal }),
+    hrmss.get<PayrollClosedRow[]>('/payroll', { params, signal }),
 
   /** POST but returns 200, creates NO database records. */
   preview: (dto: PayrollPeriodParams) =>
-    api.post<PayrollPreviewResponse>('/payroll/preview', dto),
+    hrmss.post<PayrollPreviewResponse>('/payroll/preview', dto),
 
   /** Persists payroll rows and locks the attendance days of the period. 409 when fully closed. */
-  close: (dto: PayrollCloseRequest) => api.post<PayrollCloseResponse>('/payroll/close', dto),
+  close: (dto: PayrollCloseRequest) =>
+    hrmss.post<PayrollCloseResponse>('/payroll/close', dto),
 
   /** Deletes closed rows and unlocks attendance days. */
   unlock: (dto: PayrollPeriodParams & { reason: string }) =>
-    api.post<PayrollUnlockResponse>('/payroll/unlock', dto),
+    hrmss.post<PayrollUnlockResponse>('/payroll/unlock', dto),
 };

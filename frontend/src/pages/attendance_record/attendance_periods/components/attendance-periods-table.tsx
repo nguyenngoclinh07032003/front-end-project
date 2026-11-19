@@ -50,8 +50,8 @@ import { AttendancePeriodDeleteDialog } from './attendance-period-delete-dialog'
 import { useAttendancePeriods } from '../api';
 
 export function AttendancePeriodsTable() {
-  const { can, isAdmin, hasRole } = useAuth();
-  const canManage = can('attendance.config.manage') || hasRole('admin') || isAdmin;
+  const { can } = useAuth();
+  const canManage = can('salary.config.manage');
 
   // Year filter (default to current year, e.g. 2026)
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());

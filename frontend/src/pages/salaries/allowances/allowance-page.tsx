@@ -11,8 +11,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { AllowanceTable } from './components/allowance-table';
 
 export function AllowancePage() {
-  const { isAdmin } = useAuth();
-  const canView = isAdmin;
+  const { can } = useAuth();
+  const canView = can('salary.config.read');
 
   if (!canView) {
     return (
@@ -35,7 +35,7 @@ export function AllowancePage() {
               Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Bạn không có quyền (<code>allowances:view</code>) để xem thông tin phụ cấp trách nhiệm. Vui lòng liên hệ Quản trị viên để được cấp quyền.
+              Bạn không có quyền (<code>salary.config.read</code>) để xem thông tin phụ cấp trách nhiệm. Vui lòng liên hệ Quản trị viên để được cấp quyền.
             </p>
           </CardContent>
         </Card>

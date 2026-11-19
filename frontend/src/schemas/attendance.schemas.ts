@@ -1,282 +1,150 @@
 import { z } from 'zod';
 
-export const ClockPointSchema = z
-  .object({
-    at: z.string(),
-    latitude: z.number().nullable(),
-    longitude: z.number().nullable(),
-    accuracy_m: z.number().nullable(),
-    distance_m: z.number().nullable(),
-  })
-  .nullable();
+export const ShiftTypeSchema = z.enum(['CATALOG', 'TECHNICIAN_SHIFT']);
+export type ShiftType = z.infer<typeof ShiftTypeSchema>;
 
-export type ClockPoint = z.infer<typeof ClockPointSchema>;
-
-export const AttendanceUserSchema = z.object({
-  user_id: z.number(),
-  full_name: z.string().nullable(),
-  employee_code: z.string().nullable(),
-  role_code: z.string().nullable(),
+export const ShiftOptionItemSchema = z.object({
+  type: ShiftTypeSchema,
+  shiftId: z.number().nullable(),
+  technicianShiftId: z.number().nullable(),
+  code: z.string(),
+  name: z.string(),
+  startTime: z.string(),
+  endTime: z.string(),
+  crossesMidnight: z.boolean(),
+  alreadyRecorded: z.boolean(),
 });
+export type ShiftOptionItem = z.infer<typeof ShiftOptionItemSchema>;
 
-export type AttendanceUser = z.infer<typeof AttendanceUserSchema>;
-
-export const ShiftSourceSchema = z.enum([
-  'OFFICE_TEMPLATE',
-  'TECHNICIAN_SHIFT',
-  'UNSCHEDULED',
-]);
-
-export type ShiftSource = z.infer<typeof ShiftSourceSchema>;
-
-export const AttendanceStatusSchema = z.enum([
-  'WORKING',
-  'COMPLETED',
-  'MISSING_CLOCK_OUT',
-  'ABSENT',
-]);
-
-export type AttendanceStatus = z.infer<typeof AttendanceStatusSchema>;
-
-export const ApprovalStatusSchema = z.enum([
-  'AUTO_APPROVED',
-  'PENDING_REVIEW',
-  'APPROVED',
-  'REJECTED',
-]);
-
-export type ApprovalStatus = z.infer<typeof ApprovalStatusSchema>;
-
-export const AttendanceReviewSchema = z
-  .object({
-    reviewed_by: z.number().nullable(),
-    reviewed_at: z.string(),
-    note: z.string().nullable(),
-  })
-  .nullable();
-
-export type AttendanceReview = z.infer<typeof AttendanceReviewSchema>;
-
-export const AttendanceRecordSchema = z.object({
-  attendance_id: z.number(),
-  user: AttendanceUserSchema,
-  work_date: z.string(), // YYYY-MM-DD
-  shift_source: ShiftSourceSchema,
-  shift_template_id: z.number().nullable(),
-  technician_shift_id: z.number().nullable(),
-  planned_start_at: z.string().nullable(),
-  planned_end_at: z.string().nullable(),
-  grace_minutes: z.number(),
-  check_in: ClockPointSchema,
-  check_out: ClockPointSchema,
-  late_minutes: z.number(),
-  early_leave_minutes: z.number(),
-  is_late: z.boolean(),
-  is_early_leave: z.boolean(),
-  attendance_status: AttendanceStatusSchema,
-  approval_status: ApprovalStatusSchema,
-  exception_codes: z.array(z.string()),
-  employee_note: z.string().nullable(),
-  verified_by_job: z.boolean(),
-  review: AttendanceReviewSchema,
-});
-
-export type AttendanceRecord = z.infer<typeof AttendanceRecordSchema>;
-
-export const CurrentShiftSchema = z
-  .object({
-    shift_source: ShiftSourceSchema,
-    work_date: z.string(),
-    planned_start_at: z.string().nullable(),
-    planned_end_at: z.string().nullable(),
-    grace_minutes: z.number(),
-    shift_template_id: z.number().nullable(),
-    technician_shift_id: z.number().nullable(),
-  })
-  .nullable();
-
-export type CurrentShift = z.infer<typeof CurrentShiftSchema>;
-
-export const OfficeAreaSchema = z
-  .object({
-    latitude: z.number(),
-    longitude: z.number(),
-    radius_m: z.number(),
-  })
-  .nullable();
-
+export const OfficeAreaSchema = z.object({
+  latitude: z.number(),
+  longitude: z.number(),
+  radiusM: z.number(),
+}).nullable();
 export type OfficeArea = z.infer<typeof OfficeAreaSchema>;
 
-export const TodayStatusSchema = z.object({
-  server_time: z.string(),
-  work_date: z.string(),
-  current_shift: CurrentShiftSchema,
-  open_record: AttendanceRecordSchema.nullable(),
-  recent_records: z.array(AttendanceRecordSchema),
-  office_area: OfficeAreaSchema,
-  requires_office_area: z.boolean(),
+export const ShiftOptionsSchema = z.object({
+  userId: z.number(),
+  workDate: z.string(),
+  kind: z.enum(['OFFICE', 'TECHNICIAN']),
+  items: z.array(ShiftOptionItemSchema),
+  requiresOfficeArea: z.boolean(),
+  officeArea: OfficeAreaSchema,
 });
+export type ShiftOptions = z.infer<typeof ShiftOptionsSchema>;
 
-export type TodayStatus = z.infer<typeof TodayStatusSchema>;
-
-export const ShiftTemplateSchema = z.object({
-  shift_template_id: z.number(),
-  template_code: z.string(),
-  template_name: z.string(),
-  start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Định dạng HH:MM'),
-  end_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Định dạng HH:MM'),
-  overnight: z.boolean(),
-  grace_minutes: z.number(),
-  work_days: z.array(z.number().int().min(1).max(7)),
-  is_default: z.boolean(),
-  is_active: z.boolean(),
-  assigned_count: z.number().optional(),
+export const CheckInDtoSchema = z.object({
+  shiftId: z.number().optional(),
+  technicianShiftId: z.number().optional(),
+  latitude: z.number(),
+  longitude: z.number(),
+  accuracyM: z.number().optional(),
+  note: z.string().optional(),
 });
+export type CheckInDto = z.infer<typeof CheckInDtoSchema>;
 
-export type ShiftTemplate = z.infer<typeof ShiftTemplateSchema>;
-
-export const ShiftTemplatesResponseSchema = z.object({
-  items: z.array(ShiftTemplateSchema),
+export const CheckInResultSchema = z.object({
+  date: z.string(),
+  attendanceId: z.number(),
+  entryId: z.number(),
+  outsideOfficeArea: z.boolean(),
+  distanceM: z.number().nullable().optional(),
 });
+export type CheckInResult = z.infer<typeof CheckInResultSchema>;
 
-export const MyAttendanceResponseSchema = z.object({
-  from: z.string(),
-  to: z.string(),
-  items: z.array(AttendanceRecordSchema),
+export const AttendanceCheckInDetailSchema = z.object({
+  latitude: z.number(),
+  longitude: z.number(),
+  accuracyM: z.number().nullable().optional(),
+  distanceM: z.number().nullable().optional(),
+  outsideOfficeArea: z.boolean(),
+  note: z.string().nullable().optional(),
+}).nullable();
+export type AttendanceCheckInDetail = z.infer<typeof AttendanceCheckInDetailSchema>;
+
+export const AttendanceGridShiftSchema = z.object({
+  entryId: z.number(),
+  type: ShiftTypeSchema.optional().default('CATALOG'),
+  shiftId: z.number().nullable(),
+  technicianShiftId: z.number().nullable().optional(),
+  shiftCode: z.string(),
+  shiftName: z.string(),
+  startTime: z.string(),
+  endTime: z.string(),
+  source: z.enum(['self', 'manager', 'system']).default('self'),
+  status: z.enum(['pending', 'approved', 'rejected']),
+  checkedInAt: z.string().nullable().optional(),
+  recordedBy: z.any().nullable().optional(), // can be number or object
+  checkIn: AttendanceCheckInDetailSchema.optional(),
+  approvedBy: z.any().nullable().optional(),
+  approvedAt: z.string().nullable().optional(),
+  rejectReason: z.string().nullable().optional(),
 });
+export type AttendanceGridShift = z.infer<typeof AttendanceGridShiftSchema>;
 
-export const AttendancePaginationMetaSchema = z.object({
-  page: z.number(),
-  limit: z.number(),
-  total: z.number(),
-  total_pages: z.number(),
+export const AttendanceGridDaySchema = z.object({
+  attendanceId: z.number(),
+  date: z.string(),
+  dayType: z.enum(['weekday', 'sunday']),
+  isDayOff: z.boolean(),
+  isLocked: z.boolean(),
+  note: z.string().nullable().optional(),
+  shifts: z.array(AttendanceGridShiftSchema),
 });
+export type AttendanceGridDay = z.infer<typeof AttendanceGridDaySchema>;
 
-export const AttendanceRecordsResponseSchema = z.object({
-  items: z.array(AttendanceRecordSchema),
-  meta: AttendancePaginationMetaSchema,
+export const AttendanceSummarySchema = z.object({
+  approvedShifts: z.number().default(0),
+  pendingShifts: z.number().default(0),
+  rejectedShifts: z.number().default(0),
+  dayOffCount: z.number().default(0),
+  workedDays: z.number().default(0),
 });
+export type AttendanceSummary = z.infer<typeof AttendanceSummarySchema>;
 
-export const ClockResponseSchema = z.object({
-  record: AttendanceRecordSchema,
+export const AttendanceUserGridSchema = z.object({
+  id: z.number(),
+  username: z.string().optional(),
+  fullName: z.string(),
+  employeeCode: z.string().nullable().optional(),
+  roleCode: z.string().optional(),
+  positionName: z.string().nullable().optional(),
 });
+export type AttendanceUserGrid = z.infer<typeof AttendanceUserGridSchema>;
 
-export const ShiftTemplateSingleResponseSchema = z.object({
-  template: ShiftTemplateSchema,
+export const AttendanceGridRowSchema = z.object({
+  user: AttendanceUserGridSchema,
+  days: z.array(AttendanceGridDaySchema),
+  summary: AttendanceSummarySchema,
 });
+export type AttendanceGridRow = z.infer<typeof AttendanceGridRowSchema>;
 
-export const AssignShiftTemplateResponseSchema = z.object({
-  user_id: z.number(),
-  shift_template: ShiftTemplateSchema.nullable(),
-  uses_default: z.boolean(),
+export const AttendanceGridResponseSchema = z.object({
+  month: z.number(),
+  year: z.number(),
+  periodStart: z.string(),
+  periodEnd: z.string(),
+  rows: z.array(AttendanceGridRowSchema),
 });
+export type AttendanceGridResponse = z.infer<typeof AttendanceGridResponseSchema>;
 
-// Request Body Schemas
-export const ClockBodySchema = z
-  .object({
-    latitude: z.number(),
-    longitude: z.number(),
-    accuracy_m: z.number().optional(),
-    note: z.string().trim().min(3, 'Ghi chú tối thiểu 3 ký tự').max(500, 'Ghi chú tối đa 500 ký tự').optional(),
-  })
-  .strict();
+export const PendingApprovalItemSchema = z.object({
+  attendanceId: z.number(),
+  entryId: z.number(),
+  date: z.string(),
+  dayType: z.enum(['weekday', 'sunday']),
+  user: AttendanceUserGridSchema,
+  shift: AttendanceGridShiftSchema,
+  source: z.enum(['self', 'manager', 'system']).optional().default('self'),
+  checkIn: AttendanceCheckInDetailSchema.optional(),
+});
+export type PendingApprovalItem = z.infer<typeof PendingApprovalItemSchema>;
 
-export type ClockBody = z.infer<typeof ClockBodySchema>;
-
-export const ReviewAttendanceBodySchema = z
-  .object({
-    decision: z.enum(['APPROVED', 'REJECTED']),
-    note: z.string().trim().max(500).optional(),
-  })
-  .strict()
-  .refine(
-    (data) => data.decision !== 'REJECTED' || (data.note && data.note.length > 0),
-    {
-      message: 'Từ chối bắt buộc phải nhập lý do',
-      path: ['note'],
-    },
-  );
-
-export type ReviewAttendanceBody = z.infer<typeof ReviewAttendanceBodySchema>;
-
-export const ShiftTemplateCodeRegex = /^[A-Z][A-Z0-9_]{1,29}$/;
-
-export const ShiftTemplateCreateSchema = z
-  .object({
-    template_code: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .min(2, 'Mã ca từ 2 đến 30 ký tự')
-      .max(30, 'Mã ca từ 2 đến 30 ký tự')
-      .regex(
-        ShiftTemplateCodeRegex,
-        'Mã ca gồm chữ in hoa, số và _, bắt đầu bằng chữ cái',
-      ),
-    template_name: z.string().trim().min(1, 'Tên ca là bắt buộc').max(100),
-    start_time: z
-      .string()
-      .trim()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Định dạng giờ phải là HH:MM (00:00 - 23:59)'),
-    end_time: z
-      .string()
-      .trim()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Định dạng giờ phải là HH:MM (00:00 - 23:59)'),
-    grace_minutes: z
-      .number()
-      .int('Phút đi muộn cho phép phải là số nguyên')
-      .min(0, 'Tối thiểu 0 phút')
-      .max(120, 'Tối đa 120 phút')
-      .default(10),
-    work_days: z
-      .array(z.number().int().min(1).max(7))
-      .min(1, 'Chọn ít nhất 1 ngày làm việc trong tuần')
-      .default([1, 2, 3, 4, 5, 6]),
-    is_default: z.boolean().default(false),
-    is_active: z.boolean().default(true),
-  })
-  .strict();
-
-export type ShiftTemplateCreate = z.infer<typeof ShiftTemplateCreateSchema>;
-
-export const ShiftTemplateUpdateSchema = z
-  .object({
-    template_name: z.string().trim().min(1, 'Tên ca là bắt buộc').max(100).optional(),
-    start_time: z
-      .string()
-      .trim()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Định dạng giờ phải là HH:MM')
-      .optional(),
-    end_time: z
-      .string()
-      .trim()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Định dạng giờ phải là HH:MM')
-      .optional(),
-    grace_minutes: z
-      .number()
-      .int()
-      .min(0, 'Tối thiểu 0 phút')
-      .max(120, 'Tối đa 120 phút')
-      .optional(),
-    work_days: z
-      .array(z.number().int().min(1).max(7))
-      .min(1, 'Chọn ít nhất 1 ngày làm việc trong tuần')
-      .optional(),
-    is_default: z.boolean().optional(),
-    is_active: z.boolean().optional(),
-  })
-  .strict()
-  .refine(
-    (data) => Object.keys(data).length > 0,
-    'Phải cập nhật ít nhất một trường',
-  );
-
-export type ShiftTemplateUpdate = z.infer<typeof ShiftTemplateUpdateSchema>;
-
-export const AssignShiftTemplateSchema = z
-  .object({
-    shift_template_id: z.number().nullable(),
-  })
-  .strict();
-
-export type AssignShiftTemplateBody = z.infer<typeof AssignShiftTemplateSchema>;
+export const RecordAttendanceDtoSchema = z.object({
+  userId: z.number(),
+  workDate: z.string(),
+  shiftIds: z.array(z.number()).optional(),
+  technicianShiftIds: z.array(z.number()).optional(),
+  note: z.string().optional(),
+});
+export type RecordAttendanceDto = z.infer<typeof RecordAttendanceDtoSchema>;

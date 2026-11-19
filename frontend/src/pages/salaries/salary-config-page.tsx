@@ -10,11 +10,11 @@ import {
 import { useAuth } from '@/auth/context/auth-context';
 import {
   Award,
+  Briefcase,
   Calendar,
   CalendarDays,
   Coins,
   ShieldAlert,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -23,71 +23,70 @@ import { Button } from '@/components/ui/button';
 import { ShiftRateTable } from './shift_rates/components/shift-rate-table';
 import { AttendancePeriodsTable } from '../attendance_record/attendance_periods/components/attendance-periods-table';
 import { useAttendancePeriods } from '../attendance_record/attendance_periods/api';
-import { AttendanceBonusItem, formatBonusAmount } from './attendance_bonuses/types';
-import { useAttendanceBonuses } from './api';
+import { formatBonusAmount } from './attendance_bonuses/types';
 import { formatSalaryDate } from './common/formatters';
 import { EmployeeSalaryPolicyTable } from './components/employee-salary-policy-table';
+import { PositionPolicyTable } from './position_policies/components/position-policy-table';
+import { usePositionCurrentPolicies } from './position_policies/api';
+import { useAttendanceBonuses, useShiftRatesCurrent } from './api';
 
-export type SalaryConfigTab =
-  | 'periods'
-  | 'attendance-bonuses'
-  | 'shift-rates'
-  | 'allowances';
-
-interface SalaryConfigPageProps {
-  defaultTab?: SalaryConfigTab;
-}
-
-export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
-  const { isAdmin } = useAuth();
+export function SalaryConfigPage() {
+  const { can } = useAuth();
   const location = useLocation();
 
-  const canViewPeriods = isAdmin;
-  const canViewBonuses = isAdmin;
-  const canViewShiftRates = isAdmin;
-  const canViewAllowances = isAdmin;
-
-  const hasAnyPermission =
-    canViewPeriods || canViewBonuses || canViewShiftRates || canViewAllowances;
+  const canReadConfig = can('salary.config.read');
+  const canManageConfig = can('salary.config.manage');
 
   // Fetch summary data for live KPI cards
   const currentYear = new Date().getFullYear();
   const { data: periods = [] } = useAttendancePeriods(currentYear, {
-    enabled: canViewPeriods,
+    enabled: canReadConfig,
   });
 
-  const { data: rawBonuses = [] } = useAttendanceBonuses({
-    enabled: canViewBonuses,
+  const { data: positions = [] } = usePositionCurrentPolicies(undefined, {
+    enabled: canReadConfig,
   });
 
-  const bonusItems: AttendanceBonusItem[] = useMemo(() => {
-    if (Array.isArray(rawBonuses)) return rawBonuses;
-    return (rawBonuses as any)?.items || (rawBonuses as any)?.data || [];
-  }, [rawBonuses]);
+  const { data: shiftRates = [] } = useShiftRatesCurrent(
+    { includeInactive: false },
+    { enabled: canReadConfig },
+  );
 
-  // Unique employees with exceptions
-  const uniqueExceptionUsers = useMemo(() => {
-    const userIds = new Set<number>();
-    bonusItems.forEach((b) => userIds.add(b.user.id));
-    return userIds.size;
-  }, [bonusItems]);
+  const { data: bonuses = [] } = useAttendanceBonuses({
+    enabled: canReadConfig,
+  });
 
+  // KPI calculations
   const latestPeriod = periods.length > 0 ? periods[0] : null;
 
-  // Auto-scroll to section if requested
+  const totalPositions = positions.length;
+  const configuredPositions = positions.filter((p) => p.policy !== null).length;
+
+  // Number of employees with overrides (either shift rate override or bonus override)
+  const usersWithOverrideCount = useMemo(() => {
+    const userIds = new Set<number>();
+    shiftRates.forEach((r: any) => {
+      if (r.weekday || r.sunday) userIds.add(r.user?.id);
+    });
+    if (Array.isArray(bonuses)) {
+      bonuses.forEach((b: any) => {
+        if (b.user?.id) userIds.add(b.user.id);
+      });
+    }
+    return userIds.size;
+  }, [shiftRates, bonuses]);
+
+  // Auto-scroll to section based on route path
   useEffect(() => {
     let targetId: string | null = null;
-    if (
-      location.pathname.includes('/attendance-bonuses') ||
-      defaultTab === 'attendance-bonuses' ||
-      location.pathname.includes('/allowances') ||
-      defaultTab === 'allowances'
-    ) {
-      targetId = 'section-employee-policies';
-    } else if (location.pathname.includes('/periods') || defaultTab === 'periods') {
+    const p = location.pathname;
+
+    if (p.includes('/periods')) {
       targetId = 'section-periods';
-    } else if (location.pathname.includes('/shift-rates') || defaultTab === 'shift-rates') {
-      targetId = 'section-shift-rates';
+    } else if (p.includes('/positions')) {
+      targetId = 'section-positions';
+    } else if (p.includes('/overrides') || p.includes('/shift-rates') || p.includes('/allowances')) {
+      targetId = 'section-overrides';
     }
 
     if (targetId) {
@@ -98,7 +97,7 @@ export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
         }
       }, 150);
     }
-  }, [location.pathname, defaultTab]);
+  }, [location.pathname]);
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -107,7 +106,7 @@ export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
     }
   };
 
-  if (!hasAnyPermission) {
+  if (!canReadConfig) {
     return (
       <Container width="fluid" className="flex flex-col gap-5 py-5">
         <Toolbar>
@@ -128,7 +127,7 @@ export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
               Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Bạn không có quyền xem các cấu hình lương và tham số kỳ lương. Vui lòng liên hệ Quản trị viên để được cấp quyền.
+              Bạn không có quyền (<code>salary.config.read</code>) để xem các cấu hình lương và tham số kỳ lương. Vui lòng liên hệ Quản trị viên.
             </p>
           </CardContent>
         </Card>
@@ -143,14 +142,14 @@ export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
         <ToolbarHeading>
           <ToolbarPageTitle text="Cấu hình lương" />
           <ToolbarDescription>
-            Bảng điều khiển tập trung toàn bộ định mức và chính sách tính lương: Tham số chung của công ty & Chính sách theo nhân sự.
+            Bảng điều khiển thiết lập định mức lương: Kỳ công, Chính sách chức vụ & Ghi đè riêng theo nhân viên.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>
 
       {/* 2. Live KPI Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* KPI 1: Kỳ tính lương đang mở */}
+        {/* KPI 1: Kỳ tính lương gần nhất */}
         <Card className="border border-border/80 bg-card shadow-2xs hover:border-blue-500/30 transition-colors">
           <CardContent className="p-3.5 flex items-center gap-3">
             <div className="size-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
@@ -177,7 +176,7 @@ export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
           </CardContent>
         </Card>
 
-        {/* KPI 2: Mức thưởng chuyên cần chung */}
+        {/* KPI 2: Thưởng chuyên cần chung */}
         <Card className="border border-border/80 bg-card shadow-2xs hover:border-amber-500/30 transition-colors">
           <CardContent className="p-3.5 flex items-center gap-3">
             <div className="size-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
@@ -204,41 +203,41 @@ export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
           </CardContent>
         </Card>
 
-        {/* KPI 3: Ngoại lệ chuyên cần */}
+        {/* KPI 3: Số chức vụ đã cấu hình */}
         <Card className="border border-border/80 bg-card shadow-2xs hover:border-emerald-500/30 transition-colors">
           <CardContent className="p-3.5 flex items-center gap-3">
             <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <Sparkles className="size-5" />
+              <Briefcase className="size-5" />
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-[11px] font-medium text-muted-foreground block truncate">
-                Ngoại lệ thưởng riêng
+                Chức vụ đã cấu hình
               </span>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="text-sm font-bold text-foreground">
-                  {uniqueExceptionUsers} nhân sự
+                  {configuredPositions} / {totalPositions}
                 </span>
                 <Badge
                   variant="outline"
                   className={`text-[9px] py-0 px-1 font-medium ${
-                    uniqueExceptionUsers > 0
+                    configuredPositions === totalPositions && totalPositions > 0
                       ? 'bg-emerald-500/5 text-emerald-600 border-emerald-500/20'
-                      : 'bg-muted text-muted-foreground'
+                      : 'bg-amber-500/5 text-amber-600 border-amber-500/20'
                   }`}
                 >
-                  {uniqueExceptionUsers > 0 ? 'Mức riêng' : 'Ăn mức chung'}
+                  {configuredPositions === totalPositions && totalPositions > 0 ? 'Đầy đủ' : 'Cần bổ sung'}
                 </Badge>
               </div>
               <span className="text-[10px] text-muted-foreground block truncate mt-0.5">
-                {uniqueExceptionUsers === 0
-                  ? 'Cả công ty ăn mức chung'
-                  : 'Ghi đè mức chung của kỳ'}
+                {totalPositions - configuredPositions > 0
+                  ? `Còn ${totalPositions - configuredPositions} chức vụ chưa có mức`
+                  : 'Tất cả chức vụ đã có mức lương'}
               </span>
             </div>
           </CardContent>
         </Card>
 
-        {/* KPI 4: Định mức phụ cấp & đơn giá */}
+        {/* KPI 4: Số người có ghi đè riêng */}
         <Card className="border border-border/80 bg-card shadow-2xs hover:border-purple-500/30 transition-colors">
           <CardContent className="p-3.5 flex items-center gap-3">
             <div className="size-10 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
@@ -246,15 +245,18 @@ export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-[11px] font-medium text-muted-foreground block truncate">
-                Đơn giá ca & Phụ cấp
+                Số người có ghi đè riêng
               </span>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="text-sm font-bold text-foreground">
-                  Tự động theo ca
+                  {usersWithOverrideCount} nhân sự
                 </span>
+                <Badge variant="outline" className="text-[9px] py-0 px-1 font-medium bg-purple-500/5 text-purple-600 border-purple-500/20">
+                  Ghi đè
+                </Badge>
               </div>
               <span className="text-[10px] text-muted-foreground block truncate mt-0.5">
-                Ca thường, Chủ nhật & Vi phạm
+                Mức riêng khác chính sách chức vụ
               </span>
             </div>
           </CardContent>
@@ -268,124 +270,134 @@ export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
             Đi nhanh:
           </span>
 
-          {canViewPeriods && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => scrollToSection('section-periods')}
-              className="h-6.5 text-[11px] px-2.5 gap-1.5 rounded-full hover:bg-blue-500/10 hover:text-blue-600 hover:border-blue-500/30"
-            >
-              <CalendarDays className="size-3 text-blue-500" />
-              <span>1. Tham số chung</span>
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => scrollToSection('section-periods')}
+            className="h-6.5 text-[11px] px-2.5 gap-1.5 rounded-full hover:bg-blue-500/10 hover:text-blue-600 hover:border-blue-500/30"
+          >
+            <CalendarDays className="size-3 text-blue-500" />
+            <span>1. Kỳ công</span>
+          </Button>
 
-          {canViewShiftRates && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => scrollToSection('section-shift-rates')}
-              className="h-6.5 text-[11px] px-2.5 gap-1.5 rounded-full hover:bg-amber-500/10 hover:text-amber-600 hover:border-amber-500/30"
-            >
-              <Coins className="size-3 text-amber-500" />
-              <span>2. Đơn giá ca</span>
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => scrollToSection('section-positions')}
+            className="h-6.5 text-[11px] px-2.5 gap-1.5 rounded-full hover:bg-emerald-500/10 hover:text-emerald-600 hover:border-emerald-500/30"
+          >
+            <Briefcase className="size-3 text-emerald-500" />
+            <span>2. Chính sách chức vụ</span>
+          </Button>
 
-          {(canViewAllowances || canViewBonuses) && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => scrollToSection('section-employee-policies')}
-              className="h-6.5 text-[11px] px-2.5 gap-1.5 rounded-full hover:bg-emerald-500/10 hover:text-emerald-600 hover:border-emerald-500/30"
-            >
-              <Users className="size-3 text-emerald-500" />
-              <span>3. Phụ cấp & Thưởng riêng</span>
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => scrollToSection('section-overrides')}
+            className="h-6.5 text-[11px] px-2.5 gap-1.5 rounded-full hover:bg-purple-500/10 hover:text-purple-600 hover:border-purple-500/30"
+          >
+            <Users className="size-3 text-purple-500" />
+            <span>3. Ghi đè riêng</span>
+          </Button>
         </div>
 
         <div className="hidden md:flex items-center gap-2 text-[11px] text-muted-foreground">
           <span className="size-1.5 rounded-full bg-emerald-500" />
-          <span>Bố cục: Hàng 1 (Tham số chung) · Hàng 2 (Chính sách nhân sự: 2 cột)</span>
+          <span>Thứ tự áp dụng: Ghi đè riêng → Chính sách chức vụ → 0 ₫</span>
         </div>
       </div>
 
       {/* ========================================================
-          ROW 1: THAM SỐ CHUNG TOÀN CÔNG TY (FULL WIDTH)
+          PHẦN 1: KỲ CÔNG (FULL WIDTH)
          ======================================================== */}
-      {canViewPeriods && (
-        <div id="section-periods" className="scroll-mt-16 flex flex-col gap-3">
-          {/* Section Header */}
-          <div className="flex items-center justify-between pb-2 border-b-2 border-blue-500/30">
-            <div className="flex items-center gap-2">
-              <div className="size-6 rounded-md bg-blue-500 text-white flex items-center justify-center font-bold text-xs shadow-2xs">
-                A
-              </div>
-              <div>
-                <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
-                  Tham số chung toàn công ty
-                </h2>
-                <p className="text-[11px] text-muted-foreground">
-                  Quy chuẩn chu kỳ tính công, mốc chốt & mức thưởng chuyên cần áp dụng chung toàn công ty
-                </p>
-              </div>
+      <div id="section-periods" className="scroll-mt-16 flex flex-col gap-3">
+        <div className="flex items-center justify-between pb-2 border-b-2 border-blue-500/30">
+          <div className="flex items-center gap-2">
+            <div className="size-6 rounded-md bg-blue-500 text-white flex items-center justify-center font-bold text-xs shadow-2xs">
+              1
             </div>
-            <Badge variant="outline" className="text-[10px] bg-blue-500/5 text-blue-600 border-blue-500/20 hidden sm:inline-flex">
-              Quy mô công ty
-            </Badge>
+            <div>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
+                Kỳ công (Tham số chung)
+              </h2>
+              <p className="text-[11px] text-muted-foreground">
+                Quy chuẩn chu kỳ tính công, khoảng ngày & mức thưởng chuyên cần áp dụng chung toàn công ty
+              </p>
+            </div>
           </div>
-
-          <AttendancePeriodsTable />
+          <Badge variant="outline" className="text-[10px] bg-blue-500/5 text-blue-600 border-blue-500/20 hidden sm:inline-flex">
+            Toàn công ty
+          </Badge>
         </div>
-      )}
+
+        <AttendancePeriodsTable />
+      </div>
 
       {/* ========================================================
-          ROW 2: CHÍNH SÁCH THEO NHÂN SỰ (2 COLUMNS)
+          PHẦN 2: CHÍNH SÁCH THEO CHỨC VỤ (FULL WIDTH)
          ======================================================== */}
-      {(canViewShiftRates || canViewAllowances || canViewBonuses) && (
-        <div className="flex flex-col gap-3 pt-2">
-          {/* Section Header */}
-          <div className="flex items-center justify-between pb-2 border-b-2 border-emerald-500/30">
-            <div className="flex items-center gap-2">
-              <div className="size-6 rounded-md bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shadow-2xs">
-                B
-              </div>
-              <div>
-                <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
-                  Chính sách theo nhân sự
-                </h2>
-                <p className="text-[11px] text-muted-foreground">
-                  Đơn giá ca làm việc, Phụ cấp trách nhiệm & Ngoại lệ thưởng chuyên cần riêng theo từng người
-                </p>
-              </div>
+      <div id="section-positions" className="scroll-mt-16 flex flex-col gap-3 pt-2">
+        <div className="flex items-center justify-between pb-2 border-b-2 border-emerald-500/30">
+          <div className="flex items-center gap-2">
+            <div className="size-6 rounded-md bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shadow-2xs">
+              2
             </div>
-            <Badge variant="outline" className="text-[10px] bg-emerald-500/5 text-emerald-600 border-emerald-500/20 hidden sm:inline-flex">
-              Từng nhân sự
-            </Badge>
+            <div>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
+                Chính sách theo chức vụ
+              </h2>
+              <p className="text-[11px] text-muted-foreground">
+                Đơn giá ca, phụ cấp trách nhiệm và mức thưởng chuyên cần chuẩn theo từng chức vụ
+              </p>
+            </div>
+          </div>
+          <Badge variant="outline" className="text-[10px] bg-emerald-500/5 text-emerald-600 border-emerald-500/20 hidden sm:inline-flex">
+            Theo chức vụ
+          </Badge>
+        </div>
+
+        <PositionPolicyTable canManage={canManageConfig} />
+      </div>
+
+      {/* ========================================================
+          PHẦN 3: GHI ĐÈ RIÊNG THEO NHÂN VIÊN (2 COLUMNS)
+         ======================================================== */}
+      <div id="section-overrides" className="scroll-mt-16 flex flex-col gap-3 pt-2">
+        <div className="flex items-center justify-between pb-2 border-b-2 border-purple-500/30">
+          <div className="flex items-center gap-2">
+            <div className="size-6 rounded-md bg-purple-500 text-white flex items-center justify-center font-bold text-xs shadow-2xs">
+              3
+            </div>
+            <div>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
+                Ghi đè riêng theo nhân viên
+              </h2>
+              <p className="text-[11px] text-muted-foreground">
+                Thiết lập mức riêng cho nhân viên đặc biệt (người không ghi đè sẽ nhận giá trị theo chức vụ)
+              </p>
+            </div>
+          </div>
+          <Badge variant="outline" className="text-[10px] bg-purple-500/5 text-purple-600 border-purple-500/20 hidden sm:inline-flex">
+            Ghi đè cá nhân
+          </Badge>
+        </div>
+
+        {/* 2-Column Grid */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start pb-12">
+          {/* Cột 1: Đơn giá ca làm việc riêng */}
+          <div className="min-w-0">
+            <ShiftRateTable />
           </div>
 
-          {/* 2-Column Grid */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start pb-12">
-            {/* Cột 1: Đơn giá ca làm việc */}
-            {canViewShiftRates && (
-              <div id="section-shift-rates" className="scroll-mt-16 min-w-0">
-                <ShiftRateTable />
-              </div>
-            )}
-
-            {/* Cột 2: Chính sách & Định mức theo nhân sự */}
-            {(canViewAllowances || canViewBonuses) && (
-              <div id="section-employee-policies" className="scroll-mt-16 min-w-0">
-                <EmployeeSalaryPolicyTable />
-              </div>
-            )}
+          {/* Cột 2: Phụ cấp & Thưởng riêng */}
+          <div className="min-w-0">
+            <EmployeeSalaryPolicyTable />
           </div>
         </div>
-      )}
+      </div>
     </Container>
   );
 }

@@ -88,6 +88,30 @@ export function PayrollWarningBadge({ code }: PayrollWarningBadgeProps) {
       };
       break;
 
+    case 'NO_POSITION':
+      content = {
+        label: 'Chưa có chức vụ',
+        description:
+          'Nhân viên này chưa được gán chức vụ trong hồ sơ nhân sự. Đang tính đơn giá ca = 0 ₫.',
+        variant: 'secondary',
+        className:
+          'bg-destructive/10 text-destructive border-destructive/20 hover:bg-destructive/15 font-medium',
+        icon: <XCircle className="size-3 text-destructive" />,
+      };
+      break;
+
+    case 'NO_POSITION_POLICY':
+      content = {
+        label: 'Chức vụ chưa cấu hình lương',
+        description:
+          'Chức vụ của nhân viên này chưa được cấu hình chính sách lương. Đang tính đơn giá ca = 0 ₫.',
+        variant: 'secondary',
+        className:
+          'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/15 font-medium',
+        icon: <AlertTriangle className="size-3 text-amber-600 dark:text-amber-400" />,
+      };
+      break;
+
     default:
       return null;
   }

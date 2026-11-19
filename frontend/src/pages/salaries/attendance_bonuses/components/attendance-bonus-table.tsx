@@ -42,8 +42,8 @@ import { AttendanceBonusFormDialog } from './attendance-bonus-form-dialog';
 import { AttendanceBonusDeleteDialog } from './attendance-bonus-delete-dialog';
 
 export function AttendanceBonusTable() {
-  const { isAdmin } = useAuth();
-  const canManage = isAdmin;
+  const { can } = useAuth();
+  const canManage = can('salary.config.manage');
 
   // Search filter
   const [searchTerm, setSearchTerm] = useState('');

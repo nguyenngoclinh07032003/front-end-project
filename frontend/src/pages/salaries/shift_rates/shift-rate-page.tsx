@@ -11,8 +11,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ShiftRateTable } from './components/shift-rate-table';
 
 export function ShiftRatePage() {
-  const { isAdmin } = useAuth();
-  const canView = isAdmin;
+  const { can } = useAuth();
+  const canView = can('salary.config.read');
 
   if (!canView) {
     return (
@@ -35,7 +35,7 @@ export function ShiftRatePage() {
               Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Bạn không có quyền (<code>shift_rates:view</code>) để xem thông tin đơn giá ca. Vui lòng liên hệ Quản trị viên để được phân quyền.
+              Bạn không có quyền (<code>salary.config.read</code>) để xem thông tin đơn giá ca. Vui lòng liên hệ Quản trị viên để được phân quyền.
             </p>
           </CardContent>
         </Card>

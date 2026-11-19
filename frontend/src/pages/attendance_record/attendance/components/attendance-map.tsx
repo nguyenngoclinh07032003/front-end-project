@@ -3,8 +3,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 interface AttendanceMapProps {
-  userLocation: { latitude: number; longitude: number; accuracy?: number } | null;
-  officeArea: { latitude: number; longitude: number; radius_m: number } | null;
+  userLocation: { latitude: number; longitude: number; accuracy?: number | null } | null;
+  officeArea?: { latitude: number; longitude: number; radiusM?: number; radius_m?: number } | null;
   className?: string;
 }
 
@@ -57,15 +57,16 @@ export function AttendanceMap({
       const officeLatLng = L.latLng(officeArea.latitude, officeArea.longitude);
       bounds.extend(officeLatLng);
 
+      const radiusM = officeArea.radiusM ?? officeArea.radius_m ?? 100;
       // Office circle
       L.circle(officeLatLng, {
         color: '#2563eb', // blue-600
         fillColor: '#3b82f6',
         fillOpacity: 0.15,
-        radius: officeArea.radius_m,
+        radius: radiusM,
         weight: 2,
       })
-        .bindPopup(`<b>Văn phòng làm việc</b><br/>Bán kính: ${officeArea.radius_m}m`)
+        .bindPopup(`<b>Văn phòng làm việc</b><br/>Bán kính: ${radiusM}m`)
         .addTo(layers);
 
       // Office center marker

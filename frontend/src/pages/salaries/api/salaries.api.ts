@@ -1,4 +1,4 @@
-import { api } from '@/lib/axios.config';
+import { hrmss } from '@/lib/axios.config';
 import type {
   AllowanceCurrentRow,
   AllowanceItem,
@@ -6,6 +6,7 @@ import type {
   UpdateAllowanceDto,
 } from '../allowances/types';
 import type {
+  AttendanceBonusCurrentRow,
   AttendanceBonusItem,
   CreateAttendanceBonusDto,
   UpdateAttendanceBonusDto,
@@ -29,76 +30,82 @@ const toCurrentQuery = ({ asOf, includeInactive }: CurrentConfigParams) => ({
 });
 
 /*
- * Pure HTTP layer for salary configuration — the only place that knows these URLs.
+ * Pure HTTP layer for salary configuration — calls backend via `hrmss`.
  * Every write may fail with 422 *_LOCKED_BY_PAYROLL (details = PayrollLockDetails).
  */
 
 export const allowancesApi = {
   current: (params: CurrentConfigParams, signal?: AbortSignal) =>
-    api.get<AllowanceCurrentRow[]>('/salaries/config/allowances/current', {
+    hrmss.get<AllowanceCurrentRow[]>('/salaries/config/allowances/current', {
       params: toCurrentQuery(params),
       signal,
     }),
 
   history: (userId: number, signal?: AbortSignal) =>
-    api.get<AllowanceItem[]>('/salaries/config/allowances', {
+    hrmss.get<AllowanceItem[]>('/salaries/config/allowances', {
       params: { userId },
       signal,
     }),
 
   create: (dto: CreateAllowanceDto) =>
-    api.post<AllowanceItem>('/salaries/config/allowances', dto),
+    hrmss.post<AllowanceItem>('/salaries/config/allowances', dto),
 
   update: (id: number, dto: UpdateAllowanceDto) =>
-    api.patch<AllowanceItem>(`/salaries/config/allowances/${id}`, dto),
+    hrmss.patch<AllowanceItem>(`/salaries/config/allowances/${id}`, dto),
 
-  remove: (id: number) => api.delete<void>(`/salaries/config/allowances/${id}`),
+  remove: (id: number) => hrmss.delete<null>(`/salaries/config/allowances/${id}`),
 };
 
 export const attendanceBonusesApi = {
+  current: (params: CurrentConfigParams, signal?: AbortSignal) =>
+    hrmss.get<AttendanceBonusCurrentRow[]>('/salaries/config/attendance-bonuses/current', {
+      params: toCurrentQuery(params),
+      signal,
+    }),
+
   list: (signal?: AbortSignal) =>
-    api.get<AttendanceBonusItem[]>('/salaries/config/attendance-bonuses', {
+    hrmss.get<AttendanceBonusItem[]>('/salaries/config/attendance-bonuses', {
       signal,
     }),
 
   history: (userId: number, signal?: AbortSignal) =>
-    api.get<AttendanceBonusItem[]>('/salaries/config/attendance-bonuses', {
+    hrmss.get<AttendanceBonusItem[]>('/salaries/config/attendance-bonuses', {
       params: { userId },
       signal,
     }),
 
   create: (dto: CreateAttendanceBonusDto) =>
-    api.post<AttendanceBonusItem>('/salaries/config/attendance-bonuses', dto),
+    hrmss.post<AttendanceBonusItem>('/salaries/config/attendance-bonuses', dto),
 
   update: (id: number, dto: UpdateAttendanceBonusDto) =>
-    api.patch<AttendanceBonusItem>(
+    hrmss.patch<AttendanceBonusItem>(
       `/salaries/config/attendance-bonuses/${id}`,
       dto,
     ),
 
   remove: (id: number) =>
-    api.delete<void>(`/salaries/config/attendance-bonuses/${id}`),
+    hrmss.delete<null>(`/salaries/config/attendance-bonuses/${id}`),
 };
 
 export const shiftRatesApi = {
   current: (params: CurrentConfigParams, signal?: AbortSignal) =>
-    api.get<ShiftRateCurrentRow[]>('/salaries/config/shift-rates/current', {
+    hrmss.get<ShiftRateCurrentRow[]>('/salaries/config/shift-rates/current', {
       params: toCurrentQuery(params),
       signal,
     }),
 
   history: (userId: number, signal?: AbortSignal) =>
-    api.get<ShiftRateItem[]>('/salaries/config/shift-rates', {
+    hrmss.get<ShiftRateItem[]>('/salaries/config/shift-rates', {
       params: { userId },
       signal,
     }),
 
   create: (dto: CreateShiftRateDto) =>
-    api.post<ShiftRateItem>('/salaries/config/shift-rates', dto),
+    hrmss.post<ShiftRateItem>('/salaries/config/shift-rates', dto),
 
   update: (id: number, dto: UpdateShiftRateDto) =>
-    api.patch<ShiftRateItem>(`/salaries/config/shift-rates/${id}`, dto),
+    hrmss.patch<ShiftRateItem>(`/salaries/config/shift-rates/${id}`, dto),
 
   remove: (id: number) =>
-    api.delete<void>(`/salaries/config/shift-rates/${id}`),
+    hrmss.delete<null>(`/salaries/config/shift-rates/${id}`),
 };

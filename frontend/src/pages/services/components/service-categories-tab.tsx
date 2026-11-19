@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import type { CategoryListItem } from '@/schemas/service-category.schemas';
 import {
+  Ban,
+  CheckCircle2,
+  CheckSquare,
   ChevronLeft,
-  ChevronRight,
   Plus,
   RefreshCw,
   Search,
+  X,
 } from 'lucide-react';
 import { parseApiError } from '@/lib/api-error';
 import { usePermission } from '@/hooks/use-permission';
@@ -53,26 +56,25 @@ export function ServiceCategoriesTab() {
     items: CategoryListItem[];
     active: boolean;
   }>();
-  const [showSelection, setShowSelection] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('categories_show_selection');
-      return saved !== null ? saved === 'true' : false;
-    } catch {
-      return false;
-    }
-  });
+  const [showSelection, setShowSelection] = useState<boolean>(false);
 
   function toggleShowSelection(value?: boolean) {
     setShowSelection((prev) => {
       const next = typeof value === 'boolean' ? value : !prev;
-      try {
-        localStorage.setItem('categories_show_selection', String(next));
-      } catch {
-        // ignore
-      }
+      if (!next) setSelected(new Map());
       return next;
     });
   }
+
+  const handleToggleSelectAll = () => {
+    if (!showSelection) {
+      setShowSelection(true);
+      setSelected(new Map(items.map((item) => [String(item.category_id), item])));
+    } else {
+      setSelected(new Map());
+      setShowSelection(false);
+    }
+  };
 
   const toggle = (item: CategoryListItem, checked: boolean) =>
     setSelected((previous) => {
@@ -166,6 +168,31 @@ export function ServiceCategoriesTab() {
             </Select>
           </div>
           <div className="flex flex-wrap gap-2">
+            {canManageCategories && (
+              <Button
+                variant={showSelection ? 'secondary' : 'outline'}
+                onClick={handleToggleSelectAll}
+                disabled={isTableLoading || items.length === 0}
+                title={
+                  showSelection
+                    ? 'Bỏ chọn tất cả và ẩn cột tích'
+                    : 'Chọn tất cả loại dịch vụ trên trang để hiện cột tích'
+                }
+              >
+                {showSelection ? (
+                  <>
+                    <X className="size-4" />
+                    Bỏ chọn tất cả
+                  </>
+                ) : (
+                  <>
+                    <CheckSquare className="size-4" />
+                    Chọn tất cả
+                  </>
+                )}
+              </Button>
+            )}
+
             <Button
               variant="outline"
               disabled={isTableLoading}
@@ -186,69 +213,65 @@ export function ServiceCategoriesTab() {
           </div>
         </div>
 
-        {canManageCategories && (showSelection || selected.size > 0) && (
-          <div className="flex flex-wrap items-center gap-2 border-b p-3 text-sm">
-            <span>Đã chọn {selected.size} loại dịch vụ</span>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={
-                categories.isFetching ||
-                !!categories.error ||
-                items.length === 0
-              }
-              onClick={() =>
-                setSelected(
-                  new Map(
-                    items.map((item) => [String(item.category_id), item]),
-                  ),
-                )
-              }
-            >
-              Chọn tất cả trên trang ({items.length})
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={selected.size === 0}
-              onClick={() => setSelected(new Map())}
-            >
-              Bỏ chọn
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={
-                categories.isFetching ||
-                !!categories.error ||
-                selected.size === 0
-              }
-              onClick={() =>
-                setBulk({
-                  items: Array.from(selected.values()),
-                  active: true,
-                })
-              }
-            >
-              Bật cung cấp
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={
-                categories.isFetching ||
-                !!categories.error ||
-                selected.size === 0
-              }
-              onClick={() =>
-                setBulk({
-                  items: Array.from(selected.values()),
-                  active: false,
-                })
-              }
-            >
-              Ngừng cung cấp
-            </Button>
+        {/* Floating Action Bar */}
+        {canManageCategories && showSelection && selected.size > 0 && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 sm:gap-3 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full border border-border bg-card/95 backdrop-blur-md shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200">
+            <div className="flex items-center gap-2 pe-2.5 sm:pe-3 border-e border-border">
+              <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold text-xs shrink-0">
+                {selected.size}
+              </span>
+              <span className="text-xs font-semibold text-foreground whitespace-nowrap">
+                Đã chọn
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={categories.isFetching || selected.size === 0}
+                onClick={() =>
+                  setBulk({
+                    items: Array.from(selected.values()),
+                    active: true,
+                  })
+                }
+                className="h-8 text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 border-emerald-500/30"
+              >
+                <CheckCircle2 className="size-3.5 me-1.5" />
+                Bật cung cấp
+              </Button>
+
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={categories.isFetching || selected.size === 0}
+                onClick={() =>
+                  setBulk({
+                    items: Array.from(selected.values()),
+                    active: false,
+                  })
+                }
+                className="h-8 text-xs text-destructive hover:bg-destructive/10 border-destructive/30"
+              >
+                <Ban className="size-3.5 me-1.5" />
+                Ngừng cung cấp
+              </Button>
+
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setSelected(new Map());
+                  setShowSelection(false);
+                }}
+                className="h-8 text-xs text-muted-foreground hover:text-foreground ms-1"
+                title="Bỏ chọn tất cả và ẩn cột tích"
+              >
+                <X className="size-3.5 me-1" />
+                Bỏ chọn
+              </Button>
+            </div>
           </div>
         )}
 
@@ -261,67 +284,55 @@ export function ServiceCategoriesTab() {
         <Table className="min-w-[600px] [&_th:not(:last-child)]:border-r [&_td:not(:last-child)]:border-r [&_th]:border-border [&_td]:border-border">
           <TableHeader className="bg-muted">
             <TableRow>
-              {canManageCategories && (
-                showSelection ? (
-                  <TableHead className="w-14 text-center">
-                    <div className="flex items-center justify-center gap-1">
-                      <Checkbox
-                        aria-label="Chọn tất cả loại dịch vụ trên trang"
-                        disabled={
-                          categories.isFetching ||
-                          !!categories.error ||
-                          items.length === 0
-                        }
-                        checked={
-                          items.length > 0 &&
-                          items.every((item) =>
-                            selected.has(String(item.category_id)),
-                          )
-                            ? true
-                            : items.some((item) =>
-                                  selected.has(String(item.category_id)),
-                                )
-                              ? 'indeterminate'
-                              : false
-                        }
-                        onCheckedChange={(checked) =>
-                          setSelected((previous) => {
-                            const next = new Map(previous);
-                            items.forEach((item) => {
-                              if (checked === true)
-                                next.set(String(item.category_id), item);
-                              else next.delete(String(item.category_id));
-                            });
-                            return next;
-                          })
-                        }
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-5 p-0 text-muted-foreground hover:text-foreground"
-                        title="Ẩn cột tích chọn"
-                        onClick={() => toggleShowSelection(false)}
-                      >
-                        <ChevronLeft className="size-3.5" />
-                      </Button>
-                    </div>
-                  </TableHead>
-                ) : (
-                  <TableHead className="w-8 px-1 text-center">
+              {canManageCategories && showSelection && (
+                <TableHead className="w-14 text-center">
+                  <div className="flex items-center justify-center gap-1">
+                    <Checkbox
+                      aria-label="Chọn tất cả loại dịch vụ trên trang"
+                      disabled={
+                        categories.isFetching ||
+                        !!categories.error ||
+                        items.length === 0
+                      }
+                      checked={
+                        items.length > 0 &&
+                        items.every((item) =>
+                          selected.has(String(item.category_id)),
+                        )
+                          ? true
+                          : items.some((item) =>
+                                selected.has(String(item.category_id)),
+                              )
+                            ? 'indeterminate'
+                            : false
+                      }
+                      onCheckedChange={(checked) =>
+                        setSelected((previous) => {
+                          const next = new Map(previous);
+                          items.forEach((item) => {
+                            if (checked === true)
+                              next.set(String(item.category_id), item);
+                            else next.delete(String(item.category_id));
+                          });
+                          return next;
+                        })
+                      }
+                    />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
                       className="size-5 p-0 text-muted-foreground hover:text-foreground"
-                      title="Hiện cột tích chọn"
-                      onClick={() => toggleShowSelection(true)}
+                      title="Ẩn cột tích chọn"
+                      onClick={() => {
+                        setSelected(new Map());
+                        toggleShowSelection(false);
+                      }}
                     >
-                      <ChevronRight className="size-3.5" />
+                      <ChevronLeft className="size-3.5" />
                     </Button>
-                  </TableHead>
-                )
+                  </div>
+                </TableHead>
               )}
               {['Loại dịch vụ', 'Trạng thái', 'Cập nhật lúc'].map(
                 (label) => (
@@ -339,7 +350,7 @@ export function ServiceCategoriesTab() {
             {categories.isPending ? (
               <TableRow>
                 <TableCell
-                  colSpan={canManageCategories ? 4 : 3}
+                  colSpan={canManageCategories && showSelection ? 4 : 3}
                   className="py-12 text-center"
                 >
                   Đang tải loại dịch vụ…
@@ -348,7 +359,7 @@ export function ServiceCategoriesTab() {
             ) : !categories.error && items.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={canManageCategories ? 4 : 3}
+                  colSpan={canManageCategories && showSelection ? 4 : 3}
                   className="py-12 text-center text-muted-foreground"
                 >
                   Không tìm thấy loại dịch vụ nào.
@@ -366,32 +377,17 @@ export function ServiceCategoriesTab() {
                       : undefined
                   }
                 >
-                  {canManageCategories && (
-                    showSelection ? (
-                      <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          aria-label={`Chọn loại dịch vụ ${item.category_name}`}
-                          disabled={categories.isFetching || !!categories.error}
-                          checked={selected.has(String(item.category_id))}
-                          onCheckedChange={(checked) =>
-                            toggle(item, checked === true)
-                          }
-                        />
-                      </TableCell>
-                    ) : (
-                      <TableCell
-                        className="w-8 px-1 text-center"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleShowSelection(true);
-                        }}
-                        title="Nhấp để hiện cột chọn"
-                      >
-                        {selected.has(String(item.category_id)) && (
-                          <div className="size-2 rounded-full bg-primary mx-auto" />
-                        )}
-                      </TableCell>
-                    )
+                  {canManageCategories && showSelection && (
+                    <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        aria-label={`Chọn loại dịch vụ ${item.category_name}`}
+                        disabled={categories.isFetching || !!categories.error}
+                        checked={selected.has(String(item.category_id))}
+                        onCheckedChange={(checked) =>
+                          toggle(item, checked === true)
+                        }
+                      />
+                    </TableCell>
                   )}
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">

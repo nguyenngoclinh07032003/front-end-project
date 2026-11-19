@@ -66,8 +66,8 @@ import { ConfigTableSkeleton } from '../common/components/config-table-skeleton'
 type FilterTab = 'all' | 'has_allowance' | 'has_bonus_override';
 
 export function EmployeeSalaryPolicyTable() {
-  const { isAdmin } = useAuth();
-  const canManage = isAdmin;
+  const { can } = useAuth();
+  const canManage = can('salary.config.manage');
 
   // Filters state
   const [asOf] = useState<string>(getTodayIsoDate());
@@ -175,6 +175,7 @@ export function EmployeeSalaryPolicyTable() {
         attendanceBonus: activeBonus,
         hasAllowance,
         hasBonusOverride,
+        allowanceEffective: row.effective,
       };
     });
   }, [allowanceList, bonusByUserId]);
@@ -487,10 +488,15 @@ export function EmployeeSalaryPolicyTable() {
                               {row.user.fullName.charAt(0)}
                             </div>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="font-semibold text-foreground truncate">
                                   {row.user.fullName}
                                 </span>
+                                {row.user.positionName && (
+                                  <Badge variant="outline" size="xs" className="text-[10px] bg-primary/5 text-primary border-primary/20">
+                                    {row.user.positionName}
+                                  </Badge>
+                                )}
                                 {isUserInactive && (
                                   <Badge
                                     variant="outline"
@@ -525,6 +531,15 @@ export function EmployeeSalaryPolicyTable() {
                                   </>
                                 )}
                               </div>
+                            </div>
+                          ) : row.allowanceEffective?.value != null ? (
+                            <div className="flex flex-col items-center">
+                              <span className="font-mono text-muted-foreground text-xs">
+                                {formatVndCurrency(row.allowanceEffective.value)}
+                              </span>
+                              <span className="text-[9px] text-muted-foreground italic">
+                                (theo chức vụ)
+                              </span>
                             </div>
                           ) : (
                             <span className="text-muted-foreground font-mono text-[11px]">—</span>

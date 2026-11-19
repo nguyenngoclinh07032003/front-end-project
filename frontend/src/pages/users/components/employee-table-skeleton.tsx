@@ -8,14 +8,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 interface EmployeeTableSkeletonProps<TData extends object> {
   table: Table<TData>;
   canCreate: boolean;
-  showBulkActions: boolean;
+  canUpdate?: boolean;
   showResetFilters: boolean;
 }
 
 export function EmployeeTableSkeleton<TData extends object>({
   table,
   canCreate,
-  showBulkActions,
+  canUpdate = false,
   showResetFilters,
 }: EmployeeTableSkeletonProps<TData>) {
   return (
@@ -53,23 +53,15 @@ export function EmployeeTableSkeleton<TData extends object>({
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
+                {canUpdate && (
+                  <Skeleton className="h-8.5 w-28 rounded-md" />
+                )}
                 <Skeleton className="h-8.5 w-28 rounded-md" />
                 {canCreate && (
                   <Skeleton className="h-8.5 w-44 rounded-md" />
                 )}
               </div>
             </div>
-
-            {showBulkActions && (
-              <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 text-xs">
-                <Skeleton className="h-4 w-20 rounded" />
-                <Skeleton className="h-8 w-40 rounded-md" />
-                <Skeleton className="h-8 w-20 rounded-md" />
-                <Skeleton className="h-8 w-28 rounded-md" />
-                <Skeleton className="h-8 w-32 rounded-md" />
-                <Skeleton className="h-4 w-56 rounded" />
-              </div>
-            )}
 
             <CardTable>
               <ScrollArea>

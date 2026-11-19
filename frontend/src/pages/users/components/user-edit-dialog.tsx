@@ -55,10 +55,6 @@ import {
 import { updateUserSchema } from '../schemas';
 import { UpdateUserDto, UserListItem } from '../types';
 import { isTechnicianRoleName } from './user-create-dialog';
-import {
-  useShiftTemplates,
-  attendanceApi,
-} from '@/pages/attendance_record/attendance/api';
 
 interface Props {
   user: UserListItem | null;
@@ -164,26 +160,11 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   );
   const showSpecialties = isTechnician && canManageSpecialties;
 
-  // Check if target user is manager or office staff
-  const isOfficeOrManager = Boolean(
-    (detailedUser?.roles || user?.roles || []).some((r) => {
-      const code = (r.name || '').toUpperCase();
-      return code.includes('MANAGER') || code.includes('OFFICE');
-    }),
-  );
-
   const userRoleCode = (
     detailedUser?.roles?.[0]?.name ||
     user?.roles?.[0]?.name ||
     ''
   ).toUpperCase();
-
-  // Shift templates for office / manager
-  const [selectedShiftTemplateId, setSelectedShiftTemplateId] =
-    useState<string>('unchanged');
-  const { data: shiftTemplates = [] } = useShiftTemplates({
-    enabled: open && isOfficeOrManager,
-  });
 
   const updateMutation = useUpdateUser();
   const isSubmitting = updateMutation.isPending;
@@ -258,7 +239,6 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     setEmployeeCode(data.employeeCode || '');
     setDepartment(data.department || '');
     setPositionId(data.positionId ? String(data.positionId) : '');
-    setSelectedShiftTemplateId('unchanged');
     setHireDate(data.hireDate ? data.hireDate.substring(0, 10) : '');
 
     // Check if profile key exists in response (Section 4.2 of specification)
@@ -546,10 +526,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       hasChanges = true;
     }
 
-    const shiftTemplateChanged =
-      isOfficeOrManager && selectedShiftTemplateId !== 'unchanged';
-
-    if (!hasChanges && !shiftTemplateChanged) {
+    if (!hasChanges) {
       toast.info('Không có thay đổi nào để lưu');
       onOpenChange(false);
       return;
@@ -562,21 +539,6 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
           dto: payload,
           file: avatarFile,
         });
-      }
-
-      if (shiftTemplateChanged && user?.id) {
-        try {
-          await attendanceApi.assignShiftTemplate(Number(user.id), {
-            shift_template_id:
-              selectedShiftTemplateId === 'default'
-                ? null
-                : Number(selectedShiftTemplateId),
-          });
-          toast.success('Đã cập nhật ca làm việc cho nhân sự.');
-        } catch (assignErr) {
-          const parsed = parseApiError(assignErr);
-          toast.warning(`Chưa đổi được ca làm việc: ${parsed.message}`);
-        }
       }
 
       if (showSpecialties && isSpecialtiesTouched) {
@@ -830,46 +792,6 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       </p>
                     )}
                   </div>
-
-                  {/* Shift Template Dropdown for MANAGER / OFFICE_STAFF */}
-                  {isOfficeOrManager && (
-                    <div className="flex flex-col gap-1">
-                      <Label className="text-xs font-semibold">
-                        Ca làm việc (Ca mẫu văn phòng)
-                      </Label>
-                      <Select
-                        value={selectedShiftTemplateId}
-                        onValueChange={setSelectedShiftTemplateId}
-                        disabled={isSubmitting}
-                      >
-                        <SelectTrigger className="h-9 text-xs">
-                          <SelectValue placeholder="-- Theo ca mặc định / đã gán --" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="unchanged" className="text-xs">
-                            -- Theo ca mặc định / đã gán --
-                          </SelectItem>
-                          <SelectItem value="default" className="text-xs">
-                            Áp dụng ca mặc định hệ thống
-                          </SelectItem>
-                          {shiftTemplates
-                            .filter((t) => t.is_active)
-                            .map((tpl) => (
-                              <SelectItem
-                                key={tpl.shift_template_id}
-                                value={String(tpl.shift_template_id)}
-                                className="text-xs"
-                              >
-                                {tpl.template_name} ({tpl.start_time} – {tpl.end_time})
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                      <span className="text-[11px] text-muted-foreground">
-                        Chỉ áp dụng cho Quản lý & Nhân viên văn phòng
-                      </span>
-                    </div>
-                  )}
 
                   {/* Hire Date */}
                   <div className="flex flex-col gap-1">

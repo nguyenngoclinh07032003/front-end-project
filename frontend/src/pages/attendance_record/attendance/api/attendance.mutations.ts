@@ -1,116 +1,114 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LOCAL_ERROR_META } from '@/hooks/use-invalidate';
+import { useMutation } from '@tanstack/react-query';
+import { LOCAL_ERROR_META, useInvalidate } from '@/hooks/use-invalidate';
 import { queryKeys } from '@/lib/query-keys';
-import {
-  type ClockBody,
-  type ReviewAttendanceBody,
-  type ShiftTemplateCreate,
-  type ShiftTemplateUpdate,
-  type AssignShiftTemplateBody,
-} from '@/schemas/attendance.schemas';
+import type {
+  CheckInDto,
+  PendingApprovalItem,
+  RecordAttendanceDto,
+  UpdateDayDto,
+} from '../types';
 import { attendanceApi } from './attendance.api';
 
-export function useClockIn() {
-  const queryClient = useQueryClient();
+/*
+ * Dependency map:
+ * - attendance → grid (company/me) + pending approvals
+ * - payroll    → payroll is computed from approved shifts
+ *
+ * Attendance dialogs render their own error toasts → LOCAL_ERROR_META.
+ */
+
+const affected = () => [queryKeys.attendance.all, queryKeys.payroll.all];
+
+/** Invalidate attendance + payroll (e.g. after a bulk run done via attendanceApi). */
+export function useInvalidateAttendance() {
+  const invalidate = useInvalidate();
+  return () => invalidate(...affected());
+}
+
+export function useRecordAttendance() {
+  const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (body: ClockBody) => attendanceApi.clockIn(body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
-    },
+    mutationFn: (dto: RecordAttendanceDto) => attendanceApi.create(dto),
+    onSuccess: () => invalidate(...affected()),
     meta: LOCAL_ERROR_META,
   });
 }
 
-export function useClockOut() {
-  const queryClient = useQueryClient();
+export function useUpdateAttendanceDay() {
+  const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (body: ClockBody) => attendanceApi.clockOut(body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
-    },
+    mutationFn: ({ id, dto }: { id: number; dto: UpdateDayDto }) =>
+      attendanceApi.update(id, dto),
+    onSuccess: () => invalidate(...affected()),
     meta: LOCAL_ERROR_META,
   });
 }
 
-export function useReviewAttendance() {
-  const queryClient = useQueryClient();
+export function useCheckIn() {
+  const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: number; body: ReviewAttendanceBody }) =>
-      attendanceApi.reviewAttendance(id, body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
-    },
+    mutationFn: (dto: CheckInDto) => attendanceApi.checkIn(dto),
+    onSuccess: () => invalidate(...affected()),
     meta: LOCAL_ERROR_META,
   });
 }
 
-export function useCreateShiftTemplate() {
-  const queryClient = useQueryClient();
+export function useApproveShift() {
+  const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (body: ShiftTemplateCreate) =>
-      attendanceApi.createShiftTemplate(body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.attendance.shiftTemplates(),
-      });
-    },
+    mutationFn: ({ attendanceId, entryId }: { attendanceId: number; entryId: number }) =>
+      attendanceApi.approveShift(attendanceId, entryId),
+    onSuccess: () => invalidate(...affected()),
     meta: LOCAL_ERROR_META,
   });
 }
 
-export function useUpdateShiftTemplate() {
-  const queryClient = useQueryClient();
+/** Approves items sequentially; individual failures are skipped and counted. */
+export function useApproveShiftsBatch() {
+  const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body }: { id: number; body: ShiftTemplateUpdate }) =>
-      attendanceApi.updateShiftTemplate(id, body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.attendance.shiftTemplates(),
-      });
+    mutationFn: async (items: PendingApprovalItem[]) => {
+      let successCount = 0;
+      for (const item of items) {
+        try {
+          const entryId = item.entryId ?? item.shift?.entryId;
+          await attendanceApi.approveShift(item.attendanceId, entryId);
+          successCount++;
+        } catch {
+          // continue
+        }
+      }
+      return { successCount, total: items.length };
     },
+    onSettled: () => invalidate(...affected()),
     meta: LOCAL_ERROR_META,
   });
 }
 
-export function useAssignShiftTemplate() {
-  const queryClient = useQueryClient();
+export function useRejectShift() {
+  const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({
-      userId,
-      body,
+      attendanceId,
+      entryId,
+      reason,
     }: {
-      userId: number;
-      body: AssignShiftTemplateBody;
-    }) => attendanceApi.assignShiftTemplate(userId, body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.attendance.shiftTemplates(),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.users.all,
-      });
-    },
+      attendanceId: number;
+      entryId: number;
+      reason: string;
+    }) => attendanceApi.rejectShift(attendanceId, entryId, { reason }),
+    onSuccess: () => invalidate(...affected()),
     meta: LOCAL_ERROR_META,
   });
 }
 
-// ==========================================
-// Deprecated stubs for unmounted legacy code
-// ==========================================
-/* eslint-disable @typescript-eslint/no-explicit-any */
-/** @deprecated */
-export const useApproveShift = () => ({ mutateAsync: async () => {}, isPending: false }) as any;
-/** @deprecated */
-export const useApproveShiftsBatch = () => ({ mutateAsync: async () => {}, isPending: false }) as any;
-/** @deprecated */
-export const useRemoveAttendanceShift = () => ({ mutateAsync: async () => {}, isPending: false }) as any;
-/** @deprecated */
-export const useRejectShift = () => ({ mutateAsync: async () => {}, isPending: false }) as any;
-/** @deprecated */
-export const useRecordAttendance = () => ({ mutateAsync: async () => {}, isPending: false }) as any;
-/** @deprecated */
-export const useUpdateAttendanceDay = () => ({ mutateAsync: async () => {}, isPending: false }) as any;
-/** @deprecated */
-export const useCheckIn = () => ({ mutateAsync: async () => {}, isPending: false }) as any;
-/** @deprecated */
-export const useInvalidateAttendance = () => () => {};
+export function useRemoveAttendanceShift() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ attendanceId, entryId }: { attendanceId: number; entryId: number }) =>
+      attendanceApi.removeShift(attendanceId, entryId),
+    // onSettled: a 404 means our grid is stale as well
+    onSettled: () => invalidate(...affected()),
+    meta: LOCAL_ERROR_META,
+  });
+}

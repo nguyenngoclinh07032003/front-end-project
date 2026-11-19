@@ -20,6 +20,8 @@ import {
   CheckCircle2,
   Clock,
   Lock,
+  MapPin,
+  MessageSquare,
   Plus,
   Trash2,
   User,
@@ -27,6 +29,7 @@ import {
 } from 'lucide-react';
 import { AttendanceDay, DayShift, formatCheckedInTime } from '../types';
 import { AttendanceRejectDialog } from './attendance-reject-dialog';
+import { AttendanceMap } from './attendance-map';
 import {
   useApproveShift,
   useRemoveAttendanceShift,
@@ -61,7 +64,15 @@ export function AttendanceCellDialog({
   const updateDayMutation = useUpdateAttendanceDay();
   const approveMutation = useApproveShift();
   const removeShiftMutation = useRemoveAttendanceShift();
+
   const [rejectTarget, setRejectTarget] = useState<any | null>(null);
+  const [mapLocationTarget, setMapLocationTarget] = useState<{
+    latitude: number;
+    longitude: number;
+    accuracy?: number | null;
+    shiftName: string;
+  } | null>(null);
+
   const isUpdatingDay = updateDayMutation.isPending;
   const [isDayOff, setIsDayOff] = useState(dayData?.isDayOff ?? false);
   const [note, setNote] = useState(dayData?.note ?? '');
@@ -74,7 +85,6 @@ export function AttendanceCellDialog({
     if (!dayData?.attendanceId || isLocked || isUpdatingDay) return;
 
     try {
-      // PATCH /attendance/:id { isDayOff, note }
       await updateDayMutation.mutateAsync({
         id: dayData.attendanceId,
         dto: {
@@ -89,14 +99,15 @@ export function AttendanceCellDialog({
     }
   };
 
-  // Quick Approve: POST /attendance/:id/shifts/:shiftId/approve
+  // Quick Approve: POST /attendance/:id/shifts/:entryId/approve
   const handleApproveShift = async (shift: DayShift) => {
     if (!dayData?.attendanceId || isLocked) return;
 
     try {
+      const entryId = shift.entryId ?? shift.shiftId!;
       await approveMutation.mutateAsync({
         attendanceId: dayData.attendanceId,
-        shiftId: shift.shiftId,
+        entryId,
       });
       toast.success(`Đã duyệt ca "${shift.shiftName}".`);
       onSuccess?.();
@@ -105,14 +116,15 @@ export function AttendanceCellDialog({
     }
   };
 
-  // Remove shift: DELETE /attendance/:id/shifts/:shiftId
+  // Remove shift: DELETE /attendance/:id/shifts/:entryId
   const handleDeleteShift = async (shift: DayShift) => {
     if (!dayData?.attendanceId || isLocked) return;
 
     try {
+      const entryId = shift.entryId ?? shift.shiftId!;
       await removeShiftMutation.mutateAsync({
         attendanceId: dayData.attendanceId,
-        shiftId: shift.shiftId,
+        entryId,
       });
       toast.success(`Đã gỡ ca "${shift.shiftName}".`);
       onSuccess?.();
@@ -124,7 +136,7 @@ export function AttendanceCellDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] flex flex-col">
           <DialogHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -154,7 +166,7 @@ export function AttendanceCellDialog({
             </div>
           </DialogHeader>
 
-          <DialogBody className="space-y-4 py-3 text-xs">
+          <DialogBody className="space-y-4 py-3 text-xs overflow-y-auto flex-1">
             {/* Locked Warning */}
             {isLocked && (
               <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-center gap-2">
@@ -202,14 +214,13 @@ export function AttendanceCellDialog({
               ) : (
                 <div className="space-y-2.5">
                   {shifts.map((shift) => {
-                    const isSelfApproval =
-                      shift.recordedBy?.id &&
-                      shift.approvedBy?.id &&
-                      shift.recordedBy.id === shift.approvedBy.id;
+                    const entryId = shift.entryId ?? shift.shiftId!;
+                    const hasCheckIn = !!shift.checkIn;
+                    const isOutside = Boolean(shift.checkIn?.outsideOfficeArea);
 
                     return (
                       <div
-                        key={shift.shiftId}
+                        key={entryId}
                         className="p-3 rounded-lg border border-border bg-card space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -225,6 +236,17 @@ export function AttendanceCellDialog({
                               >
                                 {shift.shiftCode}
                               </Badge>
+
+                              {/* Outside Office Area Badge */}
+                              {isOutside && (
+                                <Badge
+                                  variant="outline"
+                                  size="xs"
+                                  className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/40"
+                                >
+                                  Ngoài văn phòng
+                                </Badge>
+                              )}
 
                               {/* Status badge */}
                               {shift.status === 'approved' ? (
@@ -250,16 +272,6 @@ export function AttendanceCellDialog({
                                   className="text-[10px] border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/10"
                                 >
                                   Chờ duyệt
-                                </Badge>
-                              )}
-
-                              {isSelfApproval && (
-                                <Badge
-                                  variant="secondary"
-                                  size="xs"
-                                  className="text-[9px] bg-muted text-muted-foreground"
-                                >
-                                  Tự duyệt
                                 </Badge>
                               )}
                             </div>
@@ -297,7 +309,8 @@ export function AttendanceCellDialog({
                                   onClick={() =>
                                     setRejectTarget({
                                       attendanceId: dayData!.attendanceId,
-                                      shiftId: shift.shiftId,
+                                      entryId,
+                                      shiftId: shift.shiftId ?? undefined,
                                       shiftName: shift.shiftName,
                                       shiftCode: shift.shiftCode,
                                       employeeName: userName,
@@ -329,10 +342,10 @@ export function AttendanceCellDialog({
                         </div>
 
                         {/* Shift details info */}
-                        <div className="pt-1 border-t border-border/50 grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
+                        <div className="pt-1.5 border-t border-border/50 grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
                           <div className="flex items-center gap-1">
                             <Clock className="size-3 text-muted-foreground/70" />
-                            <span>Giờ vào thực tế:</span>
+                            <span>Giờ vào:</span>
                             <strong className="text-foreground font-mono">
                               {formatCheckedInTime(shift.checkedInAt)}
                             </strong>
@@ -341,18 +354,61 @@ export function AttendanceCellDialog({
                           <div className="flex items-center gap-1">
                             <User className="size-3 text-muted-foreground/70" />
                             <span>Hình thức:</span>
-                            <span className="text-foreground">
-                              {shift.source === 'self' ? 'Tự chấm công' : 'Quản lý nhập'}
+                            <span className="text-foreground font-medium">
+                              {shift.source === 'manager'
+                                ? 'Quản lý ghi nhận'
+                                : 'Tự chấm công'}
                             </span>
                           </div>
+
+                          {/* CheckIn GPS / distance details */}
+                          {hasCheckIn && (
+                            <div className="col-span-2 flex items-center justify-between gap-2 p-1.5 rounded bg-muted/40 border border-border/40">
+                              <div className="flex items-center gap-1.5 truncate">
+                                <MapPin className="size-3 text-primary shrink-0" />
+                                <span>
+                                  {shift.checkIn?.distanceM !== null &&
+                                  shift.checkIn?.distanceM !== undefined
+                                    ? `Cách VP: ~${shift.checkIn.distanceM}m`
+                                    : 'Có toạ độ định vị'}
+                                </span>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 text-[10px] text-primary gap-1"
+                                onClick={() =>
+                                  setMapLocationTarget({
+                                    latitude: shift.checkIn!.latitude,
+                                    longitude: shift.checkIn!.longitude,
+                                    accuracy: shift.checkIn!.accuracyM,
+                                    shiftName: shift.shiftName,
+                                  })
+                                }
+                              >
+                                <span>Xem vị trí</span>
+                              </Button>
+                            </div>
+                          )}
+
+                          {/* Employee Note */}
+                          {shift.checkIn?.note && (
+                            <div className="col-span-2 p-2 rounded bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 text-[11px] flex items-start gap-1.5">
+                              <MessageSquare className="size-3.5 text-amber-600 shrink-0 mt-0.5" />
+                              <div className="space-y-0.5">
+                                <span className="font-semibold text-[10px] uppercase">
+                                  Ghi chú giải trình:
+                                </span>
+                                <p className="italic">"{shift.checkIn.note}"</p>
+                              </div>
+                            </div>
+                          )}
 
                           {shift.rejectReason && (
                             <div className="col-span-2 p-2 rounded bg-destructive/10 text-destructive text-[11px] flex items-start gap-1.5">
                               <AlertCircle className="size-3.5 shrink-0 mt-0.5" />
-                              <div>
-                                <span className="font-semibold">Lý do từ chối: </span>
-                                {shift.rejectReason}
-                              </div>
+                              <span>Lý do từ chối: {shift.rejectReason}</span>
                             </div>
                           )}
                         </div>
@@ -363,76 +419,128 @@ export function AttendanceCellDialog({
               )}
             </div>
 
-            {/* Day Settings: isDayOff & Note (if dayData exists and user has canManage) */}
-            {canManage && dayData && !isLocked && (
-              <div className="p-3 rounded-lg border border-border bg-muted/20 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground text-xs">
-                    Cấu hình ngày & Ghi chú
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={handleSaveDaySettings}
-                    disabled={isUpdatingDay}
-                  >
-                    {isUpdatingDay ? 'Đang lưu...' : 'Lưu ghi chú'}
-                  </Button>
-                </div>
+            {/* Day level controls: Day Off & Note (canManage) */}
+            {canManage && (
+              <div className="p-3 rounded-lg border border-border bg-muted/20 space-y-3 pt-3">
+                <span className="font-semibold text-foreground text-xs block">
+                  Cấu hình ngày làm việc:
+                </span>
 
-                <div className="flex items-center justify-between pt-1">
-                  <div className="flex flex-col">
-                    <Label htmlFor="dayoff-switch" className="text-xs font-medium cursor-pointer">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="day-off-toggle" className="text-xs font-medium cursor-pointer">
                       Đánh dấu ngày nghỉ
                     </Label>
-                    <span className="text-[10px] text-muted-foreground">
-                      Không tính vi phạm vắng mặt nếu nhân viên nghỉ ngày này
-                    </span>
+                    <p className="text-[11px] text-muted-foreground">
+                      Nhân viên không phát sinh công trong ngày này.
+                    </p>
                   </div>
                   <Switch
-                    id="dayoff-switch"
+                    id="day-off-toggle"
                     checked={isDayOff}
                     onCheckedChange={setIsDayOff}
-                    disabled={isUpdatingDay}
+                    disabled={isLocked || isUpdatingDay}
                   />
                 </div>
 
-                <div className="flex flex-col gap-1">
-                  <Label className="text-[11px] text-muted-foreground">Ghi chú ngày</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="day-note" className="text-xs font-medium">
+                    Ghi chú ngày
+                  </Label>
                   <Textarea
+                    id="day-note"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder="VD: Nghỉ phép có lương, đi học tập huấn..."
+                    placeholder="Ghi chú thêm về ngày làm việc này (nếu có)..."
+                    className="text-xs resize-none"
                     rows={2}
                     maxLength={500}
-                    className="text-xs resize-none"
-                    disabled={isUpdatingDay}
+                    disabled={isLocked || isUpdatingDay}
                   />
                 </div>
+
+                {!isLocked && (
+                  <div className="flex justify-end pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="text-xs h-7"
+                      onClick={handleSaveDaySettings}
+                      disabled={isUpdatingDay}
+                    >
+                      {isUpdatingDay ? 'Đang lưu...' : 'Lưu ghi chú & ngày nghỉ'}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </DialogBody>
 
-          <DialogFooter className="flex justify-end pt-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+          <DialogFooter className="flex items-center justify-end gap-2 border-t border-border pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+            >
               Đóng
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Reject reason dialog */}
+      {/* Reject Reason Dialog */}
       <AttendanceRejectDialog
         target={rejectTarget}
         open={Boolean(rejectTarget)}
-        onOpenChange={(op) => !op && setRejectTarget(null)}
+        onOpenChange={(openVal) => {
+          if (!openVal) setRejectTarget(null);
+        }}
         onSuccess={() => {
           setRejectTarget(null);
           onSuccess?.();
         }}
       />
+
+      {/* Map Location Viewer Dialog */}
+      <Dialog
+        open={Boolean(mapLocationTarget)}
+        onOpenChange={(o) => {
+          if (!o) setMapLocationTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-semibold flex items-center gap-1.5">
+              <MapPin className="size-4 text-primary" />
+              <span>Vị trí vào ca: {mapLocationTarget?.shiftName}</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            {mapLocationTarget && (
+              <AttendanceMap
+                userLocation={{
+                  latitude: mapLocationTarget.latitude,
+                  longitude: mapLocationTarget.longitude,
+                  accuracy: mapLocationTarget.accuracy ?? undefined,
+                }}
+                className="h-64 w-full rounded-lg border border-border"
+              />
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setMapLocationTarget(null)}
+            >
+              Đóng
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

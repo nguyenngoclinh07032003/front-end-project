@@ -54,7 +54,10 @@ import { ViolationDeleteDialog } from './violation-delete-dialog';
 
 interface Props {
   mode?: 'all' | 'me';
+  scope?: 'all' | 'me';
   onAddViolation?: () => void;
+  onOpenCreate?: () => void;
+  isActive?: boolean;
 }
 
 const pad2 = (n: number) => n.toString().padStart(2, '0');
@@ -70,10 +73,18 @@ function getCurrentMonthRange() {
   };
 }
 
-export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
+export function ViolationsTable({
+  mode: propMode,
+  scope,
+  onAddViolation,
+  onOpenCreate,
+  isActive: _isActive,
+}: Props) {
+  const mode = scope || propMode || 'all';
+  const handleOpenAdd = onOpenCreate || onAddViolation;
   const navigate = useNavigate();
-  const { can, isAdmin, hasRole } = useAuth();
-  const canManage = can('attendance.review') || hasRole('admin') || isAdmin;
+  const { can } = useAuth();
+  const canManage = can('violation.manage');
 
   // Filter States: date range & employee
   const [from, setFrom] = useState<string>(() => getCurrentMonthRange().from);
@@ -402,8 +413,8 @@ export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
                       type="button"
                       size="sm"
                       onClick={() => {
-                        if (onAddViolation) {
-                          onAddViolation();
+                        if (handleOpenAdd) {
+                          handleOpenAdd();
                         } else {
                           setFormViolation(null);
                           setIsFormOpen(true);

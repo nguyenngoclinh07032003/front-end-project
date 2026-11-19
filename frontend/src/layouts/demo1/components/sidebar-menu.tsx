@@ -218,22 +218,35 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
       }
       if (targetPath === '/admin/activity-logs') return can(PERMISSIONS.ACCOUNT_READ);
 
-      // Chấm công của tôi (ADMIN không thấy menu này)
+      // Chấm công của tôi
       if (targetPath === '/attendance/me' || item.key === 'attendance_me') {
         return can(PERMISSIONS.ATTENDANCE_CLOCK_OWN);
       }
 
-      // Bảng công
-      if (targetPath === '/attendance' || item.key === 'attendance_all') {
-        return can(PERMISSIONS.ATTENDANCE_READ_ALL);
+      // Bảng chấm công
+      if (targetPath === '/attendance' || item.key === 'attendance_all' || item.key === 'attendance') {
+        return (
+          can(PERMISSIONS.ATTENDANCE_CLOCK_OWN) ||
+          can(PERMISSIONS.ATTENDANCE_READ_ALL)
+        );
       }
 
-      // Ca mẫu văn phòng
+      // Ca làm việc văn phòng
       if (
+        targetPath === '/attendance/shifts' ||
         targetPath === '/attendance/shift-templates' ||
+        item.key === 'attendance_shifts' ||
         item.key === 'attendance_shift_templates'
       ) {
         return can(PERMISSIONS.ATTENDANCE_CONFIG_MANAGE);
+      }
+
+      // Vi phạm
+      if (targetPath === '/violations' || item.key === 'violations') {
+        return (
+          can(PERMISSIONS.ATTENDANCE_CLOCK_OWN) ||
+          can(PERMISSIONS.VIOLATION_READ)
+        );
       }
 
       // Lịch ca thợ
@@ -246,12 +259,20 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
         );
       }
 
-      // TODO(payroll): ẩn menu lương cho tới khi có docs/FE_HANDOFF_PAYROLL.md
+      // Cấu hình lương
+      if (
+        targetPath.startsWith('/salaries') ||
+        item.key === 'salary_config'
+      ) {
+        return can(PERMISSIONS.SALARY_CONFIG_READ);
+      }
+
+      // Bảng lương
       if (
         targetPath.startsWith('/payroll') ||
-        targetPath.startsWith('/salaries')
+        item.key === 'payroll'
       ) {
-        return false;
+        return can(PERMISSIONS.PAYROLL_READ);
       }
 
       return true;

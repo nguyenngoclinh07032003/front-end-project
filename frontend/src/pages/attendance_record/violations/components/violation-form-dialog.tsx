@@ -206,7 +206,11 @@ export function ViolationFormDialog({
         'Có lỗi xảy ra khi lưu vi phạm. Vui lòng thử lại.',
       );
 
-      if (isNotFoundError(error)) {
+      if (error.code === 'VIOLATION_LOCKED_BY_PAYROLL') {
+        toast.error('Vi phạm thuộc kỳ đã chốt lương, không thể sửa đổi.');
+      } else if (error.code === 'VIOLATION_NOT_APPLICABLE') {
+        toast.error('Vi phạm chỉ ghi cho MANAGER / OFFICE_STAFF / TECHNICIAN.');
+      } else if (isNotFoundError(error)) {
         setFieldErrors((prev) => ({
           ...prev,
           userId: 'Nhân viên hoặc bản ghi không tồn tại trong hệ thống.',
