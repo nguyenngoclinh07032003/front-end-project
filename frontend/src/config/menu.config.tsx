@@ -114,6 +114,35 @@ export const MENU_SIDEBAR: MenuConfig = [
     path: '/admin/service-categories',
   },
   {
+    key: 'hd_attendance',
+    heading: 'Chấm công',
+  },
+  {
+    key: 'attendance_me',
+    title: 'Chấm công của tôi',
+    icon: 'lucide:clock',
+    path: '/attendance/me',
+  },
+  {
+    key: 'attendance_all',
+    title: 'Bảng công',
+    icon: 'lucide:calendar-days',
+    path: '/attendance',
+  },
+  {
+    key: 'attendance_shift_templates',
+    title: 'Ca mẫu văn phòng',
+    icon: 'lucide:calendar-cog',
+    path: '/attendance/shift-templates',
+  },
+  {
+    key: 'technician_schedule',
+    title: 'Lịch ca thợ',
+    icon: 'lucide:calendar-clock',
+    path: '/admin/schedule',
+  },
+  // TODO(payroll): bật lại khi có docs/FE_HANDOFF_PAYROLL.md
+  {
     key: 'hd_system',
     heading: 'Hệ thống',
   },

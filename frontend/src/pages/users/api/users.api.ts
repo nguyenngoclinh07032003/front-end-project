@@ -17,12 +17,14 @@ import { fetchTechnicianSpecialties } from './technician-specialties-client';
 export interface CreatePositionDto {
   name: string;
   description?: string;
+  roleId?: number | null;
 }
 
 /** PATCH semantics: only send changed keys; `null` clears the field */
 export interface UpdatePositionDto {
   name?: string;
   description?: string | null;
+  roleId?: number | null;
 }
 
 /** Pure HTTP layer for users & positions — the only place that knows these URLs. */
@@ -57,8 +59,15 @@ export const usersApi = {
   resetPassword: (id: number | string, dto: ResetPasswordDto) =>
     api.post<ResetPasswordResponse>(`/users/${id}/reset-password`, dto),
 
-  assignRole: (id: number | string, roleId: number | string) =>
-    api.post(`/users/${id}/roles`, { roleId }),
+  assignRole: (
+    id: number | string,
+    roleId: number | string,
+    positionId?: number | null,
+  ) =>
+    api.post<{ success: boolean; message: string; positionCleared?: boolean }>(
+      `/users/${id}/roles`,
+      positionId !== undefined ? { roleId, positionId } : { roleId },
+    ),
 
   unassignRole: (id: number | string, roleId: number | string) =>
     api.delete(`/users/${id}/roles/${roleId}`),
@@ -83,9 +92,11 @@ export const usersApi = {
 };
 
 export const positionsApi = {
-  /** Unpaginated, sorted A-Z by backend */
-  list: (signal?: AbortSignal) =>
-    api.get<Position[]>('/users/positions', { signal }),
+  /** Unpaginated, sorted A-Z by backend, filterable by role / roleId */
+  list: (
+    params?: { role?: string; roleId?: number },
+    signal?: AbortSignal,
+  ) => api.get<Position[]>('/users/positions', { params, signal }),
 
   create: (dto: CreatePositionDto) =>
     api.post<Position>('/users/positions', dto),

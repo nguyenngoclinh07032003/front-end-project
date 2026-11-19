@@ -240,6 +240,9 @@ export function PositionsPanel({
                   <th className="py-2.5 px-4 min-w-[180px] font-bold text-foreground text-xs uppercase tracking-wider">
                     Chức vụ
                   </th>
+                  <th className="py-2.5 px-4 min-w-[140px] font-bold text-foreground text-xs uppercase tracking-wider">
+                    Thuộc vai trò
+                  </th>
                   <th className="py-2.5 px-4 min-w-[220px] font-bold text-foreground text-xs uppercase tracking-wider">
                     Mô tả
                   </th>
@@ -258,7 +261,7 @@ export function PositionsPanel({
                 {filteredPositions.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={canManage ? 5 : 4}
+                      colSpan={canManage ? 6 : 5}
                       className="py-12 text-center text-muted-foreground text-xs"
                     >
                       <div className="flex flex-col items-center justify-center gap-2">
@@ -311,6 +314,19 @@ export function PositionsPanel({
                               {pos.name}
                             </span>
                           </div>
+                        </td>
+
+                        {/* Thuộc vai trò */}
+                        <td className="py-3 px-4">
+                          {pos.roleCode ? (
+                            <Badge variant="outline" className="text-[11px] font-mono">
+                              {pos.roleCode}
+                            </Badge>
+                          ) : (
+                            <span className="text-muted-foreground/60 text-xs italic">
+                              Không gắn (Tất cả)
+                            </span>
+                          )}
                         </td>
 
                         {/* Mô tả */}

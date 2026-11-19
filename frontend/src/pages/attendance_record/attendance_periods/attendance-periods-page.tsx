@@ -12,7 +12,7 @@ import { AttendancePeriodsTable } from './components/attendance-periods-table';
 
 export function AttendancePeriodsPage() {
   const { can, isAdmin, hasRole } = useAuth();
-  const canView = can('attendance_config:view') || hasRole('admin') || isAdmin;
+  const canView = can('attendance.config.manage') || hasRole('admin') || isAdmin;
 
   if (!canView) {
     return (

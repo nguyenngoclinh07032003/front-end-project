@@ -24,6 +24,10 @@ export const PERMISSIONS = {
   REQUEST_READ_ALL: 'request.read.all',
   REQUEST_MANAGE: 'request.manage',
   REPORT_READ: 'report.read',
+  ATTENDANCE_CLOCK_OWN: 'attendance.clock.own',
+  ATTENDANCE_READ_ALL: 'attendance.read.all',
+  ATTENDANCE_REVIEW: 'attendance.review',
+  ATTENDANCE_CONFIG_MANAGE: 'attendance.config.manage',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

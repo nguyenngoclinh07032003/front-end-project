@@ -33,6 +33,24 @@ function canView(item: MenuItem, access: MenuAccess): boolean {
     return isAdmin || can('role.read');
   if (path === '/settings/menus' || item.key === 'sys_menus')
     return isAdmin || can('menus:manage');
+
+  // Chấm công (kiểm tra quyền chính xác theo backend, ADMIN không chấm công)
+  if (path === '/attendance/me' || item.key === 'attendance_me')
+    return can('attendance.clock.own');
+  if (path === '/attendance' || item.key === 'attendance_all')
+    return can('attendance.read.all');
+  if (
+    path === '/attendance/shift-templates' ||
+    item.key === 'attendance_shift_templates'
+  )
+    return can('attendance.config.manage');
+  if (path === '/admin/schedule' || item.key === 'technician_schedule')
+    return can('request.read.all') || can('request.manage');
+
+  // TODO(payroll): bật lại khi có docs/FE_HANDOFF_PAYROLL.md
+  if (path?.startsWith('/payroll') || path?.startsWith('/salaries'))
+    return false;
+
   const permission = (item as MenuItem & { permission?: string | null })
     .permission;
   return !permission || isAdmin || can(permission);

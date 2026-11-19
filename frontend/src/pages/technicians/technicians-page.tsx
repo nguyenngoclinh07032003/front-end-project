@@ -12,6 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { rankTechniciansForAppointment } from './utils/smart-recommender';
+import { officeOrdersApi } from '@/pages/orders/api/orders.api';
+import { parseApiError, ERROR_CODE_MESSAGES } from '@/lib/api-error';
 import {
   useAppointments,
   useAssignTechnicianMutation,
@@ -156,17 +158,32 @@ export function TechniciansDispatchPage() {
     }
   };
 
-  // Đếm danh sách đơn chưa gán trong ngày được chọn
-  const unassignedAppointments = useMemo(() => {
+  // Đếm danh sách đơn chưa gán:
+  // 1. Đơn chưa gán trong ngày được chọn (sử dụng appointmentDate chuẩn của Appointment)
+  const dateUnassignedAppointments = useMemo(() => {
     return appointments.filter(
-      (appt) => appt.status === 'UNASSIGNED' && appt.date === selectedDate,
+      (appt) =>
+        appt.status === 'UNASSIGNED' &&
+        (appt.appointmentDate === selectedDate || (appt as any).date === selectedDate),
     );
   }, [appointments, selectedDate]);
 
+  // 2. Toàn bộ đơn chưa gán trong hệ thống (tất cả các ngày)
+  const allUnassignedAppointments = useMemo(() => {
+    return appointments.filter((appt) => appt.status === 'UNASSIGNED');
+  }, [appointments]);
+
+  // Danh sách mục tiêu để bắn đơn: ưu tiên ngày đang chọn, nếu ngày chọn không có đơn thì lấy toàn bộ đơn chờ trong hệ thống
+  const targetUnassignedAppointments = useMemo(() => {
+    return dateUnassignedAppointments.length > 0
+      ? dateUnassignedAppointments
+      : allUnassignedAppointments;
+  }, [dateUnassignedAppointments, allUnassignedAppointments]);
+
   // Handler Chạy bắn đơn tự động hàng loạt cho các đơn chưa gán
   const handleBatchAutoDispatch = async () => {
-    if (unassignedAppointments.length === 0) {
-      toast.info('Không có lịch hẹn nào chưa phân công trong ngày được chọn');
+    if (targetUnassignedAppointments.length === 0) {
+      toast.info('Hiện không có lịch hẹn nào chưa phân công trong hệ thống');
       return;
     }
 
@@ -174,23 +191,62 @@ export function TechniciansDispatchPage() {
     let successCount = 0;
     let failedCount = 0;
 
-    for (const appt of unassignedAppointments) {
-      const ranked = rankTechniciansForAppointment(technicians, appt, appointments);
-      const topMatch = ranked.find((r) => !r.hasErrorConflict);
+    for (const appt of targetUnassignedAppointments) {
+      let chosenTechId: string | number | null = null;
+      let chosenTechName = '';
 
-      if (topMatch) {
+      // 1. Hỏi Backend danh sách ứng viên hợp lệ nhất cho chính đơn này (GET /office/requests/:id/candidates)
+      try {
+        const candidates = await officeOrdersApi.candidates(appt.id);
+        const eligibleCandidates = (candidates || []).filter((c) => c.eligible);
+
+        if (eligibleCandidates.length > 0) {
+          eligibleCandidates.sort((a, b) => (b.score || 0) - (a.score || 0));
+          chosenTechId = eligibleCandidates[0].technician_id;
+          chosenTechName = eligibleCandidates[0].technician_name;
+        } else if (candidates && candidates.length > 0) {
+          // Các ứng viên đều không eligible theo luật của backend (ví dụ TIME_CONFLICT, SPECIALTY_MISMATCH, v.v.)
+          const rawReasons = candidates[0].reasons || [];
+          const translatedReasons = rawReasons
+            .map((r) => ERROR_CODE_MESSAGES[r] || r)
+            .join('; ');
+          toast.warning(
+            `Đơn ${appt.requestCode}: Chưa có KTV đủ điều kiện (${translatedReasons || 'KTV không đủ chuyên môn hoặc trùng lịch'})`,
+          );
+          failedCount++;
+          continue;
+        }
+      } catch (candErr) {
+        console.warn(`Không lấy được candidates từ API cho đơn ${appt.id}, fallback sang thuật toán local:`, candErr);
+      }
+
+      // 2. Fallback nếu không có danh sách candidates từ backend: Dùng smart-recommender
+      if (!chosenTechId) {
+        const ranked = rankTechniciansForAppointment(technicians, appt, appointments);
+        const topMatch = ranked.find((r) => !r.hasErrorConflict);
+        if (topMatch) {
+          chosenTechId = topMatch.technician.id;
+          chosenTechName = topMatch.technician.name;
+        }
+      }
+
+      // 3. Gửi lệnh phân công
+      if (chosenTechId) {
         try {
           await assignMutation.mutateAsync({
             appointmentId: appt.id,
-            technicianId: topMatch.technician.id,
-            note: `Auto bắn đơn: Phù hợp chuyên môn, điểm đánh giá ${topMatch.technician.rating} sao`,
+            technicianId: String(chosenTechId),
+            note: `Auto bắn đơn: Phân bổ cho KTV ${chosenTechName}`,
           });
           successCount++;
-        } catch (err) {
-          console.error(`Lỗi khi bắn đơn ${appt.requestCode}:`, err);
+        } catch (err: any) {
+          const apiErr = parseApiError(err);
+          console.warn(`Lỗi khi bắn đơn ${appt.requestCode}:`, apiErr.message);
+          toast.error(`Đơn ${appt.requestCode}: ${apiErr.message}`);
           failedCount++;
         }
       } else {
+        toast.warning(`Đơn ${appt.requestCode}: Không tìm thấy KTV phù hợp khả dụng`);
         failedCount++;
       }
     }
@@ -202,11 +258,11 @@ export function TechniciansDispatchPage() {
       toast.success(`Đã tự động bắn thành công ${successCount} lịch hẹn cho KTV!`, {
         description:
           failedCount > 0
-            ? `Có ${failedCount} đơn không tìm được KTV khả dụng phù hợp.`
+            ? `Có ${failedCount} đơn chưa tìm được KTV đủ điều kiện.`
             : undefined,
       });
-    } else {
-      toast.error('Không tìm thấy KTV khả dụng không bị xung đột lịch để tự động bắn đơn.');
+    } else if (failedCount > 0) {
+      toast.error('Không thể tự động bắn đơn do các KTV hiện tại không đủ điều kiện nhận đơn.');
     }
   };
 
@@ -316,7 +372,7 @@ export function TechniciansDispatchPage() {
         onToggleAutoDispatch={handleToggleAutoDispatch}
         onBatchAutoDispatch={handleBatchAutoDispatch}
         isBatchAssigning={isBatchAssigning}
-        unassignedCount={unassignedAppointments.length}
+        unassignedCount={targetUnassignedAppointments.length}
         canManage={canManageRequests}
       />
 

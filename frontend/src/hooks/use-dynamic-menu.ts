@@ -7,6 +7,7 @@ import { queryKeys } from '@/lib/query-keys';
 export function useDynamicMenu() {
   const { user } = useAuth();
   const userId = user?.id ?? 'guest';
+  const isEnabled = import.meta.env.VITE_MENU_API_ENABLED === 'true';
 
   const query = useQuery({
     queryKey: queryKeys.menus.sidebar(userId, '/menu'),
@@ -22,7 +23,7 @@ export function useDynamicMenu() {
       }
       return [];
     },
-    enabled: Boolean(user),
+    enabled: Boolean(user) && isEnabled,
     staleTime: 30_000,
     gcTime: 15 * 60_000,
     refetchOnWindowFocus: true,
@@ -30,6 +31,6 @@ export function useDynamicMenu() {
 
   return {
     ...query,
-    menuItems: query.data ?? [],
+    menuItems: isEnabled ? (query.data ?? []) : [],
   };
 }

@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { hrmss } from '@/lib/axios.config';
 import { StaffListSchema } from '@/schemas/resource.schemas';
 import { officeOrdersApi } from '@/pages/orders/api/orders.api';
@@ -248,6 +249,9 @@ export const dispatchService = {
         assignedAppointments: [],
       }));
     } catch (err) {
+      if (axios.isCancel(err) || (err as any)?.name === 'CanceledError') {
+        throw err;
+      }
       console.warn('Lỗi khi tải kỹ thuật viên thật từ /users:', err);
       return [];
     }
@@ -268,6 +272,9 @@ export const dispatchService = {
         mapOfficeRequestToAppointment(order, categories),
       );
     } catch (err) {
+      if (axios.isCancel(err) || (err as any)?.name === 'CanceledError') {
+        throw err;
+      }
       console.warn('Lỗi khi tải đơn hàng thật cho lịch hẹn:', err);
       return [];
     }

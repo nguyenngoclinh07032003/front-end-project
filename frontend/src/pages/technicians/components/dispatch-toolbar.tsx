@@ -160,19 +160,31 @@ export function DispatchToolbar({
 
       {/* Right: Actions & Auto Dispatch Switch */}
       <div className="flex flex-wrap items-center gap-2.5 justify-end shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-border/50">
-        {/* Nút bật tắt Auto bắn đơn */}
+        {/* Nút bật tắt Auto bắn đơn - Wrapper div để tránh lỗi lồng <button> trong HTML */}
         {onToggleAutoDispatch && (
           <div
+            role="group"
+            onClick={(e) => {
+              if (!canManage) return;
+              // Nếu click trực tiếp vào chính switch thì switch tự gọi onCheckedChange, không toggle 2 lần
+              if ((e.target as HTMLElement).closest('[data-slot="switch"]')) {
+                return;
+              }
+              onToggleAutoDispatch(!isAutoDispatch);
+            }}
             className={cn(
-              'flex items-center gap-2.5 px-3 py-1.5 rounded-lg border transition-all select-none',
+              'flex items-center gap-2.5 px-3 py-1.5 rounded-lg border transition-all select-none text-left',
+              canManage ? 'cursor-pointer' : 'cursor-not-allowed opacity-50',
               isAutoDispatch
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-                : 'bg-muted/40 border-border text-muted-foreground hover:bg-muted/60'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20'
+                : 'bg-muted/40 border-border text-muted-foreground hover:bg-muted/70 hover:text-foreground'
             )}
             title={
-              isAutoDispatch
-                ? 'Hệ thống đang ở chế độ TỰ ĐỘNG BẮN ĐƠN: Tự động ghép nối KTV dựa trên chuyên môn, vị trí và lịch trống.'
-                : 'Chế độ ĐIỀU PHỐI THỦ CÔNG: Quản lý tự chọn và phân công KTV cho từng đơn.'
+              !canManage
+                ? 'Bạn không có quyền quản lý điều phối đơn (request.manage)'
+                : isAutoDispatch
+                ? 'Đang BẬT Auto bắn đơn. Click để chuyển sang Điều phối thủ công'
+                : 'Đang TẮT Auto bắn đơn. Click để BẬT chế độ Tự động bắn đơn'
             }
           >
             <div className="flex items-center gap-1.5">
@@ -209,22 +221,37 @@ export function DispatchToolbar({
           </div>
         )}
 
-        {/* Nút kích hoạt bắn ngay nếu đang BẬT và có đơn chưa giao */}
-        {isAutoDispatch && unassignedCount > 0 && onBatchAutoDispatch && (
+        {/* Nút hành động Bắn đơn ngay - LUÔN LUÔN HIỂN THỊ, không bị ẩn */}
+        {onBatchAutoDispatch && (
           <Button
             size="sm"
-            variant="default"
-            className="h-9 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs animate-in fade-in zoom-in-95 duration-150"
+            variant={unassignedCount > 0 ? 'default' : 'outline'}
+            className={cn(
+              'h-9 text-xs gap-1.5 font-medium transition-all shadow-xs',
+              unassignedCount > 0
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                : 'opacity-60 text-muted-foreground border-dashed bg-transparent hover:bg-transparent cursor-not-allowed'
+            )}
             onClick={onBatchAutoDispatch}
-            disabled={isBatchAssigning || !canManage}
-            title={`Tự động ghép nối và bắn ngay ${unassignedCount} đơn chưa phân công`}
+            disabled={isBatchAssigning || unassignedCount === 0 || !canManage}
+            title={
+              unassignedCount > 0
+                ? `Tự động ghép nối và bắn ngay ${unassignedCount} đơn chưa phân công`
+                : 'Không có đơn nào đang chờ phân công'
+            }
           >
             {isBatchAssigning ? (
               <RefreshCw className="size-3.5 animate-spin" />
             ) : (
-              <Sparkles className="size-3.5" />
+              <Sparkles className={cn('size-3.5', unassignedCount > 0 ? 'text-amber-300' : 'text-muted-foreground')} />
             )}
-            <span>Bắn đơn ngay ({unassignedCount})</span>
+            <span>
+              {isBatchAssigning
+                ? 'Đang bắn đơn...'
+                : unassignedCount > 0
+                ? `Bắn đơn ngay (${unassignedCount})`
+                : 'Bắn đơn ngay (0)'}
+            </span>
           </Button>
         )}
 

@@ -28,8 +28,8 @@ export function ViolationsPage() {
   const { can, isAdmin, hasRole } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const canViewAll = can('violations:view') || hasRole('admin') || isAdmin;
-  const canManage = can('violations:manage') || hasRole('admin') || isAdmin;
+  const canViewAll = can('attendance.read.all') || hasRole('admin') || isAdmin;
+  const canManage = can('attendance.review') || hasRole('admin') || isAdmin;
 
   const availableTabs = useMemo(() => {
     const tabs: { id: ViolationTab; label: string; icon: typeof Building2 }[] = [];

@@ -41,8 +41,8 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
   const navigate = useNavigate();
   const { user: _currentUser, can, isAdmin, hasRole } = useAuth();
 
-  const canRecord = can('attendance:manage') || hasRole('admin') || isAdmin;
-  const canApprove = can('attendance:approve') || hasRole('admin') || isAdmin;
+  const canRecord = can('attendance.review') || hasRole('admin') || isAdmin;
+  const canApprove = can('attendance.review') || hasRole('admin') || isAdmin;
 
   // Effective mode: personal attendance (/attendance/me) vs company-wide (/attendance)
   const isMeMode = mode === 'me';

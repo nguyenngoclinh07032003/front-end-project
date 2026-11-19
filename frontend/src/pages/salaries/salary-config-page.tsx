@@ -39,17 +39,13 @@ interface SalaryConfigPageProps {
 }
 
 export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
-  const { can, isAdmin, hasRole } = useAuth();
+  const { isAdmin } = useAuth();
   const location = useLocation();
 
-  const canViewPeriods =
-    can('attendance_config:view') || hasRole('admin') || isAdmin;
-  const canViewBonuses =
-    can('attendance_config:view') || hasRole('admin') || isAdmin;
-  const canViewShiftRates =
-    can('shift_rates:view') || hasRole('admin') || isAdmin;
-  const canViewAllowances =
-    can('allowances:view') || hasRole('admin') || isAdmin;
+  const canViewPeriods = isAdmin;
+  const canViewBonuses = isAdmin;
+  const canViewShiftRates = isAdmin;
+  const canViewAllowances = isAdmin;
 
   const hasAnyPermission =
     canViewPeriods || canViewBonuses || canViewShiftRates || canViewAllowances;

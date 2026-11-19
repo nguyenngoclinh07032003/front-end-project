@@ -126,8 +126,13 @@ export function OrdersPage() {
     }
     p.page = currentPage;
     p.limit = currentLimit;
-    p.sort = sortParam;
-    p.order = orderParam;
+    // Tương thích ngược với Backend VPS: Chỉ gửi sort/order khi khác mặc định
+    if (sortParam && sortParam !== 'created_at') {
+      p.sort = sortParam;
+    }
+    if (orderParam && orderParam !== 'desc') {
+      p.order = orderParam;
+    }
     return p;
   }, [
     currentTab,

@@ -1,10 +1,15 @@
 import { useState, useEffect, useMemo } from 'react';
-import { parseApiError } from '@/lib/api-error';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Dialog,
   DialogBody,
@@ -15,11 +20,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Briefcase, Loader2, Save } from 'lucide-react';
-import { Position } from '../types';
+import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { positionFormSchema } from '../schemas';
+import { Position } from '../types';
 import {
   useCreatePosition,
   useUpdatePosition,
+  useRoleOptions,
   type CreatePositionDto,
   type UpdatePositionDto,
 } from '../api';
@@ -43,11 +51,30 @@ export function PositionFormDialog({
   // Form states
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [roleId, setRoleId] = useState<string>('none');
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const createMutation = useCreatePosition();
   const updateMutation = useUpdatePosition();
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
+
+  // Available roles for assignment
+  const { data: roles = [], isLoading: isLoadingRoles } = useRoleOptions({
+    enabled: open,
+  });
+
+  // Filter roles: only internal roles (ADMIN, MANAGER, OFFICE_STAFF, TECHNICIAN)
+  const assignableRoles = useMemo(() => {
+    return roles.filter((r) => {
+      const code = (r.name || '').toUpperCase();
+      return (
+        code.includes('ADMIN') ||
+        code.includes('MANAGER') ||
+        code.includes('OFFICE') ||
+        code.includes('TECH')
+      );
+    });
+  }, [roles]);
 
   // Initialize or reset form when modal opens or position changes
   useEffect(() => {
@@ -55,30 +82,38 @@ export function PositionFormDialog({
       if (position) {
         setName(position.name || '');
         setDescription(position.description || '');
+        setRoleId(position.roleId ? String(position.roleId) : 'none');
       } else {
         setName('');
         setDescription('');
+        setRoleId('none');
       }
       setFieldErrors({});
     }
   }, [open, position]);
 
-  // Check if form is dirty (modified from original)
+  // Check if form is dirty
   const isDirty = useMemo(() => {
     if (!isEdit) {
-      return Boolean(name.trim()) || Boolean(description.trim());
+      return (
+        Boolean(name.trim()) ||
+        Boolean(description.trim()) ||
+        roleId !== 'none'
+      );
     }
 
     if (!position) return false;
 
     const origName = position.name || '';
     const origDesc = position.description || '';
+    const origRoleId = position.roleId ? String(position.roleId) : 'none';
 
     const nameChanged = name.trim() !== origName;
     const descChanged = description.trim() !== origDesc;
+    const roleChanged = roleId !== origRoleId;
 
-    return nameChanged || descChanged;
-  }, [isEdit, position, name, description]);
+    return nameChanged || descChanged || roleChanged;
+  }, [isEdit, position, name, description, roleId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,10 +121,13 @@ export function PositionFormDialog({
 
     setFieldErrors({});
 
+    const selectedRoleIdNumber = roleId !== 'none' ? Number(roleId) : null;
+
     // 1. Validate with Zod
     const validationResult = positionFormSchema.safeParse({
       name: name.trim(),
       description: description.trim() ? description.trim() : null,
+      roleId: selectedRoleIdNumber,
     });
 
     if (!validationResult.success) {
@@ -109,6 +147,7 @@ export function PositionFormDialog({
         // POST /users/positions
         const payload: CreatePositionDto = {
           name: name.trim(),
+          roleId: selectedRoleIdNumber,
         };
 
         if (description.trim()) {
@@ -119,19 +158,23 @@ export function PositionFormDialog({
         toast.success(`Đã thêm chức vụ "${name.trim()}" thành công`);
       } else if (position) {
         // PATCH /users/positions/:id
-        // ⚠ CRITICAL: Gửi khoá nào thì ghi khoá đó. null = xoá. Không gửi khoá không đổi.
-        // Ngừng gửi defaultSalary để không can thiệp vào trường này.
         const patchBody: UpdatePositionDto = {};
 
         const origName = position.name || '';
         const origDesc = position.description || '';
+        const origRoleId = position.roleId ?? null;
 
         if (name.trim() !== origName) {
           patchBody.name = name.trim();
         }
 
         if (description.trim() !== origDesc) {
-          patchBody.description = description.trim().length > 0 ? description.trim() : null;
+          patchBody.description =
+            description.trim().length > 0 ? description.trim() : null;
+        }
+
+        if (selectedRoleIdNumber !== origRoleId) {
+          patchBody.roleId = selectedRoleIdNumber;
         }
 
         if (Object.keys(patchBody).length === 0) {
@@ -153,7 +196,21 @@ export function PositionFormDialog({
           ...prev,
           name: 'Tên chức vụ này đã tồn tại trong hệ thống. Vui lòng chọn tên khác.',
         }));
-      } else if (error.code === 'POSITION_NOTHING_TO_UPDATE' || error.status === 422) {
+      } else if (error.code === 'POSITION_IN_USE_BY_OTHER_ROLE') {
+        setFieldErrors((prev) => ({
+          ...prev,
+          roleId:
+            'Đang có nhân viên thuộc vai trò khác giữ chức vụ này, không thể đổi vai trò.',
+        }));
+      } else if (error.code === 'POSITION_ROLE_INVALID') {
+        setFieldErrors((prev) => ({
+          ...prev,
+          roleId: 'Vai trò đã chọn không hợp lệ cho chức vụ.',
+        }));
+      } else if (
+        error.code === 'POSITION_NOTHING_TO_UPDATE' ||
+        error.status === 422
+      ) {
         toast.warning('Không có thay đổi nào để cập nhật.');
       } else if (error.status === 400 && error.errors) {
         setFieldErrors(error.errors);
@@ -178,7 +235,7 @@ export function PositionFormDialog({
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                 {isEdit
                   ? `Chỉnh sửa thông tin định nghĩa chức vụ "${position?.name}"`
-                  : 'Định nghĩa tên chức vụ mới để gán cho nhân sự công ty'}
+                  : 'Định nghĩa tên chức vụ và vai trò tương ứng trong công ty'}
               </DialogDescription>
             </div>
           </div>
@@ -200,7 +257,7 @@ export function PositionFormDialog({
                     setFieldErrors((prev) => ({ ...prev, name: '' }));
                   }
                 }}
-                placeholder="VD: Quản lý chi nhánh, Nhân viên bán hàng..."
+                placeholder="VD: Quản lý chi nhánh, Kỹ thuật viên bảo trì..."
                 maxLength={50}
                 className={`h-9 text-xs ${
                   fieldErrors.name
@@ -214,12 +271,54 @@ export function PositionFormDialog({
                 {fieldErrors.name ? (
                   <span className="text-destructive">{fieldErrors.name}</span>
                 ) : (
-                  <span className="text-muted-foreground/60">Tối đa 50 ký tự, không trùng lặp</span>
+                  <span className="text-muted-foreground/60">
+                    Tối đa 50 ký tự, không trùng lặp
+                  </span>
                 )}
                 <span className="text-muted-foreground/60 font-mono">
                   {name.length}/50
                 </span>
               </div>
+            </div>
+
+            {/* Thuộc Role */}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="position-role" className="text-xs font-semibold">
+                Thuộc vai trò (Role)
+              </Label>
+              <Select
+                value={roleId}
+                onValueChange={(val) => {
+                  setRoleId(val);
+                  if (fieldErrors.roleId) {
+                    setFieldErrors((prev) => ({ ...prev, roleId: '' }));
+                  }
+                }}
+                disabled={isSubmitting || isLoadingRoles}
+              >
+                <SelectTrigger id="position-role" className="h-9 text-xs">
+                  <SelectValue placeholder="Chọn vai trò liên kết" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">
+                    -- Không gắn (Dùng chung cho mọi role) --
+                  </SelectItem>
+                  {assignableRoles.map((r) => (
+                    <SelectItem key={r.id} value={String(r.id)}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {fieldErrors.roleId ? (
+                <span className="text-destructive text-[11px]">
+                  {fieldErrors.roleId}
+                </span>
+              ) : (
+                <span className="text-muted-foreground/60 text-[11px]">
+                  Chức vụ này chỉ có thể gán cho nhân viên thuộc vai trò được chọn
+                </span>
+              )}
             </div>
 
             {/* Mô tả */}

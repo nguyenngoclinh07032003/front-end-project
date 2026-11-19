@@ -224,13 +224,19 @@ export function UserRolesDialog({
     let roleSaved = false;
     try {
       if (roleChanged) {
-        await rolesMutation.mutateAsync({
+        const roleRes = await rolesMutation.mutateAsync({
           userId: user.id,
           addRoleIds: addedRoleIds,
           removeRoleIds: removedRoleIds,
         });
         setRoleBaseline(selectedRoleIds);
         roleSaved = true;
+
+        if (roleRes?.positionCleared) {
+          toast.warning(
+            'Chức vụ cũ không thuộc role mới đã bị bỏ, hãy chọn chức vụ mới cho nhân viên.',
+          );
+        }
       }
       if (showSpecialties && specialtiesTouched) {
         await usersApi.updateTechnicianSpecialties(

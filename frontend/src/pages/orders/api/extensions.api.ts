@@ -8,10 +8,11 @@ import type {
 
 export const extensionsApi = {
   list: (params: ExtensionListParams = {}, signal?: AbortSignal) => {
-    const cleanParams: Record<string, unknown> = {};
+    const cleanParams: Record<string, unknown> = {
+      page: params.page && params.page >= 1 ? params.page : 1,
+      limit: params.limit && params.limit >= 1 ? params.limit : 10,
+    };
     if (params.status && params.status !== 'ALL') cleanParams.status = params.status;
-    if (params.page && params.page >= 1) cleanParams.page = params.page;
-    if (params.limit && params.limit >= 1) cleanParams.limit = params.limit;
 
     return hrmss.get<ExtensionListResponse>('/office/requests/extensions', {
       params: cleanParams,

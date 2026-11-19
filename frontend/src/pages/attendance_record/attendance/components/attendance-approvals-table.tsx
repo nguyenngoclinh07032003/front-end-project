@@ -67,7 +67,7 @@ export function AttendanceApprovalsTable({ isActive }: AttendanceApprovalsTableP
     if (!search.trim()) return pendingList;
     const q = search.trim().toLowerCase();
     return pendingList.filter(
-      (item) =>
+      (item: any) =>
         item.user.fullName.toLowerCase().includes(q) ||
         item.user.username.toLowerCase().includes(q) ||
         item.shift.shiftName.toLowerCase().includes(q) ||
@@ -214,7 +214,7 @@ export function AttendanceApprovalsTable({ isActive }: AttendanceApprovalsTableP
                   </td>
                 </tr>
               ) : (
-                filteredList.map((item) => {
+                filteredList.map((item: any) => {
                   const isProcessing = processingId === item.shift.shiftId;
                   const isSelfApproval =
                     item.shift.recordedBy?.id &&

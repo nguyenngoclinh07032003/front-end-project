@@ -11,8 +11,8 @@ import { ShieldAlert } from 'lucide-react';
 import { AttendanceBonusTable } from './components/attendance-bonus-table';
 
 export function AttendanceBonusPage() {
-  const { can, isAdmin, hasRole } = useAuth();
-  const canView = can('attendance_config:view') || hasRole('admin') || isAdmin;
+  const { isAdmin } = useAuth();
+  const canView = isAdmin;
 
   if (!canView) {
     return (

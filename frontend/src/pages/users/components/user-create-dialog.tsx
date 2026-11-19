@@ -150,9 +150,25 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
   const { data: roles = [], isLoading: isLoadingRoles } = useRoleOptions({
     enabled: open,
   });
-  const { data: positions = [], isLoading: isLoadingPositions } = usePositions({
-    enabled: open,
-  });
+
+  const selectedRole = roles.find((r) => selectedRoleIds.includes(r.id));
+  const selectedRoleCode = selectedRole?.name
+    ? selectedRole.name.toUpperCase()
+    : undefined;
+
+  const { data: positions = [], isLoading: isLoadingPositions } = usePositions(
+    selectedRoleCode ? { role: selectedRoleCode } : undefined,
+    { enabled: open },
+  );
+
+  useEffect(() => {
+    if (positionId && positions.length > 0) {
+      const exists = positions.some((p) => String(p.id) === positionId);
+      if (!exists) {
+        setPositionId('');
+      }
+    }
+  }, [positions, positionId]);
 
   // Fetch next employee code suggestion (GET /users/next-employee-code).
   // Suggestion only — the server does NOT auto-assign employeeCode.
@@ -488,7 +504,13 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     } catch (e) {
       const error = parseApiError(e, 'Đã có lỗi xảy ra khi tạo nhân viên.');
 
-      if (error.code === 'NOT_TECHNICIAN') {
+      if (error.code === 'POSITION_ROLE_MISMATCH') {
+        setFieldErrors((prev) => ({
+          ...prev,
+          positionId: 'Chức vụ không thuộc vai trò đã chọn.',
+        }));
+        setErrorMsg('Chức vụ không phù hợp với vai trò của nhân sự.');
+      } else if (error.code === 'NOT_TECHNICIAN') {
         setErrorMsg('Tài khoản không phải kỹ thuật viên');
       } else if (error.code === 'FORBIDDEN' || error.status === 403) {
         setErrorMsg('Người thao tác thiếu quyền specialty.manage');
@@ -908,6 +930,11 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                         ))}
                       </SelectContent>
                     </Select>
+                    {fieldErrors.positionId && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldErrors.positionId}
+                      </p>
+                    )}
                   </div>
 
                   {/* Hire Date */}

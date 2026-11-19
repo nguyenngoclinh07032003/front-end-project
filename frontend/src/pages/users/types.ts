@@ -32,6 +32,8 @@ export interface Position {
   description?: string | null;
   userCount: number;
   defaultSalary?: string | null; // NUMERIC(12,2) as string, absent if user lacks salaries:view
+  roleId?: number | null;
+  roleCode?: string | null;
 }
 
 export interface PositionOption {

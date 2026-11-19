@@ -58,8 +58,8 @@ import { ShiftRateFormDialog } from './shift-rate-form-dialog';
 import { ShiftRateDeleteDialog } from './shift-rate-delete-dialog';
 
 export function ShiftRateTable() {
-  const { can, isAdmin, hasRole } = useAuth();
-  const canManage = can('shift_rates:manage') || hasRole('admin') || isAdmin;
+  const { isAdmin } = useAuth();
+  const canManage = isAdmin;
 
   // Filters state
   const [asOf, setAsOf] = useState<string>(getTodayIsoDate());

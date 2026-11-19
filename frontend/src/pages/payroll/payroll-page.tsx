@@ -62,15 +62,15 @@ import { PayrollUnlockDialog } from './components/payroll-unlock-dialog';
 import { EmptyStateType, PayrollEmptyState } from './components/payroll-empty-state';
 
 export function PayrollPage() {
-  const { can, isAdmin, hasRole } = useAuth();
+  const { isAdmin } = useAuth();
   const { mutateAsync: runPreview } = usePayrollPreview();
   const closeMutation = useClosePayroll();
   const unlockMutation = useUnlockPayroll();
 
-  // Permission checks
-  const canView = can('payroll:view') || hasRole('admin') || isAdmin;
-  const canManage = can('payroll:manage') || hasRole('admin') || isAdmin;
-  const canUnlock = can('payroll:unlock') || hasRole('admin') || isAdmin;
+  // Permission checks (TODO(payroll): cập nhật lại khi có docs/FE_HANDOFF_PAYROLL.md)
+  const canView = isAdmin;
+  const canManage = isAdmin;
+  const canUnlock = isAdmin;
 
   // Selected Period State (Defaults to current month/year)
   const today = new Date();

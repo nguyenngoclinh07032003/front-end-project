@@ -51,7 +51,7 @@ import { useAttendancePeriods } from '../api';
 
 export function AttendancePeriodsTable() {
   const { can, isAdmin, hasRole } = useAuth();
-  const canManage = can('attendance_config:manage') || hasRole('admin') || isAdmin;
+  const canManage = can('attendance.config.manage') || hasRole('admin') || isAdmin;
 
   // Year filter (default to current year, e.g. 2026)
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());

@@ -59,7 +59,14 @@ export const queryKeys = {
 
   // Attendance
   shifts: createResourceKeys('shifts'),
-  attendance: createResourceKeys('attendance'),
+  attendance: {
+    ...createResourceKeys('attendance'),
+    today: () => ['attendance', 'today'] as const,
+    me: (from?: string, to?: string) => ['attendance', 'me', { from, to }] as const,
+    records: (params: Params = {}) => ['attendance', 'records', params] as const,
+    shiftTemplates: () => ['attendance', 'shift-templates'] as const,
+  },
+  shiftTemplates: createResourceKeys('shift-templates'),
   attendancePeriods: createResourceKeys('attendance-periods'),
   violations: createResourceKeys('violations'),
 

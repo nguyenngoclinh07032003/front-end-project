@@ -66,8 +66,8 @@ import { ConfigTableSkeleton } from '../common/components/config-table-skeleton'
 type FilterTab = 'all' | 'has_allowance' | 'has_bonus_override';
 
 export function EmployeeSalaryPolicyTable() {
-  const { can, isAdmin, hasRole } = useAuth();
-  const canManage = can('allowances:manage') || can('attendance_config:manage') || hasRole('admin') || isAdmin;
+  const { isAdmin } = useAuth();
+  const canManage = isAdmin;
 
   // Filters state
   const [asOf] = useState<string>(getTodayIsoDate());

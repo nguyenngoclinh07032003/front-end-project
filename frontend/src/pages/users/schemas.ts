@@ -256,6 +256,7 @@ export const positionFormSchema = z.object({
     .max(1000, 'Mô tả không được vượt quá 1000 ký tự')
     .optional()
     .nullable(),
+  roleId: z.number().nullable().optional(),
 });
 
 export type PositionFormValues = z.infer<typeof positionFormSchema>;

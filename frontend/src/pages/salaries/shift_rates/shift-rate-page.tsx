@@ -11,8 +11,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ShiftRateTable } from './components/shift-rate-table';
 
 export function ShiftRatePage() {
-  const { can, isAdmin, hasRole } = useAuth();
-  const canView = can('shift_rates:view') || hasRole('admin') || isAdmin;
+  const { isAdmin } = useAuth();
+  const canView = isAdmin;
 
   if (!canView) {
     return (

@@ -197,9 +197,14 @@ export function ExtensionsDialog({
                 <span className="text-xs">Đang tải danh sách đề nghị gia hạn...</span>
               </div>
             ) : isError ? (
-              <div className="p-4 rounded-xl border border-destructive/30 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
-                <AlertCircle className="size-4 shrink-0" />
-                <span>Không thể tải danh sách đề nghị gia hạn từ máy chủ.</span>
+              <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs flex flex-col gap-1.5">
+                <div className="flex items-center gap-2 font-semibold">
+                  <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>Chưa tải được danh sách đề nghị gia hạn</span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-muted-foreground pl-6">
+                  Endpoint <code>/office/requests/extensions</code> thuộc tính năng ngày 18/11/2026 chưa được deploy trên máy chủ VPS backend (máy chủ đang trả về mã 400). Sau khi backend deploy bản mới, tính năng sẽ tự động hoạt động bình thường.
+                </p>
               </div>
             ) : items.length === 0 ? (
               <div className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground">

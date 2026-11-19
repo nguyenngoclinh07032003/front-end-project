@@ -73,7 +73,7 @@ function getCurrentMonthRange() {
 export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
   const navigate = useNavigate();
   const { can, isAdmin, hasRole } = useAuth();
-  const canManage = can('violations:manage') || hasRole('admin') || isAdmin;
+  const canManage = can('attendance.review') || hasRole('admin') || isAdmin;
 
   // Filter States: date range & employee
   const [from, setFrom] = useState<string>(() => getCurrentMonthRange().from);

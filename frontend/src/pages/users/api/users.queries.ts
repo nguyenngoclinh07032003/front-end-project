@@ -72,14 +72,28 @@ export function useRoleOptions(options: { enabled?: boolean } = {}) {
 }
 
 export function usePositions(
+  paramsOrOptions?: {
+    role?: string;
+    roleId?: number;
+    enabled?: boolean;
+    staleTime?: number;
+  },
   options: { enabled?: boolean; staleTime?: number } = {},
 ) {
+  const isParams =
+    paramsOrOptions &&
+    ('role' in paramsOrOptions || 'roleId' in paramsOrOptions);
+  const actualParams = isParams
+    ? { role: paramsOrOptions.role, roleId: paramsOrOptions.roleId }
+    : undefined;
+  const actualOptions = isParams ? options : paramsOrOptions || options;
+
   return useQuery({
-    queryKey: queryKeys.positions.list(),
-    queryFn: ({ signal }) => positionsApi.list(signal),
+    queryKey: queryKeys.positions.list(actualParams || {}),
+    queryFn: ({ signal }) => positionsApi.list(actualParams, signal),
     ...DEFAULT_QUERY_OPTIONS,
-    staleTime: options.staleTime ?? FIVE_MINUTES,
-    enabled: options.enabled ?? true,
+    staleTime: actualOptions.staleTime ?? FIVE_MINUTES,
+    enabled: actualOptions.enabled ?? true,
   });
 }
 

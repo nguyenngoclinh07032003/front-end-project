@@ -11,8 +11,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { AllowanceTable } from './components/allowance-table';
 
 export function AllowancePage() {
-  const { can, isAdmin, hasRole } = useAuth();
-  const canView = can('allowances:view') || hasRole('admin') || isAdmin;
+  const { isAdmin } = useAuth();
+  const canView = isAdmin;
 
   if (!canView) {
     return (

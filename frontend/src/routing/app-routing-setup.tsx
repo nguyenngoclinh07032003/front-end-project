@@ -8,11 +8,8 @@ import {
   AttendancePage,
   MyAttendancePage,
 } from '@/pages/attendance_record/attendance';
-import { ShiftsPage } from '@/pages/attendance_record/shifts';
-import {
-  MyViolationsPage,
-  ViolationsPage,
-} from '@/pages/attendance_record/violations';
+import { ShiftTemplatesPage } from '@/pages/attendance_record/shift_templates';
+import { ComingSoonPage } from '@/pages/coming-soon';
 import { ShopCustomersPage } from '@/pages/customers';
 import { AdminCustomersPage } from '@/pages/customers/admin-customers-page';
 import { Dashboards } from '@/pages/dashboards';
@@ -22,13 +19,11 @@ import {
   InventoryProductsPage,
 } from '@/pages/inventory';
 import { MenuPage } from '@/pages/menu';
-import { PayrollPage } from '@/pages/payroll';
 import {
   GptAccountDetailPage,
   ProductManagementPage,
 } from '@/pages/product-management';
 import { RolesPage } from '@/pages/roles';
-import { SalaryConfigPage } from '@/pages/salaries';
 import { ServicesPage } from '@/pages/services/services-page';
 import { TechniciansDispatchPage } from '@/pages/technicians';
 import { TeamSchedulePage } from '@/pages/schedule';
@@ -303,69 +298,109 @@ export function AppRoutingSetup() {
               path="/attendance/approvals"
               element={<Navigate to="/attendance?tab=approvals" replace />}
             />
-            {/* ATTENDANCE PERIODS (KỲ TÍNH LƯƠNG - REDIRECT TO SALARY CONFIG) */}
+            {/* SHIFT TEMPLATES (CA MẪU VĂN PHÒNG) */}
+            <Route
+              path="/attendance/shift-templates"
+              element={<ShiftTemplatesPage />}
+            />
+            <Route
+              path="/attendance/shifts"
+              element={<Navigate to="/attendance/shift-templates" replace />}
+            />
+            <Route
+              path="/shifts"
+              element={<Navigate to="/attendance/shift-templates" replace />}
+            />
+
+            {/* ATTENDANCE PERIODS (KỲ TÍNH LƯƠNG - COMING SOON) */}
             <Route
               path="/attendance/periods"
-              element={<Navigate to="/salaries/config/periods" replace />}
+              element={
+                <ComingSoonPage
+                  title="Kỳ tính lương"
+                  description="Tính năng kỳ tính lương và chốt công đang được phát triển theo lộ trình backend."
+                />
+              }
             />
             <Route
               path="/periods"
-              element={<Navigate to="/salaries/config/periods" replace />}
+              element={
+                <ComingSoonPage
+                  title="Kỳ tính lương"
+                  description="Tính năng kỳ tính lương và chốt công đang được phát triển theo lộ trình backend."
+                />
+              }
             />
-            {/* VIOLATIONS (VI PHẠM & TIỀN PHẠT) */}
-            <Route path="/violations/me" element={<MyViolationsPage />} />
-            <Route path="/violations" element={<ViolationsPage />} />
+
+            {/* VIOLATIONS (VI PHẠM & TIỀN PHẠT - COMING SOON) */}
+            <Route
+              path="/violations/me"
+              element={
+                <ComingSoonPage
+                  title="Vi phạm cá nhân"
+                  description="Tính năng theo dõi vi phạm đang được phát triển theo lộ trình backend."
+                />
+              }
+            />
+            <Route
+              path="/violations"
+              element={
+                <ComingSoonPage
+                  title="Quản lý vi phạm"
+                  description="Tính năng theo dõi vi phạm đang được phát triển theo lộ trình backend."
+                />
+              }
+            />
             <Route
               path="/attendance/violations"
-              element={<Navigate to="/violations/me" replace />}
+              element={
+                <ComingSoonPage
+                  title="Quản lý vi phạm"
+                  description="Tính năng theo dõi vi phạm đang được phát triển theo lộ trình backend."
+                />
+              }
             />
-            {/* SHIFTS (CA LÀM VIỆC) */}
-            <Route path="/shifts" element={<ShiftsPage />} />
+
+            {/* SALARIES CONFIG (CẤU HÌNH LƯƠNG - COMING SOON) */}
+            {/* TODO(payroll): bật lại khi có docs/FE_HANDOFF_PAYROLL.md */}
             <Route
-              path="/attendance/shifts"
-              element={<Navigate to="/shifts" replace />}
-            />
-            {/* SALARIES CONFIG (CẤU HÌNH LƯƠNG) */}
-            <Route path="/salaries/config" element={<SalaryConfigPage />} />
-            <Route path="/salaries/config/" element={<SalaryConfigPage />} />
-            <Route
-              path="/salaries/config/periods"
-              element={<SalaryConfigPage defaultTab="periods" />}
-            />
-            <Route
-              path="/salaries/config/attendance-bonuses"
-              element={<SalaryConfigPage defaultTab="attendance-bonuses" />}
-            />
-            <Route
-              path="/salaries/config/shift-rates"
-              element={<SalaryConfigPage defaultTab="shift-rates" />}
+              path="/salaries/config/*"
+              element={
+                <ComingSoonPage
+                  title="Cấu hình lương"
+                  description="Hệ thống chính sách và cấu hình lương đang được xây dựng theo hợp đồng backend HRMSS mới."
+                />
+              }
             />
             <Route
-              path="/salaries/config/allowances"
-              element={<SalaryConfigPage defaultTab="allowances" />}
+              path="/salaries/config"
+              element={
+                <ComingSoonPage
+                  title="Cấu hình lương"
+                  description="Hệ thống chính sách và cấu hình lương đang được xây dựng theo hợp đồng backend HRMSS mới."
+                />
+              }
             />
-            {/* PAYROLL (BẢNG LƯƠNG TOÀN CÔNG TY) */}
-            <Route path="/payroll" element={<PayrollPage />} />
-            {/* BACKWARD COMPATIBILITY REDIRECTS FOR /payroll/config/* */}
+
+            {/* PAYROLL (BẢNG LƯƠNG TOÀN CÔNG TY - COMING SOON) */}
+            {/* TODO(payroll): bật lại khi có docs/FE_HANDOFF_PAYROLL.md */}
             <Route
-              path="/payroll/config/salaries"
-              element={<Navigate to="/salaries/config/shift-rates" replace />}
-            />
-            <Route
-              path="/payroll/config/base"
-              element={<Navigate to="/salaries/config/shift-rates" replace />}
-            />
-            <Route
-              path="/payroll/config/shift-rates"
-              element={<Navigate to="/salaries/config/shift-rates" replace />}
-            />
-            <Route
-              path="/payroll/config/allowances"
-              element={<Navigate to="/salaries/config/allowances" replace />}
+              path="/payroll"
+              element={
+                <ComingSoonPage
+                  title="Bảng tính lương"
+                  description="Tính năng tính và chốt bảng lương đang được xây dựng theo hợp đồng backend HRMSS mới."
+                />
+              }
             />
             <Route
-              path="/payroll/config"
-              element={<Navigate to="/salaries/config/shift-rates" replace />}
+              path="/payroll/*"
+              element={
+                <ComingSoonPage
+                  title="Bảng tính lương"
+                  description="Tính năng tính và chốt bảng lương đang được xây dựng theo hợp đồng backend HRMSS mới."
+                />
+              }
             />
             {/* USER PROFILE ROUTES */}
             <Route

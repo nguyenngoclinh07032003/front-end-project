@@ -6,6 +6,9 @@ import type {
 } from '../types/extension.types';
 import { toast } from 'sonner';
 
+// Flag ghi nhớ xem Backend VPS đã hỗ trợ endpoint /extensions hay chưa (tránh spam khi VPS chưa deploy bản 18/11)
+let isExtensionsEndpointAvailable = true;
+
 export const extensionQueryKeys = {
   all: ['office', 'extensions'] as const,
   list: (params: ExtensionListParams) =>
@@ -19,10 +22,19 @@ export function useExtensionsList(
 ) {
   return useQuery({
     queryKey: extensionQueryKeys.list(params),
-    queryFn: ({ signal }) => extensionsApi.list(params, signal),
-    enabled: options?.enabled !== false,
-    staleTime: 15_000,
-    refetchInterval: 30_000,
+    queryFn: async ({ signal }) => {
+      try {
+        return await extensionsApi.list(params, signal);
+      } catch (err: any) {
+        if (err?.response?.status === 400 || err?.response?.status === 404) {
+          isExtensionsEndpointAvailable = false;
+        }
+        throw err;
+      }
+    },
+    enabled: options?.enabled !== false && isExtensionsEndpointAvailable,
+    retry: false, // Tuyệt đối không retry khi lỗi 400 để tránh spam console
+    staleTime: 60_000,
   });
 }
 
@@ -30,12 +42,25 @@ export function usePendingExtensionsCount(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: extensionQueryKeys.pendingCount(),
     queryFn: async ({ signal }) => {
-      const res = await extensionsApi.list({ status: 'PENDING', limit: 1 }, signal);
-      return res?.pagination?.total ?? 0;
+      if (!isExtensionsEndpointAvailable) {
+        return 0;
+      }
+      try {
+        const res = await extensionsApi.list({ status: 'PENDING', page: 1, limit: 1 }, signal);
+        return res?.pagination?.total ?? 0;
+      } catch (err: any) {
+        // Fallback nhẹ nhàng nếu VPS Backend chưa deploy endpoint /extensions (400 hoặc 404)
+        if (err?.response?.status === 400 || err?.response?.status === 404) {
+          isExtensionsEndpointAvailable = false;
+          return 0;
+        }
+        throw err;
+      }
     },
-    enabled: options?.enabled !== false,
-    staleTime: 15_000,
-    refetchInterval: 30_000,
+    enabled: options?.enabled !== false && isExtensionsEndpointAvailable,
+    retry: false, // Tuyệt đối không retry để tránh spam 4 lần vào console
+    staleTime: 60_000,
+    refetchInterval: false, // Không poll định kỳ khi server chưa có route
   });
 }
 

@@ -1,197 +1,678 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
-import { Container } from '@/components/common/container';
-import {
-  Toolbar,
-  ToolbarHeading,
-  ToolbarPageTitle,
-  ToolbarDescription,
-} from '@/partials/common/toolbar';
+import { useState, useMemo } from 'react';
+import { useSearchParams, Link } from 'react-router';
 import { useAuth } from '@/auth/context/auth-context';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PERMISSIONS } from '@/config/permissions';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Building2, LogIn, ShieldCheck, User } from 'lucide-react';
-import { AttendanceGrid } from './components/attendance-grid';
-import { AttendanceApprovalsTable } from './components/attendance-approvals-table';
-import { CheckInDialog } from './components/check-in-dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Eye,
+  Check,
+  X,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { useUsers } from '@/pages/users/api/users.queries';
+import { parseApiError } from '@/lib/api-error';
+import {
+  useAttendanceRecords,
+  useReviewAttendance,
+} from './api';
+import {
+  ATTENDANCE_STATUS_MAP,
+  APPROVAL_STATUS_MAP,
+  getExceptionLabel,
+  getShiftSourceLabel,
+  formatVnTime,
+  formatVnDateOnly,
+} from './labels';
+import { AttendanceDetailDialog } from './components/attendance-detail-dialog';
+import { AttendanceReviewDialog } from './components/attendance-review-dialog';
+import type { AttendanceRecord } from '@/schemas/attendance.schemas';
 
-export type AttendanceTab = 'me' | 'company' | 'approvals';
+function getVnTodayString(): string {
+  return new Date().toLocaleDateString('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+  });
+}
 
-/**
- * "Bảng chấm công" — mounted at `/attendance`.
- * Unified page providing:
- * 1. "Công của tôi" (`me`): accessible to ALL employees without special permissions.
- * 2. "Toàn công ty" (`company`): requires `attendance:view` permission (or admin).
- * 3. "Duyệt ca" (`approvals`): requires `attendance:approve` permission (or admin/manager).
- *
- * If a user lacks company/approval permissions, those tabs are hidden and they only see their own attendance.
- */
+function getVnMonthStartString(): string {
+  const today = getVnTodayString();
+  const [year, month] = today.split('-');
+  return `${year}-${month}-01`;
+}
+
+interface StaffUserOption {
+  id: number;
+  fullName?: string | null;
+  employeeCode?: string | null;
+  roleCode?: string | null;
+}
+
 export function AttendancePage() {
-  const { can, isAdmin, hasRole } = useAuth();
-  const navigate = useNavigate();
+  const { can, user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const canViewCompany = can('attendance:view') || hasRole('admin') || isAdmin;
-  const canApprove =
-    hasRole('manager') || hasRole('admin') || isAdmin || can('attendance:approve');
+  const canReadAll = can(PERMISSIONS.ATTENDANCE_READ_ALL);
+  const canReview = can(PERMISSIONS.ATTENDANCE_REVIEW);
 
-  // List of tabs this user is permitted to see (Toàn công ty ở đầu nếu có quyền)
-  const availableTabs = useMemo(() => {
-    const tabs: { id: AttendanceTab; label: string; icon: typeof Building2 }[] = [];
-    if (canViewCompany) {
-      tabs.push({ id: 'company', label: 'Toàn công ty', icon: Building2 });
-    }
-    tabs.push({ id: 'me', label: 'Công của tôi', icon: User });
-    if (canApprove) {
-      tabs.push({ id: 'approvals', label: 'Duyệt ca', icon: ShieldCheck });
-    }
-    return tabs;
-  }, [canViewCompany, canApprove]);
+  // Active tab: 'all' or 'approvals'
+  const activeTab = searchParams.get('tab') === 'approvals' && canReview ? 'approvals' : 'all';
 
-  const paramTab = searchParams.get('tab');
+  // Filters
+  const [fromDate, setFromDate] = useState<string>(getVnMonthStartString);
+  const [toDate, setToDate] = useState<string>(getVnTodayString);
+  const [selectedUserId, setSelectedUserId] = useState<string>('all');
+  const [attendanceStatus, setAttendanceStatus] = useState<string>('all');
+  const [approvalStatus, setApprovalStatus] = useState<string>('all');
+  const [page, setPage] = useState<number>(1);
+  const limit = 20;
 
-  // Handle redirects for deprecated tabs
-  useEffect(() => {
-    if (paramTab === 'periods') {
-      navigate('/salaries/config/periods', { replace: true });
-    }
-  }, [paramTab, navigate]);
+  // Dialog states
+  const [detailRecord, setDetailRecord] = useState<AttendanceRecord | null>(null);
+  const [reviewRecord, setReviewRecord] = useState<AttendanceRecord | null>(null);
+  const [reviewDecision, setReviewDecision] = useState<'APPROVED' | 'REJECTED' | null>(null);
 
-  // Determine initial valid tab based on permissions
-  const getValidTab = (requested: string | null): AttendanceTab => {
-    if (requested && availableTabs.some((t) => t.id === requested)) {
-      return requested as AttendanceTab;
+  // Fetch staff list for dropdown filter
+  const { data: usersResponse } = useUsers({ type: 'staff', limit: 100 });
+  const staffList: StaffUserOption[] = useMemo(() => {
+    return (usersResponse?.items || []).map((u) => ({
+      id: u.id,
+      fullName: u.fullName,
+      employeeCode: u.employeeCode,
+      roleCode: u.roles?.[0]?.name,
+    }));
+  }, [usersResponse]);
+
+  // Query params for GET /attendance/records
+  const queryParams = useMemo(() => {
+    const p: {
+      from?: string;
+      to?: string;
+      user_id?: number;
+      attendance_status?: string;
+      approval_status?: string;
+      page: number;
+      limit: number;
+    } = {
+      from: fromDate || undefined,
+      to: toDate || undefined,
+      page,
+      limit,
+    };
+
+    if (selectedUserId !== 'all') {
+      p.user_id = Number(selectedUserId);
     }
-    // Always default to the first tab (e.g. 'me' - Công của tôi)
-    return availableTabs[0]?.id || 'me';
+
+    if (activeTab === 'approvals') {
+      p.approval_status = 'PENDING_REVIEW';
+    } else if (approvalStatus !== 'all') {
+      p.approval_status = approvalStatus;
+    }
+
+    if (attendanceStatus !== 'all') {
+      p.attendance_status = attendanceStatus;
+    }
+
+    return p;
+  }, [fromDate, toDate, selectedUserId, activeTab, approvalStatus, attendanceStatus, page, limit]);
+
+  const {
+    data: recordsData,
+    isLoading,
+    refetch,
+  } = useAttendanceRecords(queryParams);
+
+  const reviewMutation = useReviewAttendance();
+
+  const handleTabChange = (newTab: string) => {
+    setPage(1);
+    const newParams = new URLSearchParams(searchParams);
+    if (newTab === 'approvals') {
+      newParams.set('tab', 'approvals');
+    } else {
+      newParams.delete('tab');
+    }
+    setSearchParams(newParams);
   };
 
-  const [activeTab, setActiveTab] = useState<AttendanceTab>(() => getValidTab(paramTab));
-
-  // Sync state if URL searchParam changes or permissions change
-  useEffect(() => {
-    const valid = getValidTab(paramTab);
-    setActiveTab(valid);
-  }, [paramTab, availableTabs]);
-
-  const handleTabChange = (val: string) => {
-    const nextTab = val as AttendanceTab;
-    setActiveTab(nextTab);
-    setSearchParams((prev) => {
-      const p = new URLSearchParams(prev);
-      p.set('tab', nextTab);
-      return p;
-    });
+  const handleReviewSubmit = async (
+    id: number,
+    decision: 'APPROVED' | 'REJECTED',
+    note?: string,
+  ) => {
+    try {
+      await reviewMutation.mutateAsync({
+        id,
+        body: { decision, note },
+      });
+      toast.success(
+        decision === 'APPROVED'
+          ? 'Đã duyệt lượt chấm công thành công!'
+          : 'Đã từ chối lượt chấm công.',
+      );
+      setReviewRecord(null);
+      setReviewDecision(null);
+      void refetch();
+    } catch (err: unknown) {
+      const apiErr = parseApiError(err);
+      if (apiErr.code === 'CANNOT_REVIEW_OWN') {
+        toast.error('Bạn không được tự duyệt lượt chấm công của chính mình.');
+      } else if (apiErr.code === 'ATTENDANCE_STILL_OPEN') {
+        toast.error('Lượt chấm này nhân viên chưa ra ca, không thể duyệt.');
+        void refetch();
+      } else if (apiErr.code === 'ATTENDANCE_NOT_PENDING') {
+        toast.error('Lượt chấm không còn ở trạng thái chờ duyệt.');
+        void refetch();
+      } else {
+        toast.error(apiErr.message || 'Thao tác phê duyệt thất bại.');
+      }
+    }
   };
 
-  const [checkInOpen, setCheckInOpen] = useState(false);
+  if (!canReadAll) {
+    return (
+      <div className="container mx-auto p-6 flex flex-col items-center justify-center min-h-[50vh] text-center gap-3">
+        <ShieldAlert className="size-12 text-muted-foreground/60" />
+        <h2 className="text-lg font-semibold">Không có quyền truy cập</h2>
+        <p className="text-sm text-muted-foreground">
+          Bạn cần quyền xem bảng chấm công (`attendance.read.all`).
+        </p>
+        {can(PERMISSIONS.ATTENDANCE_CLOCK_OWN) && (
+          <Button asChild variant="outline" className="mt-2">
+            <Link to="/attendance/me">Đến trang Chấm công của tôi</Link>
+          </Button>
+        )}
+      </div>
+    );
+  }
 
-  // Dynamic Toolbar heading & description
-  const pageTitle =
-    activeTab === 'approvals'
-      ? 'Duyệt ca làm việc'
-      : activeTab === 'company'
-      ? 'Chấm công toàn công ty'
-      : 'Bảng chấm công';
-
-  const pageDescription =
-    activeTab === 'approvals'
-      ? 'Kiểm tra và phê duyệt các ca chấm công của nhân viên đang chờ duyệt trong toàn hệ thống.'
-      : activeTab === 'company'
-      ? 'Theo dõi ma trận chấm công toàn công ty, lịch sử vào ca và tổng hợp công tháng.'
-      : 'Theo dõi lịch sử vào ca và bảng tổng hợp ngày công cá nhân của bạn.';
+  const currentUserId = user?.id ? Number(user.id) : null;
+  const totalPages = recordsData?.meta.total_pages || 1;
 
   return (
-    <Container width="fluid" className="flex flex-col gap-5 py-5">
-      <Toolbar>
-        <ToolbarHeading>
-          <ToolbarPageTitle text={pageTitle} />
-          <ToolbarDescription>{pageDescription}</ToolbarDescription>
-        </ToolbarHeading>
-
-        <div className="flex items-center gap-2">
-          {/* Check-In Action Button */}
-          <Button
-            variant="primary"
-            size="sm"
-            className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
-            onClick={() => setCheckInOpen(true)}
-          >
-            <LogIn className="size-4" />
-            <span>Vào ca ngay</span>
-          </Button>
-
-          {/* Quick tab switch to Approvals if canApprove and not currently on approvals tab */}
-          {canApprove && activeTab !== 'approvals' && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
-              onClick={() => handleTabChange('approvals')}
-            >
-              <ShieldCheck className="size-4" />
-              <span>Duyệt ca</span>
-            </Button>
-          )}
+    <div className="container mx-auto p-4 md:p-6 space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <Clock className="size-6 text-primary" />
+            Bảng chấm công
+          </h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Quản lý nhật ký vào/ra ca, kiểm tra vi phạm và phê duyệt công nhân viên
+          </p>
         </div>
-      </Toolbar>
 
-      {/* If user has access to more than 1 tab, render Tabs wrapper */}
-      {availableTabs.length > 1 ? (
-        <Tabs
-          value={activeTab}
-          onValueChange={handleTabChange}
-          className="w-full flex flex-col gap-4"
-        >
-          <TabsList variant="line" size="md" className="border-b border-border">
-            {availableTabs.map((tab) => {
-              const IconComp = tab.icon;
-              return (
-                <TabsTrigger
-                  key={tab.id}
-                  value={tab.id}
-                  className="gap-2 text-xs font-semibold py-2.5"
-                >
-                  <IconComp className="size-4" />
-                  <span>{tab.label}</span>
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
+        {canReview && (
+          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-auto">
+            <TabsList className="grid grid-cols-2 h-9">
+              <TabsTrigger value="all" className="text-xs">
+                Tất cả lượt chấm
+              </TabsTrigger>
+              <TabsTrigger value="approvals" className="text-xs flex items-center gap-1.5">
+                <ShieldCheck className="size-3.5 text-amber-500" />
+                Chờ duyệt
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
+      </div>
 
-          <TabsContent value="me" className="m-0 focus-visible:outline-none">
-            <AttendanceGrid
-              mode="me"
-              isActive={activeTab === 'me'}
-            />
-          </TabsContent>
-
-          {canViewCompany && (
-            <TabsContent value="company" className="m-0 focus-visible:outline-none">
-              <AttendanceGrid
-                mode="company"
-                isActive={activeTab === 'company'}
-                onNavigateToApprovals={() => handleTabChange('approvals')}
+      {/* Filter Card */}
+      <Card className="shadow-sm">
+        <CardContent className="p-4 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3">
+            {/* From Date */}
+            <div className="space-y-1">
+              <Label htmlFor="filter-from" className="text-xs text-muted-foreground">
+                Từ ngày
+              </Label>
+              <Input
+                id="filter-from"
+                type="date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setPage(1);
+                }}
+                className="h-8 text-xs"
               />
-            </TabsContent>
-          )}
+            </div>
 
-          {canApprove && (
-            <TabsContent value="approvals" className="m-0 focus-visible:outline-none">
-              <AttendanceApprovalsTable isActive={activeTab === 'approvals'} />
-            </TabsContent>
-          )}
-        </Tabs>
-      ) : (
-        /* Only 1 tab available (personal mode) - render directly without tab header */
-        <AttendanceGrid
-          mode="me"
-          isActive={true}
-        />
-      )}
+            {/* To Date */}
+            <div className="space-y-1">
+              <Label htmlFor="filter-to" className="text-xs text-muted-foreground">
+                Đến ngày
+              </Label>
+              <Input
+                id="filter-to"
+                type="date"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setPage(1);
+                }}
+                className="h-8 text-xs"
+              />
+            </div>
 
-      {/* Global Check-in Dialog */}
-      <CheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
-    </Container>
+            {/* Staff Dropdown */}
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Nhân viên</Label>
+              <Select
+                value={selectedUserId}
+                onValueChange={(val) => {
+                  setSelectedUserId(val);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Tất cả nhân viên" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả nhân viên</SelectItem>
+                  {staffList?.map((s) => (
+                    <SelectItem key={s.id} value={String(s.id)}>
+                      {s.fullName || s.employeeCode || `ID ${s.id}`} ({s.roleCode || 'N/A'})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Attendance Status */}
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Trạng thái công</Label>
+              <Select
+                value={attendanceStatus}
+                onValueChange={(val) => {
+                  setAttendanceStatus(val);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Tất cả trạng thái" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả</SelectItem>
+                  <SelectItem value="WORKING">Đang trong ca</SelectItem>
+                  <SelectItem value="COMPLETED">Đã ra ca</SelectItem>
+                  <SelectItem value="MISSING_CLOCK_OUT">Quên ra ca</SelectItem>
+                  <SelectItem value="ABSENT">Vắng mặt</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Approval Status (only when in 'all' tab) */}
+            {activeTab === 'all' && (
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Trạng thái duyệt</Label>
+                <Select
+                  value={approvalStatus}
+                  onValueChange={(val) => {
+                    setApprovalStatus(val);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="Tất cả" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tất cả</SelectItem>
+                    <SelectItem value="AUTO_APPROVED">Hợp lệ</SelectItem>
+                    <SelectItem value="PENDING_REVIEW">Chờ duyệt</SelectItem>
+                    <SelectItem value="APPROVED">Đã duyệt</SelectItem>
+                    <SelectItem value="REJECTED">Từ chối</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between pt-1 border-t text-xs text-muted-foreground">
+            <span>
+              Tổng số bản ghi: <strong className="text-foreground">{recordsData?.meta.total ?? 0}</strong>
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void refetch()}
+              disabled={isLoading}
+              className="h-7 text-xs gap-1.5"
+            >
+              <RefreshCw className={`size-3 ${isLoading ? 'animate-spin' : ''}`} />
+              Làm mới
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Main Table Card */}
+      <Card className="shadow-sm">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nhân viên</TableHead>
+                  <TableHead className="w-24">Ngày</TableHead>
+                  <TableHead>Ca làm</TableHead>
+                  <TableHead>Vào ca</TableHead>
+                  <TableHead>Ra ca</TableHead>
+                  <TableHead>Trễ / Sớm</TableHead>
+                  <TableHead className="text-center w-16">KTV</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead>Phê duyệt</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading ? (
+                  Array.from({ length: 6 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={10}>
+                        <Skeleton className="h-7 w-full" />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : !recordsData?.items || recordsData.items.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={10}
+                      className="text-center py-10 text-muted-foreground text-sm"
+                    >
+                      {activeTab === 'approvals'
+                        ? 'Không có lượt chấm công nào đang chờ duyệt.'
+                        : 'Không tìm thấy bản ghi chấm công nào phù hợp với bộ lọc.'}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  recordsData.items.map((record) => {
+                    const statusInfo =
+                      ATTENDANCE_STATUS_MAP[record.attendance_status] || {
+                        label: record.attendance_status,
+                        className: 'bg-muted text-muted-foreground',
+                      };
+                    const approvalInfo =
+                      APPROVAL_STATUS_MAP[record.approval_status] || {
+                        label: record.approval_status,
+                        className: 'bg-muted text-muted-foreground',
+                      };
+
+                    // Check if current user can review this row
+                    const isOwnRow = currentUserId !== null && record.user.user_id === currentUserId;
+                    const isWorking = record.attendance_status === 'WORKING';
+                    const isPending = record.approval_status === 'PENDING_REVIEW';
+                    const canActOnRow = canReview && !isOwnRow && !isWorking && isPending;
+
+                    return (
+                      <TableRow key={record.attendance_id}>
+                        {/* Nhân viên */}
+                        <TableCell className="whitespace-nowrap">
+                          <div className="flex flex-col">
+                            <span className="font-semibold text-xs text-foreground">
+                              {record.user.full_name || 'Chưa cập nhật tên'}
+                            </span>
+                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                              <span className="font-mono">
+                                {record.user.employee_code || `ID ${record.user.user_id}`}
+                              </span>
+                              <span>•</span>
+                              <span>{record.user.role_code || 'N/A'}</span>
+                            </div>
+                          </div>
+                        </TableCell>
+
+                        {/* Ngày */}
+                        <TableCell className="font-medium whitespace-nowrap text-xs">
+                          {formatVnDateOnly(record.work_date)}
+                        </TableCell>
+
+                        {/* Ca */}
+                        <TableCell className="whitespace-nowrap text-xs">
+                          <span className="font-medium">
+                            {getShiftSourceLabel(record.shift_source)}
+                          </span>
+                          {record.planned_start_at && record.planned_end_at && (
+                            <div className="text-[11px] text-muted-foreground">
+                              {formatVnTime(record.planned_start_at)} –{' '}
+                              {formatVnTime(record.planned_end_at)}
+                            </div>
+                          )}
+                        </TableCell>
+
+                        {/* Vào */}
+                        <TableCell className="whitespace-nowrap text-xs">
+                          {record.check_in?.at ? (
+                            <div>
+                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                                {formatVnTime(record.check_in.at)}
+                              </span>
+                              {record.check_in.distance_m !== null && (
+                                <div className="text-[11px] text-muted-foreground">
+                                  ~{record.check_in.distance_m}m
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">--:--</span>
+                          )}
+                        </TableCell>
+
+                        {/* Ra */}
+                        <TableCell className="whitespace-nowrap text-xs">
+                          {record.check_out?.at ? (
+                            <div>
+                              <span className="font-semibold text-foreground">
+                                {formatVnTime(record.check_out.at)}
+                              </span>
+                              {record.check_out.distance_m !== null && (
+                                <div className="text-[11px] text-muted-foreground">
+                                  ~{record.check_out.distance_m}m
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">--:--</span>
+                          )}
+                        </TableCell>
+
+                        {/* Trễ / Sớm */}
+                        <TableCell className="whitespace-nowrap text-xs">
+                          {record.is_late && record.late_minutes > 0 && (
+                            <span className="text-amber-600 dark:text-amber-400 font-medium block">
+                              Trễ {record.late_minutes}p
+                            </span>
+                          )}
+                          {record.is_early_leave && record.early_leave_minutes > 0 && (
+                            <span className="text-rose-600 dark:text-rose-400 font-medium block">
+                              Sớm {record.early_leave_minutes}p
+                            </span>
+                          )}
+                          {!record.is_late && !record.is_early_leave && (
+                            <span className="text-muted-foreground">Đúng giờ</span>
+                          )}
+                        </TableCell>
+
+                        {/* KTV check-in */}
+                        <TableCell className="text-center whitespace-nowrap">
+                          {record.verified_by_job ? (
+                            <span title="Có check-in nhà khách">
+                              <CheckCircle2 className="size-4 text-emerald-600 inline" />
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">-</span>
+                          )}
+                        </TableCell>
+
+                        {/* Trạng thái công */}
+                        <TableCell className="whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${statusInfo.className}`}
+                          >
+                            {statusInfo.label}
+                          </span>
+                        </TableCell>
+
+                        {/* Phê duyệt */}
+                        <TableCell className="whitespace-nowrap">
+                          <div className="space-y-0.5">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${approvalInfo.className}`}
+                            >
+                              {approvalInfo.label}
+                            </span>
+                            {record.exception_codes &&
+                              record.exception_codes.length > 0 && (
+                                <div
+                                  className="text-[10px] text-amber-600 dark:text-amber-400 max-w-[150px] truncate"
+                                  title={record.exception_codes
+                                    .map(getExceptionLabel)
+                                    .join(', ')}
+                                >
+                                  {record.exception_codes
+                                    .map(getExceptionLabel)
+                                    .join(', ')}
+                                </div>
+                              )}
+                          </div>
+                        </TableCell>
+
+                        {/* Thao tác */}
+                        <TableCell className="text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDetailRecord(record)}
+                              className="h-7 text-xs px-2 gap-1 text-muted-foreground hover:text-foreground"
+                            >
+                              <Eye className="size-3.5" />
+                              Chi tiết
+                            </Button>
+
+                            {canActOnRow && (
+                              <>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setReviewRecord(record);
+                                    setReviewDecision('APPROVED');
+                                  }}
+                                  className="h-7 text-xs px-2 gap-1 border-emerald-500/40 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                                >
+                                  <Check className="size-3.5" />
+                                  Duyệt
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setReviewRecord(record);
+                                    setReviewDecision('REJECTED');
+                                  }}
+                                  className="h-7 text-xs px-2 gap-1 border-rose-500/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                                >
+                                  <X className="size-3.5" />
+                                  Từ chối
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="p-3 border-t flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Trang {recordsData?.meta.page} / {totalPages}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page <= 1 || isLoading}
+                  className="h-7 text-xs gap-1"
+                >
+                  <ChevronLeft className="size-3.5" />
+                  Trước
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page >= totalPages || isLoading}
+                  className="h-7 text-xs gap-1"
+                >
+                  Sau
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Record Detail Dialog */}
+      <AttendanceDetailDialog
+        open={Boolean(detailRecord)}
+        onOpenChange={(open) => {
+          if (!open) setDetailRecord(null);
+        }}
+        record={detailRecord}
+      />
+
+      {/* Review Dialog */}
+      <AttendanceReviewDialog
+        open={Boolean(reviewRecord && reviewDecision)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setReviewRecord(null);
+            setReviewDecision(null);
+          }
+        }}
+        record={reviewRecord}
+        decision={reviewDecision}
+        onSubmit={handleReviewSubmit}
+        isLoading={reviewMutation.isPending}
+      />
+    </div>
   );
 }
+
+export default AttendancePage;

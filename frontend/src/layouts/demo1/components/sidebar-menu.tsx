@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { Link, useLocation } from 'react-router';
 import { MenuConfig, MenuItem } from '@/config/types';
+import { MENU_SIDEBAR } from '@/config/menu.config';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import { useMenu } from '@/hooks/use-menu';
 import { useAuth } from '@/auth/context/auth-context';
@@ -202,6 +203,42 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
         return can(PERMISSIONS.CUSTOMER_READ);
       }
 
+      // Chấm công của tôi (ADMIN không thấy menu này)
+      if (targetPath === '/attendance/me' || item.key === 'attendance_me') {
+        return can(PERMISSIONS.ATTENDANCE_CLOCK_OWN);
+      }
+
+      // Bảng công
+      if (targetPath === '/attendance' || item.key === 'attendance_all') {
+        return can(PERMISSIONS.ATTENDANCE_READ_ALL);
+      }
+
+      // Ca mẫu văn phòng
+      if (
+        targetPath === '/attendance/shift-templates' ||
+        item.key === 'attendance_shift_templates'
+      ) {
+        return can(PERMISSIONS.ATTENDANCE_CONFIG_MANAGE);
+      }
+
+      // Lịch ca thợ
+      if (
+        targetPath === '/admin/schedule' ||
+        item.key === 'technician_schedule'
+      ) {
+        return (
+          can(PERMISSIONS.REQUEST_READ_ALL) || can(PERMISSIONS.REQUEST_MANAGE)
+        );
+      }
+
+      // TODO(payroll): ẩn menu lương cho tới khi có docs/FE_HANDOFF_PAYROLL.md
+      if (
+        targetPath.startsWith('/payroll') ||
+        targetPath.startsWith('/salaries')
+      ) {
+        return false;
+      }
+
       return true;
     },
     [can],
@@ -241,19 +278,21 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
     [isItemPermitted],
   );
 
-  const rawItems = items || menuItems;
+  const isMenuApiEnabled = import.meta.env.VITE_MENU_API_ENABLED === 'true';
+  const rawItems =
+    items || (isMenuApiEnabled && menuItems.length > 0 ? menuItems : MENU_SIDEBAR);
   const currentItems = useMemo(
     () => filterMenuTree(rawItems),
     [rawItems, filterMenuTree],
   );
 
   // If dynamic menu is loading and no explicit items were passed, show skeleton
-  if (!items && isLoading) {
+  if (!items && isMenuApiEnabled && isLoading) {
     return <SidebarMenuSkeleton />;
   }
 
   // If menu fetch failed
-  if (!items && isError) {
+  if (!items && isMenuApiEnabled && isError) {
     return (
       <div className="flex flex-col items-center justify-center p-4 text-center gap-2">
         <AlertCircle className="size-6 text-destructive" />

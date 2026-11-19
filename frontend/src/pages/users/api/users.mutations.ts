@@ -99,20 +99,32 @@ export function useUpdateUserRoles() {
       userId,
       addRoleIds,
       removeRoleIds,
+      positionId,
     }: {
       userId: number;
       addRoleIds: number[];
       removeRoleIds: number[];
+      positionId?: number | null;
     }) => {
+      let anyPositionCleared = false;
       for (const roleId of addRoleIds) {
-        await usersApi.assignRole(userId, roleId);
+        const res = await usersApi.assignRole(userId, roleId, positionId);
+        if (res?.positionCleared) {
+          anyPositionCleared = true;
+        }
       }
       for (const roleId of removeRoleIds) {
         await usersApi.unassignRole(userId, roleId);
       }
+      return { positionCleared: anyPositionCleared };
     },
     // onSettled: a partial failure still changed some roles
-    onSettled: () => invalidate(queryKeys.users.all, queryKeys.roles.all),
+    onSettled: () =>
+      invalidate(
+        queryKeys.users.all,
+        queryKeys.roles.all,
+        queryKeys.positions.all,
+      ),
     meta: LOCAL_ERROR_META,
   });
 }

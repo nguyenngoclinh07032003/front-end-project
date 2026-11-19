@@ -79,21 +79,27 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
 
   // Chấm công
   '/attendance': { title: 'Bảng chấm công', category: 'Chấm công' },
-  '/attendance/me': { title: 'Bảng chấm công', category: 'Chấm công' },
+  '/attendance/me': { title: 'Chấm công của tôi', category: 'Chấm công' },
   '/attendance/approvals': {
-    title: 'Duyệt ca làm việc',
+    title: 'Duyệt chấm công',
     category: 'Chấm công',
   },
-  '/shifts': { title: 'Ca làm việc', category: 'Chấm công' },
-  '/attendance/periods': { title: 'Kỳ tính lương', category: 'Cấu hình lương' },
-  '/violations': { title: 'Vi phạm', category: 'Chấm công' },
-  '/violations/me': { title: 'Vi phạm', category: 'Chấm công' },
+  '/attendance/shift-templates': {
+    title: 'Ca mẫu văn phòng',
+    category: 'Chấm công',
+  },
+  '/shifts': { title: 'Ca mẫu văn phòng', category: 'Chấm công' },
+  '/attendance/shifts': { title: 'Ca mẫu văn phòng', category: 'Chấm công' },
+  '/attendance/periods': { title: 'Kỳ tính lương (Đang phát triển)', category: 'Chấm công' },
+  '/violations': { title: 'Vi phạm (Đang phát triển)', category: 'Chấm công' },
+  '/violations/me': { title: 'Vi phạm (Đang phát triển)', category: 'Chấm công' },
 
-  // Lương (Payroll & Salaries)
-  '/payroll': { title: 'Bảng lương', category: 'Lương' },
+  // Lương (Payroll & Salaries - Coming soon)
+  // TODO(payroll): bật lại khi có docs/FE_HANDOFF_PAYROLL.md
+  '/payroll': { title: 'Bảng lương (Đang phát triển)', category: 'Lương' },
   '/salaries/config': {
-    title: 'Cấu hình lương',
-    category: 'Cấu hình lương',
+    title: 'Cấu hình lương (Đang phát triển)',
+    category: 'Lương',
   },
   '/salaries/config/periods': {
     title: 'Kỳ tính lương',

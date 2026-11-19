@@ -12,7 +12,7 @@ import { ShiftTable } from './components/shift-table';
 
 export function ShiftsPage() {
   const { can, isAdmin, hasRole } = useAuth();
-  const canViewShifts = can('shifts:view') || hasRole('admin') || isAdmin;
+  const canViewShifts = can('attendance.config.manage') || hasRole('admin') || isAdmin;
 
   if (!canViewShifts) {
     return (
