@@ -10,9 +10,11 @@ import {
   ShieldCheck,
   Star,
   User,
+  UserCheck,
   Wrench,
   XCircle,
 } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,9 +33,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { OfficeRequestItem } from '../types/order.types';
 import { useOfficeOrderDetail } from '../api/orders.queries';
 import { formatVnd } from './orders-table';
+import { OrderBillingTab } from './order-billing-tab';
+import { OrderRecordsTab } from './order-records-tab';
 
 interface OrderDetailDialogProps {
   open: boolean;
@@ -44,6 +49,8 @@ interface OrderDetailDialogProps {
   onOpenAcceptance: (order: OfficeRequestItem) => void;
   onOpenRework: (order: OfficeRequestItem) => void;
   onOpenReceiptViewer: (attachmentId: number) => void;
+  canManage?: boolean;
+  canAssign?: boolean;
 }
 
 function getQuotationTypeBadge(type?: string) {
@@ -109,7 +116,10 @@ export function OrderDetailDialog({
   onOpenAcceptance,
   onOpenRework,
   onOpenReceiptViewer,
+  canManage = true,
+  canAssign = false,
 }: OrderDetailDialogProps) {
+  const navigate = useNavigate();
   const orderId = initialOrder?.request_id;
 
   // Polling chi tiết đơn hàng mỗi 15s theo đặc tả SUC-026
@@ -153,9 +163,28 @@ export function OrderDetailDialog({
           </div>
         </DialogHeader>
 
-        {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
-          {/* 1. Customer & Technician Info Cards */}
+        {/* Tab Navigation */}
+        <Tabs defaultValue="general" className="flex flex-col flex-1 overflow-hidden">
+          <div className="px-5 pt-2.5 border-b border-border bg-muted/10">
+            <TabsList className="bg-muted/50 p-1">
+              <TabsTrigger value="general" className="text-xs gap-1.5">
+                <FileText className="size-3.5" />
+                Chi tiết & Tiến trình
+              </TabsTrigger>
+              <TabsTrigger value="billing" className="text-xs gap-1.5">
+                <DollarSign className="size-3.5" />
+                Hóa đơn & Thanh toán
+              </TabsTrigger>
+              <TabsTrigger value="records" className="text-xs gap-1.5">
+                <FileCheck className="size-3.5" />
+                Biên bản & Hóa đơn
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          {/* Tab 1: Chi tiết & Tiến trình */}
+          <TabsContent value="general" className="flex-1 overflow-y-auto p-5 space-y-5 text-xs m-0">
+            {/* 1. Customer & Technician Info Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {/* Customer Box */}
             <div className="rounded-xl border border-border/80 bg-muted/30 p-3.5 space-y-2">
@@ -194,24 +223,70 @@ export function OrderDetailDialog({
                 <Wrench className="size-3.5" />
                 Kỹ thuật viên Phụ trách
               </span>
-              {order.assigned_technician ? (
-                <div className="space-y-1">
-                  <div className="font-medium text-sm text-foreground">
-                    {order.assigned_technician.technician_name}
+              {(() => {
+                const techName =
+                  order.technician?.full_name ||
+                  order.assigned_technician?.technician_name;
+                const techCode =
+                  order.technician?.employee_code ||
+                  order.assigned_technician?.technician_code;
+                const techPhone = order.assigned_technician?.phone;
+
+                if (techName) {
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-medium text-sm text-foreground">
+                          {techName}
+                        </div>
+                        {canAssign && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 text-[11px] px-2 gap-1 border-primary/30 text-primary hover:bg-primary/10"
+                            onClick={() => {
+                              onOpenChange(false);
+                              navigate('/admin/technicians');
+                            }}
+                          >
+                            <UserCheck className="size-3" />
+                            Đổi thợ
+                          </Button>
+                        )}
+                      </div>
+                      {techCode && (
+                        <div className="text-muted-foreground font-mono text-[11px]">
+                          Mã nhân viên: {techCode}
+                        </div>
+                      )}
+                      {techPhone && (
+                        <div className="text-muted-foreground font-mono flex items-center gap-1 text-[11px]">
+                          <Phone className="size-3 text-primary" />
+                          {techPhone}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+                return (
+                  <div className="py-2 text-muted-foreground space-y-2">
+                    <p className="text-xs">Đơn chưa có kỹ thuật viên nhận (chờ bộ phận điều phối phân công).</p>
+                    {canAssign && (
+                      <Button
+                        size="sm"
+                        className="h-7 text-xs gap-1.5 bg-primary text-primary-foreground font-medium"
+                        onClick={() => {
+                          onOpenChange(false);
+                          navigate('/admin/technicians');
+                        }}
+                      >
+                        <UserCheck className="size-3.5" />
+                        Giao thợ ngay
+                      </Button>
+                    )}
                   </div>
-                  <div className="text-muted-foreground font-mono text-[11px]">
-                    Mã nhân viên: {order.assigned_technician.technician_code}
-                  </div>
-                  <div className="text-muted-foreground font-mono flex items-center gap-1">
-                    <Phone className="size-3 text-primary" />
-                    {order.assigned_technician.phone}
-                  </div>
-                </div>
-              ) : (
-                <div className="py-2 text-muted-foreground">
-                  <p className="text-xs">Đơn chưa có kỹ thuật viên nhận (chờ bộ phận điều phối phân công).</p>
-                </div>
-              )}
+                );
+              })()}
             </div>
           </div>
 
@@ -571,80 +646,96 @@ export function OrderDetailDialog({
               <p className="text-xs text-muted-foreground">Chưa có lịch sử tiến trình.</p>
             )}
           </div>
-        </div>
+        </TabsContent>
 
-        {/* Footer Actions */}
+        {/* Tab 2: Hóa đơn & Đối soát thanh toán */}
+        <TabsContent value="billing" className="flex-1 overflow-y-auto p-5 text-xs m-0">
+          <OrderBillingTab order={order} onOpenPayment={onOpenPayment} />
+        </TabsContent>
+
+        {/* Tab 3: Biên bản nghiệm thu & Hóa đơn chứng từ */}
+        <TabsContent value="records" className="flex-1 overflow-y-auto p-5 text-xs m-0">
+          <OrderRecordsTab order={order} />
+        </TabsContent>
+      </Tabs>
+
+      {/* Footer Actions */}
         <DialogFooter className="p-4 border-t border-border bg-muted/20 flex-wrap gap-2 justify-between">
           <div className="flex items-center gap-2">
-            {/* Hủy đơn */}
-            {[
-              'RECEIVED',
-              'ASSIGNED',
-              'IN_PROGRESS',
-              'DIAGNOSED_PENDING_QUOTATION',
-              'WARRANTY_PENDING',
-            ].includes(order.request_status) && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-xs text-destructive hover:bg-destructive/10 border-destructive/30 gap-1"
-                onClick={() => {
-                  onOpenChange(false);
-                  onOpenCancel(order);
-                }}
-              >
-                <XCircle className="size-3.5" />
-                Hủy đơn
-              </Button>
-            )}
+            {/* Hủy đơn (yêu cầu canManage) */}
+            {canManage &&
+              [
+                'RECEIVED',
+                'ASSIGNED',
+                'IN_PROGRESS',
+                'DIAGNOSED_PENDING_QUOTATION',
+                'WARRANTY_PENDING',
+              ].includes(order.request_status) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs text-destructive hover:bg-destructive/10 border-destructive/30 gap-1"
+                  onClick={() => {
+                    onOpenChange(false);
+                    onOpenCancel(order);
+                  }}
+                >
+                  <XCircle className="size-3.5" />
+                  Hủy đơn
+                </Button>
+              )}
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Thu tiền tại quầy */}
-            {(order.request_status === 'PENDING_PAYMENT' ||
-              order.request_status === 'PARTIALLY_PAID_RECEIVABLE') && (
-              <Button
-                size="sm"
-                className="text-xs gap-1 bg-sky-600 hover:bg-sky-700 text-white font-medium"
-                onClick={() => {
-                  onOpenChange(false);
-                  onOpenPayment(order);
-                }}
-              >
-                <DollarSign className="size-3.5" />
-                Xác nhận Thu tiền tại quầy
-              </Button>
-            )}
+            {canManage && (
+              <>
+                {/* Thu tiền tại quầy */}
+                {(order.request_status === 'PENDING_PAYMENT' ||
+                  order.request_status === 'PARTIALLY_PAID_RECEIVABLE') && (
+                  <Button
+                    size="sm"
+                    className="text-xs gap-1 bg-sky-600 hover:bg-sky-700 text-white font-medium"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onOpenPayment(order);
+                    }}
+                  >
+                    <DollarSign className="size-3.5" />
+                    Xác nhận Thu tiền tại quầy
+                  </Button>
+                )}
 
-            {/* Nghiệm thu */}
-            {order.request_status === 'READY_FOR_ACCEPTANCE' && (
-              <Button
-                size="sm"
-                className="text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
-                onClick={() => {
-                  onOpenChange(false);
-                  onOpenAcceptance(order);
-                }}
-              >
-                <ShieldCheck className="size-3.5" />
-                Nghiệm thu Đơn hàng
-              </Button>
-            )}
+                {/* Nghiệm thu */}
+                {order.request_status === 'READY_FOR_ACCEPTANCE' && (
+                  <Button
+                    size="sm"
+                    className="text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onOpenAcceptance(order);
+                    }}
+                  >
+                    <ShieldCheck className="size-3.5" />
+                    Nghiệm thu Đơn hàng
+                  </Button>
+                )}
 
-            {/* Khắc phục 3 ngày */}
-            {order.request_status === 'COMPLETED' && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-xs gap-1 border-amber-500/40 text-amber-600 hover:bg-amber-500/10"
-                onClick={() => {
-                  onOpenChange(false);
-                  onOpenRework(order);
-                }}
-              >
-                <RotateCcw className="size-3.5" />
-                Tạo đơn khắc phục (3 ngày)
-              </Button>
+                {/* Khắc phục 3 ngày */}
+                {order.request_status === 'COMPLETED' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-xs gap-1 border-amber-500/40 text-amber-600 hover:bg-amber-500/10"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onOpenRework(order);
+                    }}
+                  >
+                    <RotateCcw className="size-3.5" />
+                    Tạo đơn khắc phục (3 ngày)
+                  </Button>
+                )}
+              </>
             )}
 
             <Button

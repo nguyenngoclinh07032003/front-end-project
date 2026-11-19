@@ -67,8 +67,11 @@ export const createUserSchema = z.object({
     .max(50, 'Username must be between 3 and 50 characters')
     .regex(
       /^[A-Za-z0-9._-]+$/,
-      'Only letters, numbers, and characters . _ - are allowed',
-    ),
+      'Chỉ cho phép chữ cái, chữ số và các ký tự . _ - (không được chứa @)',
+    )
+    .refine((val) => !val.includes('@'), {
+      message: 'Tên đăng nhập không được chứa ký tự "@"',
+    }),
   password: z
     .string()
     .min(12, 'Password must be at least 12 characters')

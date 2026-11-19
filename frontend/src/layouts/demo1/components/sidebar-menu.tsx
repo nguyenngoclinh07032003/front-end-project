@@ -1,7 +1,10 @@
+import { useCallback, useMemo } from 'react';
 import { Link, useLocation } from 'react-router';
 import { MenuConfig, MenuItem } from '@/config/types';
 import { useDynamicMenu } from '@/hooks/use-dynamic-menu';
 import { useMenu } from '@/hooks/use-menu';
+import { useAuth } from '@/auth/context/auth-context';
+import { PERMISSIONS } from '@/config/permissions';
 import {
   AccordionMenu,
   AccordionMenuGroup,
@@ -141,9 +144,108 @@ export function SidebarMenuSkeleton() {
 }
 
 export function SidebarMenu({ items }: { items?: MenuConfig }) {
+  const { can } = useAuth();
   const { menuItems, isLoading, isError, refetch } = useDynamicMenu();
   const { pathname } = useLocation();
   const { isActive } = useMenu(pathname);
+
+  const isItemPermitted = useCallback(
+    (item: MenuItem): boolean => {
+      // 1. Heading hoặc separator: giữ lại để kiểm tra ngữ cảnh sau
+      if (item.heading || item.separator) return true;
+
+      // 2. Nếu có children, kiểm tra xem có ít nhất 1 con được phép
+      if (item.children && item.children.length > 0) {
+        return item.children.some(isItemPermitted);
+      }
+
+      // 3. Leaf item: kiểm tra theo đường dẫn targetPath đã chuẩn hóa
+      const targetPath = resolveMenuPath(item);
+
+      // Yêu cầu dịch vụ: chỉ hiển thị khi có REQUEST_READ_ALL
+      if (targetPath === '/admin/orders') {
+        return can(PERMISSIONS.REQUEST_READ_ALL);
+      }
+
+      // Bàn giao tiền mặt: chỉ hiển thị khi có REQUEST_READ_ALL
+      if (targetPath === '/admin/handovers') {
+        return can(PERMISSIONS.REQUEST_READ_ALL);
+      }
+
+      // Điều phối & Lịch hẹn: chỉ hiển thị khi có REQUEST_MANAGE
+      if (targetPath === '/admin/technicians') {
+        return can(PERMISSIONS.REQUEST_MANAGE);
+      }
+
+      // Báo cáo: chỉ hiển thị khi có REPORT_READ
+      if (targetPath === '/admin/reports') {
+        return can(PERMISSIONS.REPORT_READ);
+      }
+
+      // Quản lý menu: chỉ hiển thị khi có MENU_MANAGE
+      if (targetPath === '/admin/menus') {
+        return can(PERMISSIONS.MENU_MANAGE);
+      }
+
+      // Vai trò & quyền: chỉ hiển thị khi có ROLE_READ hoặc ROLE_MANAGE
+      if (targetPath === '/admin/roles') {
+        return can(PERMISSIONS.ROLE_READ) || can(PERMISSIONS.ROLE_MANAGE);
+      }
+
+      // Quản lý nhân viên: chỉ hiển thị khi có USER_READ_ALL
+      if (targetPath === '/admin/users') {
+        return can(PERMISSIONS.USER_READ_ALL);
+      }
+
+      // Quản lý khách hàng: chỉ hiển thị khi có CUSTOMER_READ
+      if (targetPath === '/admin/customers') {
+        return can(PERMISSIONS.CUSTOMER_READ);
+      }
+
+      return true;
+    },
+    [can],
+  );
+
+  const filterMenuTree = useCallback(
+    (menuList: MenuItem[]): MenuItem[] => {
+      return menuList
+        .map((item) => {
+          if (item.children && item.children.length > 0) {
+            const visibleChildren = filterMenuTree(item.children);
+            if (visibleChildren.length === 0) return null;
+            return { ...item, children: visibleChildren };
+          }
+          return isItemPermitted(item) ? item : null;
+        })
+        .filter((item): item is MenuItem => item !== null)
+        .filter((item, idx, arr) => {
+          // Loại bỏ heading nếu không có mục nào sau nó thuộc nhóm
+          if (item.heading) {
+            const nextItem = arr[idx + 1];
+            if (!nextItem || nextItem.heading || nextItem.separator) {
+              return false;
+            }
+          }
+          // Loại bỏ separator thừa liên tiếp hoặc ở cuối
+          if (item.separator) {
+            const prevItem = arr[idx - 1];
+            const nextItem = arr[idx + 1];
+            if (!prevItem || !nextItem || nextItem.separator || nextItem.heading) {
+              return false;
+            }
+          }
+          return true;
+        });
+    },
+    [isItemPermitted],
+  );
+
+  const rawItems = items || menuItems;
+  const currentItems = useMemo(
+    () => filterMenuTree(rawItems),
+    [rawItems, filterMenuTree],
+  );
 
   // If dynamic menu is loading and no explicit items were passed, show skeleton
   if (!items && isLoading) {
@@ -168,8 +270,6 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
       </div>
     );
   }
-
-  const currentItems = items || menuItems;
 
   // If empty menu (e.g. user has no permissions like TECHNICIAN/OFFICE_STAFF)
   if (!items && currentItems.length === 0) {

@@ -84,6 +84,18 @@ export const MENU_SIDEBAR: MenuConfig = [
     path: '/admin/orders',
   },
   {
+    key: 'reports',
+    title: 'Báo cáo vận hành',
+    icon: 'lucide:bar-chart-3',
+    path: '/admin/reports',
+  },
+  {
+    key: 'handovers',
+    title: 'Bàn giao tiền mặt',
+    icon: 'lucide:hand-coins',
+    path: '/admin/handovers',
+  },
+  {
     key: 'services',
     title: 'Quản lý dịch vụ',
     icon: 'lucide:wrench',
@@ -116,6 +128,12 @@ export const MENU_SIDEBAR: MenuConfig = [
     title: 'Quản lý menu',
     path: '/admin/menus',
     icon: 'lucide:list-tree',
+  },
+  {
+    key: 'activity_logs',
+    title: 'Nhật ký thao tác',
+    path: '/admin/activity-logs',
+    icon: 'lucide:activity',
   },
 ];
 

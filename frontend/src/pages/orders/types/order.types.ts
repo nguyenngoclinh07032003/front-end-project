@@ -47,6 +47,13 @@ export interface AssignedTechnicianSummary {
   phone: string;
 }
 
+export interface RequestTechnicianSummary {
+  technician_id: number;
+  full_name: string;
+  employee_code?: string;
+  assignment_status?: string;
+}
+
 export interface QuotationItemSummary {
   quotation_item_id: number;
   item_type: 'SERVICE' | 'MATERIAL' | 'LABOR' | 'OTHER';
@@ -81,6 +88,90 @@ export interface BillSummary {
   paid_amount: number;
   remaining_amount: number;
   payment_status: PaymentStatus;
+}
+
+export interface OfficeBillPaymentItem {
+  payment_id: number;
+  amount: number;
+  method: 'CASH' | 'BANK_TRANSFER' | string;
+  channel?: 'ONLINE' | 'COUNTER' | string;
+  status: 'CONFIRMED' | 'PENDING' | 'REJECTED' | string;
+  paid_at: string;
+  created_at?: string;
+  transaction_reference?: string | null;
+  notes?: string | null;
+  recorded_by?: number | null;
+  received_by?: number | null;
+}
+
+export interface OfficeBillDetailResponse {
+  request_id: number;
+  request_code: string;
+  request_status: RequestStatus | string;
+  payment_method?: PaymentMethod | string;
+  bill?: BillSummary & Record<string, unknown>;
+  paid_amount: number;
+  remaining_amount: number;
+  payment_status: PaymentStatus;
+  cash_claim_pending?: boolean;
+  overpaid_amount?: number;
+  payments: OfficeBillPaymentItem[];
+}
+
+// --- Acceptance Records (SUC-089 -> 091) ---
+export interface AcceptanceRecordItem {
+  acceptance_id: number;
+  request_id: number;
+  acceptance_outcome: 'PASSED' | 'FAILED';
+  customer_confirmation_method: 'APP_SIGNATURE' | 'OTP' | 'PAPER';
+  acceptance_date?: string;
+  notes?: string | null;
+  recorded_by?: number | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface CreateAcceptanceRecordPayload {
+  acceptance_outcome: 'PASSED' | 'FAILED';
+  customer_confirmation_method: 'APP_SIGNATURE' | 'OTP' | 'PAPER';
+  acceptance_date?: string;
+  notes?: string;
+}
+
+export interface UpdateAcceptanceRecordPayload {
+  acceptance_outcome?: 'PASSED' | 'FAILED';
+  customer_confirmation_method?: 'APP_SIGNATURE' | 'OTP' | 'PAPER';
+  acceptance_date?: string;
+  notes?: string | null;
+}
+
+// --- Invoices (SUC-092 -> 093) ---
+export interface InvoiceRecordItem {
+  invoice_id: number;
+  request_id: number;
+  invoice_reference: string;
+  issued_date: string;
+  invoice_amount: number;
+  invoice_status: 'ISSUED' | 'PAID' | 'CANCELLED';
+  notes?: string | null;
+  recorded_by?: number | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface CreateInvoicePayload {
+  invoice_reference: string;
+  invoice_amount: number | string;
+  issued_date?: string;
+  notes?: string;
+}
+
+export interface UpdateInvoicePayload {
+  invoice_reference?: string;
+  invoice_amount?: number | string;
+  issued_date?: string;
+  invoice_status?: 'ISSUED' | 'PAID' | 'CANCELLED';
+  notes?: string | null;
 }
 
 export interface TimelineEntry {
@@ -125,6 +216,7 @@ export interface OfficeRequestItem {
   preferred_time_end?: string | null;
   problem_description?: string;
   assigned_technician?: AssignedTechnicianSummary | null;
+  technician?: RequestTechnicianSummary | null;
   bill?: BillSummary;
   quotations?: QuotationSummary[];
   timeline?: TimelineEntry[];
@@ -163,13 +255,19 @@ export interface OfficeRequestListResponse {
   };
 }
 
+export type RequestSortField = 'created_at' | 'updated_at' | 'preferred_time' | 'request_code';
+export type SortOrder = 'asc' | 'desc';
+
 export interface OfficeListFilterParams {
   status?: StatusGroup | string;
   source?: RequestSource;
   request_type?: RequestType;
   search?: string;
+  customer_id?: number | string;
   page?: number;
   limit?: number;
+  sort?: RequestSortField;
+  order?: SortOrder;
 }
 
 // Payload for POST /office/requests (Hotline Booking)
@@ -238,5 +336,37 @@ export interface TechnicianCandidate {
   score: number;
   distance_m?: number;
   rating_average?: number;
+}
+
+// Follow-up visit payloads (SUC-076 -> 078)
+export interface ScheduleFollowUpPayload {
+  scheduled_start: string; // ISO 8601
+  scheduled_end: string; // ISO 8601
+  technician_id?: number;
+  note?: string;
+}
+
+export interface RescheduleFollowUpPayload {
+  scheduled_start?: string;
+  scheduled_end?: string;
+  technician_id?: number;
+  reason: string; // required min 5 chars
+}
+
+export interface FollowUpVisitResponse {
+  request_id: number;
+  request_status: string;
+  previous_visit_id?: number;
+  visit: {
+    visit_id: number;
+    visit_number: number;
+    visit_status: string;
+    scheduled_start: string;
+    scheduled_end: string;
+  };
+  assignment_id: number;
+  technician_id: number;
+  time_changed?: boolean;
+  technician_changed?: boolean;
 }
 

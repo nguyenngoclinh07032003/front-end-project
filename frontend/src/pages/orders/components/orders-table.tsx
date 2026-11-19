@@ -40,8 +40,10 @@ import {
 } from '@/components/ui/select';
 import {
   OfficeRequestItem,
+  RequestSortField,
   RequestSource,
   RequestStatus,
+  SortOrder,
 } from '../types/order.types';
 
 interface OrdersTableProps {
@@ -64,6 +66,10 @@ interface OrdersTableProps {
   onOpenAcceptance: (order: OfficeRequestItem) => void;
   onOpenRework: (order: OfficeRequestItem) => void;
   onOpenReceiptViewer: (receiptAttachmentId: number) => void;
+  canManage?: boolean;
+  currentSort?: RequestSortField;
+  currentOrder?: SortOrder;
+  onSortChange?: (field: RequestSortField) => void;
 }
 
 export function formatVnd(amount?: number) {
@@ -124,9 +130,6 @@ function getStatusBadgeStyle(status: RequestStatus) {
   }
 }
 
-type SortField = 'created_at' | 'preferred_time' | 'amount' | 'request_code' | 'customer';
-type SortOrder = 'asc' | 'desc';
-
 export function OrdersTable({
   items,
   isPlaceholderData = false,
@@ -142,49 +145,16 @@ export function OrdersTable({
   onOpenAcceptance,
   onOpenRework,
   onOpenReceiptViewer,
+  canManage = true,
+  currentSort = 'created_at',
+  currentOrder = 'desc',
+  onSortChange,
 }: OrdersTableProps) {
-  // SUC-025: Sắp xếp phía client trên trang hiện tại
-  const [sortField, setSortField] = useState<SortField>('created_at');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
-
-  const sortedItems = useMemo(() => {
-    return [...items].sort((a, b) => {
-      let comparison = 0;
-      if (sortField === 'created_at') {
-        comparison = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-      } else if (sortField === 'preferred_time') {
-        const timeA = a.preferred_time ? new Date(a.preferred_time).getTime() : 0;
-        const timeB = b.preferred_time ? new Date(b.preferred_time).getTime() : 0;
-        comparison = timeA - timeB;
-      } else if (sortField === 'amount') {
-        const amtA = a.estimated_total ?? a.bill?.amount_due ?? 0;
-        const amtB = b.estimated_total ?? b.bill?.amount_due ?? 0;
-        comparison = amtA - amtB;
-      } else if (sortField === 'request_code') {
-        comparison = a.request_code.localeCompare(b.request_code);
-      } else if (sortField === 'customer') {
-        const nameA = a.contact_name || a.customer?.customer_name || '';
-        const nameB = b.contact_name || b.customer?.customer_name || '';
-        comparison = nameA.localeCompare(nameB);
-      }
-      return sortOrder === 'desc' ? -comparison : comparison;
-    });
-  }, [items, sortField, sortOrder]);
-
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortField(field);
-      setSortOrder(field === 'created_at' || field === 'amount' ? 'desc' : 'asc');
-    }
-  };
-
-  const renderSortIcon = (field: SortField) => {
-    if (sortField !== field) {
+  const renderSortIcon = (field: RequestSortField) => {
+    if (currentSort !== field) {
       return <ArrowUpDown className="size-3 text-muted-foreground/60 shrink-0" />;
     }
-    return sortOrder === 'asc' ? (
+    return currentOrder === 'asc' ? (
       <ArrowUp className="size-3 text-primary shrink-0" />
     ) : (
       <ArrowDown className="size-3 text-primary shrink-0" />
@@ -245,30 +215,53 @@ export function OrdersTable({
 
   return (
     <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-2xs flex flex-col">
-      {/* Top Bar: Sort note */}
+      {/* Top Bar: SUC-025 Server-side sort control */}
       <div className="px-4 py-2 bg-muted/20 border-b border-border/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
         <span>
           Hiển thị <strong>{startIdx} - {endIdx}</strong> trong tổng số <strong>{total}</strong> yêu cầu dịch vụ
         </span>
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-muted-foreground/80">
-            {sortField === 'created_at' && sortOrder === 'desc'
-              ? '* Mặc định: Mới nhất trước (created_at DESC)'
-              : `* Sắp xếp trang: ${sortField} (${sortOrder === 'asc' ? 'Tăng dần ↑' : 'Giảm dần ↓'})`}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-mono text-muted-foreground/80 hidden sm:inline">
+            * Sắp xếp: {currentSort === 'created_at' ? 'Ngày tạo' : currentSort === 'updated_at' ? 'Cập nhật' : currentSort === 'preferred_time' ? 'Giờ hẹn' : 'Mã đơn'} ({currentOrder === 'asc' ? 'Tăng dần ↑' : 'Giảm dần ↓'})
           </span>
-          {sortField !== 'created_at' && (
+          <div className="flex items-center gap-1">
             <Button
-              variant="ghost"
+              variant={currentSort === 'created_at' ? 'secondary' : 'ghost'}
               size="sm"
-              className="h-5 text-[10px] px-1 text-primary hover:underline"
-              onClick={() => {
-                setSortField('created_at');
-                setSortOrder('desc');
-              }}
+              className="h-6 text-[10px] px-2"
+              onClick={() => onSortChange?.('created_at')}
+              title="Sắp xếp theo ngày tạo"
             >
-              Đặt lại
+              Mới tạo {currentSort === 'created_at' && (currentOrder === 'asc' ? '↑' : '↓')}
             </Button>
-          )}
+            <Button
+              variant={currentSort === 'updated_at' ? 'secondary' : 'ghost'}
+              size="sm"
+              className="h-6 text-[10px] px-2"
+              onClick={() => onSortChange?.('updated_at')}
+              title="Sắp xếp theo thời gian cập nhật"
+            >
+              Cập nhật {currentSort === 'updated_at' && (currentOrder === 'asc' ? '↑' : '↓')}
+            </Button>
+            <Button
+              variant={currentSort === 'preferred_time' ? 'secondary' : 'ghost'}
+              size="sm"
+              className="h-6 text-[10px] px-2"
+              onClick={() => onSortChange?.('preferred_time')}
+              title="Sắp xếp theo giờ hẹn với khách"
+            >
+              Giờ hẹn {currentSort === 'preferred_time' && (currentOrder === 'asc' ? '↑' : '↓')}
+            </Button>
+            <Button
+              variant={currentSort === 'request_code' ? 'secondary' : 'ghost'}
+              size="sm"
+              className="h-6 text-[10px] px-2"
+              onClick={() => onSortChange?.('request_code')}
+              title="Sắp xếp theo mã yêu cầu"
+            >
+              Mã đơn {currentSort === 'request_code' && (currentOrder === 'asc' ? '↑' : '↓')}
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -278,31 +271,23 @@ export function OrdersTable({
             <TableHead className="w-[170px] font-semibold">
               <button
                 type="button"
-                onClick={() => handleSort('request_code')}
+                onClick={() => onSortChange?.('request_code')}
                 className="flex items-center gap-1.5 hover:text-foreground text-left"
-                title="Sắp xếp theo mã yêu cầu"
+                title="Bấm để đổi chiều sắp xếp theo mã yêu cầu"
               >
                 Mã yêu cầu & Nguồn
                 {renderSortIcon('request_code')}
               </button>
             </TableHead>
             <TableHead className="font-semibold min-w-[180px]">
-              <button
-                type="button"
-                onClick={() => handleSort('customer')}
-                className="flex items-center gap-1.5 hover:text-foreground text-left"
-                title="Sắp xếp theo tên khách hàng"
-              >
-                Khách hàng
-                {renderSortIcon('customer')}
-              </button>
+              Khách hàng
             </TableHead>
             <TableHead className="font-semibold min-w-[180px]">
               <button
                 type="button"
-                onClick={() => handleSort('preferred_time')}
+                onClick={() => onSortChange?.('preferred_time')}
                 className="flex items-center gap-1.5 hover:text-foreground text-left"
-                title="Sắp xếp theo thời gian hẹn"
+                title="Bấm để đổi chiều sắp xếp theo thời gian hẹn"
               >
                 Thời gian hẹn
                 {renderSortIcon('preferred_time')}
@@ -310,21 +295,13 @@ export function OrdersTable({
             </TableHead>
             <TableHead className="font-semibold min-w-[160px]">Kỹ thuật viên</TableHead>
             <TableHead className="font-semibold min-w-[140px]">
-              <button
-                type="button"
-                onClick={() => handleSort('amount')}
-                className="flex items-center gap-1.5 hover:text-foreground text-left"
-                title="Sắp xếp theo chi phí"
-              >
-                Chi phí & Trạng thái
-                {renderSortIcon('amount')}
-              </button>
+              Chi phí & Trạng thái
             </TableHead>
             <TableHead className="w-[180px] text-right font-semibold">Thao tác</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody className={`text-xs transition-opacity duration-200 ${isPlaceholderData ? 'opacity-60' : 'opacity-100'}`}>
-          {sortedItems.map((order) => {
+          {items.map((order) => {
             const sourceBadge = getSourceBadge(order.request_source);
             const statusClass = getStatusBadgeStyle(order.request_status);
             const SourceIcon = sourceBadge.icon;
@@ -416,27 +393,41 @@ export function OrdersTable({
                   </div>
                 </TableCell>
 
-                {/* 4. Kỹ thuật viên (Chỉ theo dõi thông tin, không phân công tại màn văn phòng) */}
+                {/* 4. Kỹ thuật viên (Đọc item.technician?.full_name hoặc item.assigned_technician) */}
                 <TableCell onClick={(e) => e.stopPropagation()}>
-                  {order.assigned_technician ? (
-                    <div className="flex items-center gap-2">
-                      <div className="size-6 rounded-full bg-primary/10 text-primary font-bold text-[10px] flex items-center justify-center shrink-0">
-                        KTV
-                      </div>
-                      <div className="flex flex-col text-[11px]">
-                        <span className="font-semibold text-foreground">
-                          {order.assigned_technician.technician_name}
-                        </span>
-                        <span className="text-muted-foreground font-mono">
-                          {order.assigned_technician.phone}
-                        </span>
-                      </div>
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground text-[11px] italic">
-                      Chưa phân công thợ
-                    </span>
-                  )}
+                  {(() => {
+                    const techName =
+                      order.technician?.full_name ||
+                      order.assigned_technician?.technician_name;
+                    const techSub =
+                      order.technician?.employee_code ||
+                      order.assigned_technician?.phone;
+
+                    if (techName) {
+                      return (
+                        <div className="flex items-center gap-2">
+                          <div className="size-6 rounded-full bg-primary/10 text-primary font-bold text-[10px] flex items-center justify-center shrink-0">
+                            KTV
+                          </div>
+                          <div className="flex flex-col text-[11px]">
+                            <span className="font-semibold text-foreground">
+                              {techName}
+                            </span>
+                            {techSub && (
+                              <span className="text-muted-foreground font-mono">
+                                {techSub}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <span className="text-muted-foreground text-[11px] italic">
+                        Chưa phân công thợ
+                      </span>
+                    );
+                  })()}
                 </TableCell>
 
                 {/* 5. Chi phí & Trạng thái */}
@@ -475,65 +466,70 @@ export function OrdersTable({
                 {/* 6. Thao tác ngữ cảnh */}
                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1">
-                    {/* Đơn chờ trả tiền / trả thiếu -> Nút xác nhận tại quầy */}
-                    {(order.request_status === 'PENDING_PAYMENT' ||
-                      order.request_status === 'PARTIALLY_PAID_RECEIVABLE') && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs gap-1 border-sky-500/40 text-sky-600 hover:bg-sky-500/10"
-                        onClick={() => onOpenPayment(order)}
-                      >
-                        <CheckCircle2 className="size-3" />
-                        Thu tiền
-                      </Button>
+                    {/* Các hành động ghi yêu cầu quyền canManage */}
+                    {canManage && (
+                      <>
+                        {/* Đơn chờ trả tiền / trả thiếu -> Nút xác nhận tại quầy */}
+                        {(order.request_status === 'PENDING_PAYMENT' ||
+                          order.request_status === 'PARTIALLY_PAID_RECEIVABLE') && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs gap-1 border-sky-500/40 text-sky-600 hover:bg-sky-500/10"
+                            onClick={() => onOpenPayment(order)}
+                          >
+                            <CheckCircle2 className="size-3" />
+                            Thu tiền
+                          </Button>
+                        )}
+
+                        {/* Đơn đã trả đủ -> Nút Nghiệm thu */}
+                        {order.request_status === 'READY_FOR_ACCEPTANCE' && (
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                            onClick={() => onOpenAcceptance(order)}
+                          >
+                            <CheckCircle2 className="size-3" />
+                            Nghiệm thu
+                          </Button>
+                        )}
+
+                        {/* Đơn đã hoàn thành (trong 3 ngày) -> Nút Tạo đơn khắc phục */}
+                        {order.request_status === 'COMPLETED' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs gap-1 border-amber-500/30 text-amber-600 hover:bg-amber-500/10"
+                            onClick={() => onOpenRework(order)}
+                          >
+                            <RotateCcw className="size-3" />
+                            Khắc phục (3d)
+                          </Button>
+                        )}
+
+                        {/* Nút hủy đơn (khi đơn chưa sửa) */}
+                        {[
+                          'RECEIVED',
+                          'ASSIGNED',
+                          'IN_PROGRESS',
+                          'DIAGNOSED_PENDING_QUOTATION',
+                          'WARRANTY_PENDING',
+                        ].includes(order.request_status) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs text-muted-foreground hover:text-destructive px-2"
+                            title="Hủy đơn hàng"
+                            onClick={() => onOpenCancel(order)}
+                          >
+                            <XCircle className="size-3.5" />
+                          </Button>
+                        )}
+                      </>
                     )}
 
-                    {/* Đơn đã trả đủ -> Nút Nghiệm thu */}
-                    {order.request_status === 'READY_FOR_ACCEPTANCE' && (
-                      <Button
-                        size="sm"
-                        className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
-                        onClick={() => onOpenAcceptance(order)}
-                      >
-                        <CheckCircle2 className="size-3" />
-                        Nghiệm thu
-                      </Button>
-                    )}
-
-                    {/* Đơn đã hoàn thành (trong 3 ngày) -> Nút Tạo đơn khắc phục */}
-                    {order.request_status === 'COMPLETED' && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs gap-1 border-amber-500/30 text-amber-600 hover:bg-amber-500/10"
-                        onClick={() => onOpenRework(order)}
-                      >
-                        <RotateCcw className="size-3" />
-                        Khắc phục (3d)
-                      </Button>
-                    )}
-
-                    {/* Nút hủy đơn (khi đơn chưa sửa) */}
-                    {[
-                      'RECEIVED',
-                      'ASSIGNED',
-                      'IN_PROGRESS',
-                      'DIAGNOSED_PENDING_QUOTATION',
-                      'WARRANTY_PENDING',
-                    ].includes(order.request_status) && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 text-xs text-muted-foreground hover:text-destructive px-2"
-                        title="Hủy đơn hàng"
-                        onClick={() => onOpenCancel(order)}
-                      >
-                        <XCircle className="size-3.5" />
-                      </Button>
-                    )}
-
-                    {/* Nút Xem chi tiết */}
+                    {/* Nút Xem chi tiết (luôn hiển thị cho cả view-only) */}
                     <Button
                       size="sm"
                       variant="ghost"

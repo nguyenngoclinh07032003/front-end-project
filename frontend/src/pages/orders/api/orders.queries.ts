@@ -7,11 +7,19 @@ import {
 import { queryKeys } from '@/lib/query-keys';
 import {
   AcceptancePayload,
+  AcceptanceRecordItem,
   CancelRequestPayload,
   ConfirmPaymentPayload,
+  CreateAcceptanceRecordPayload,
   CreateHotlineRequestPayload,
+  CreateInvoicePayload,
+  InvoiceRecordItem,
   OfficeListFilterParams,
+  RescheduleFollowUpPayload,
   ReworkPayload,
+  ScheduleFollowUpPayload,
+  UpdateAcceptanceRecordPayload,
+  UpdateInvoicePayload,
   WarrantyDecisionPayload,
 } from '../types/order.types';
 import { officeOrdersApi } from './orders.api';
@@ -70,6 +78,19 @@ export function useOfficeOrderDetail(id: number | string | null | undefined) {
   });
 }
 
+export function useOfficeOrderBill(
+  id: number | string | null | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['officeOrders', 'bill', id],
+    queryFn: ({ signal }) => officeOrdersApi.getBill(id!, signal),
+    enabled: Boolean(id) && enabled,
+    staleTime: 5_000,
+    retry: 1,
+  });
+}
+
 export function useTechnicianCandidates(
   id: number | string | null | undefined,
 ) {
@@ -95,41 +116,6 @@ export function useReceiptImage(
     staleTime: 5 * 60 * 1000,
     retry: false,
     meta: { handleErrorLocally: true },
-  });
-}
-
-export function useCreateHotlineOrder() {
-  const qc = useQueryClient();
-  return useMutation({
-    retry: false,
-    mutationFn: (payload: CreateHotlineRequestPayload) =>
-      officeOrdersApi.createHotline(payload),
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
-        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
-      ]);
-    },
-  });
-}
-
-export function useCancelOrder() {
-  const qc = useQueryClient();
-  return useMutation({
-    retry: false,
-    mutationFn: ({
-      id,
-      payload,
-    }: {
-      id: number | string;
-      payload: CancelRequestPayload;
-    }) => officeOrdersApi.cancel(id, payload),
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
-        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
-      ]);
-    },
   });
 }
 
@@ -165,7 +151,10 @@ export function useConfirmCounterPayment() {
       payload: ConfirmPaymentPayload;
     }) => officeOrdersApi.confirmPayment(id, payload),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+      ]);
     },
   });
 }
@@ -182,7 +171,25 @@ export function useAcceptanceOrder() {
       payload: AcceptancePayload;
     }) => officeOrdersApi.acceptance(id, payload),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+      ]);
+    },
+  });
+}
+
+export function useCreateHotlineOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: (payload: CreateHotlineRequestPayload) =>
+      officeOrdersApi.createHotline(payload),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+      ]);
     },
   });
 }
@@ -222,6 +229,174 @@ export function useWarrantyDecision() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+      ]);
+    },
+  });
+}
+
+export function useCancelOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number | string;
+      payload: CancelRequestPayload;
+    }) => officeOrdersApi.cancel(id, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+      ]);
+    },
+  });
+}
+
+// --- Acceptance Records Hooks (SUC-089 -> 091) ---
+export function useAcceptanceRecords(
+  id: number | string | null | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['officeOrders', 'acceptance-records', id],
+    queryFn: async ({ signal }) => {
+      const res = await officeOrdersApi.listAcceptanceRecords(id!, signal);
+      return res?.items || [];
+    },
+    enabled: Boolean(id) && enabled,
+    staleTime: 5_000,
+  });
+}
+
+export function useCreateAcceptanceRecord() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number | string;
+      payload: CreateAcceptanceRecordPayload;
+    }) => officeOrdersApi.createAcceptanceRecord(id, payload),
+    onSuccess: (_, { id }) => {
+      qc.invalidateQueries({
+        queryKey: ['officeOrders', 'acceptance-records', id],
+      });
+      qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) });
+    },
+  });
+}
+
+export function useUpdateAcceptanceRecord() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      recordId,
+      payload,
+    }: {
+      id: number | string;
+      recordId: number | string;
+      payload: UpdateAcceptanceRecordPayload;
+    }) => officeOrdersApi.updateAcceptanceRecord(id, recordId, payload),
+    onSuccess: (_, { id }) => {
+      qc.invalidateQueries({
+        queryKey: ['officeOrders', 'acceptance-records', id],
+      });
+      qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) });
+    },
+  });
+}
+
+// --- Invoices Hooks (SUC-092 -> 093) ---
+export function useInvoices(
+  id: number | string | null | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['officeOrders', 'invoices', id],
+    queryFn: async ({ signal }) => {
+      const res = await officeOrdersApi.listInvoices(id!, signal);
+      return res?.items || [];
+    },
+    enabled: Boolean(id) && enabled,
+    staleTime: 5_000,
+  });
+}
+
+export function useCreateInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number | string;
+      payload: CreateInvoicePayload;
+    }) => officeOrdersApi.createInvoice(id, payload),
+    onSuccess: (_, { id }) => {
+      qc.invalidateQueries({ queryKey: ['officeOrders', 'invoices', id] });
+      qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) });
+    },
+  });
+}
+
+export function useUpdateInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      invoiceId,
+      payload,
+    }: {
+      id: number | string;
+      invoiceId: number | string;
+      payload: UpdateInvoicePayload;
+    }) => officeOrdersApi.updateInvoice(id, invoiceId, payload),
+    onSuccess: (_, { id }) => {
+      qc.invalidateQueries({ queryKey: ['officeOrders', 'invoices', id] });
+      qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) });
+    },
+  });
+}
+
+export function useScheduleFollowUpMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number | string;
+      payload: ScheduleFollowUpPayload;
+    }) => officeOrdersApi.scheduleFollowUp(id, payload),
+    onSuccess: async (_, { id }) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) }),
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
+        qc.invalidateQueries({ queryKey: ['reports'] }),
+      ]);
+    },
+  });
+}
+
+export function useRescheduleFollowUpMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number | string;
+      payload: RescheduleFollowUpPayload;
+    }) => officeOrdersApi.rescheduleFollowUp(id, payload),
+    onSuccess: async (_, { id }) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) }),
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
+        qc.invalidateQueries({ queryKey: ['reports'] }),
       ]);
     },
   });

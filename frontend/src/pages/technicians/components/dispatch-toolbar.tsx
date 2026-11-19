@@ -4,9 +4,13 @@ import {
   Filter,
   RefreshCw,
   Search,
+  Sparkles,
+  Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 import {
   Select,
   SelectContent,
@@ -32,6 +36,13 @@ interface DispatchToolbarProps {
   onSearchChange: (query: string) => void;
   onRefresh: () => Promise<void>;
   isRefreshing?: boolean;
+  // Auto-dispatch props
+  isAutoDispatch?: boolean;
+  onToggleAutoDispatch?: (enabled: boolean) => void;
+  onBatchAutoDispatch?: () => Promise<void>;
+  isBatchAssigning?: boolean;
+  unassignedCount?: number;
+  canManage?: boolean;
 }
 
 const DISTRICT_OPTIONS = [
@@ -54,6 +65,12 @@ export function DispatchToolbar({
   onSearchChange,
   onRefresh,
   isRefreshing = false,
+  isAutoDispatch = false,
+  onToggleAutoDispatch,
+  onBatchAutoDispatch,
+  isBatchAssigning = false,
+  unassignedCount = 0,
+  canManage = true,
 }: DispatchToolbarProps) {
   const { data: activeCategories = [] } = useActiveCategoriesQuery();
 
@@ -67,7 +84,7 @@ export function DispatchToolbar({
   }, [activeCategories]);
 
   return (
-    <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-card p-3 rounded-xl border border-border/70 shadow-2xs">
+    <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-card p-3 rounded-xl border border-border/70 shadow-2xs">
       {/* Left: Filters */}
       <div className="flex flex-wrap items-center gap-2.5 flex-1">
         {/* Date Selector */}
@@ -141,8 +158,76 @@ export function DispatchToolbar({
         </div>
       </div>
 
-      {/* Right: Actions */}
-      <div className="flex items-center gap-2 justify-end shrink-0">
+      {/* Right: Actions & Auto Dispatch Switch */}
+      <div className="flex flex-wrap items-center gap-2.5 justify-end shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-border/50">
+        {/* Nút bật tắt Auto bắn đơn */}
+        {onToggleAutoDispatch && (
+          <div
+            className={cn(
+              'flex items-center gap-2.5 px-3 py-1.5 rounded-lg border transition-all select-none',
+              isAutoDispatch
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                : 'bg-muted/40 border-border text-muted-foreground hover:bg-muted/60'
+            )}
+            title={
+              isAutoDispatch
+                ? 'Hệ thống đang ở chế độ TỰ ĐỘNG BẮN ĐƠN: Tự động ghép nối KTV dựa trên chuyên môn, vị trí và lịch trống.'
+                : 'Chế độ ĐIỀU PHỐI THỦ CÔNG: Quản lý tự chọn và phân công KTV cho từng đơn.'
+            }
+          >
+            <div className="flex items-center gap-1.5">
+              <Zap
+                className={cn(
+                  'size-3.5 shrink-0 transition-colors',
+                  isAutoDispatch
+                    ? 'text-emerald-600 dark:text-emerald-400 fill-emerald-500/20'
+                    : 'text-muted-foreground'
+                )}
+              />
+              <span className="text-xs font-semibold whitespace-nowrap">Auto bắn đơn</span>
+            </div>
+
+            <Switch
+              size="sm"
+              checked={isAutoDispatch}
+              onCheckedChange={onToggleAutoDispatch}
+              disabled={!canManage}
+              aria-label="Bật tắt tự động bắn đơn"
+              className="data-[state=checked]:bg-emerald-600"
+            />
+
+            <span
+              className={cn(
+                'text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider',
+                isAutoDispatch
+                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-muted text-muted-foreground'
+              )}
+            >
+              {isAutoDispatch ? 'Bật' : 'Tắt'}
+            </span>
+          </div>
+        )}
+
+        {/* Nút kích hoạt bắn ngay nếu đang BẬT và có đơn chưa giao */}
+        {isAutoDispatch && unassignedCount > 0 && onBatchAutoDispatch && (
+          <Button
+            size="sm"
+            variant="default"
+            className="h-9 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs animate-in fade-in zoom-in-95 duration-150"
+            onClick={onBatchAutoDispatch}
+            disabled={isBatchAssigning || !canManage}
+            title={`Tự động ghép nối và bắn ngay ${unassignedCount} đơn chưa phân công`}
+          >
+            {isBatchAssigning ? (
+              <RefreshCw className="size-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="size-3.5" />
+            )}
+            <span>Bắn đơn ngay ({unassignedCount})</span>
+          </Button>
+        )}
+
         <Button
           variant="outline"
           size="sm"

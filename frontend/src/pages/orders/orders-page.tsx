@@ -7,7 +7,7 @@ import {
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
-import { AlertCircle, RefreshCw, ShieldAlert } from 'lucide-react';
+import { AlertCircle, RefreshCw, ShieldAlert, User, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -33,17 +33,22 @@ import { OrdersTabs } from './components/orders-tabs';
 import { OrdersToolbar } from './components/orders-toolbar';
 import { ReceiptViewerDialog } from './components/receipt-viewer-dialog';
 import { ReworkDialog } from './components/rework-dialog';
+import { ExtensionsDialog } from './components/extensions-dialog';
+import { usePendingExtensionsCount } from './api/extensions.queries';
 import {
   OfficeListFilterParams,
   OfficeRequestItem,
+  RequestSortField,
   RequestSource,
   RequestType,
+  SortOrder,
   StatusGroup,
 } from './types/order.types';
 
 export function OrdersPage() {
   const { can } = useAuth();
-  const canManage = can(PERMISSIONS.REQUEST_MANAGE);
+  const canReadAll = can(PERMISSIONS.REQUEST_READ_ALL);
+  const canOperate = canReadAll;
 
   // 1. Đồng bộ hóa bộ lọc qua URL SearchParams
   const [searchParams, setSearchParams] = useSearchParams();
@@ -51,9 +56,12 @@ export function OrdersPage() {
   const currentTab = (searchParams.get('status') as StatusGroup) || 'ALL';
   const selectedSource = (searchParams.get('source') as RequestSource | 'ALL') || 'ALL';
   const selectedRequestType = (searchParams.get('request_type') as RequestType | 'ALL') || 'ALL';
+  const customerIdParam = searchParams.get('customer_id') || '';
   const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
   const currentLimit = Math.max(1, Number(searchParams.get('limit')) || 20);
   const searchParam = searchParams.get('search') || '';
+  const sortParam = (searchParams.get('sort') as RequestSortField) || 'created_at';
+  const orderParam = (searchParams.get('order') as SortOrder) || 'desc';
 
   // 2. Debounce Search (350ms)
   const [searchInput, setSearchInput] = useState(searchParam);
@@ -113,12 +121,36 @@ export function OrdersPage() {
     if (searchParam.trim()) p.search = searchParam.trim().slice(0, 100);
     if (selectedSource !== 'ALL') p.source = selectedSource;
     if (selectedRequestType !== 'ALL') p.request_type = selectedRequestType;
+    if (customerIdParam && !isNaN(Number(customerIdParam))) {
+      p.customer_id = Number(customerIdParam);
+    }
     p.page = currentPage;
     p.limit = currentLimit;
+    p.sort = sortParam;
+    p.order = orderParam;
     return p;
-  }, [currentTab, searchParam, selectedSource, selectedRequestType, currentPage, currentLimit]);
+  }, [
+    currentTab,
+    searchParam,
+    selectedSource,
+    selectedRequestType,
+    customerIdParam,
+    currentPage,
+    currentLimit,
+    sortParam,
+    orderParam,
+  ]);
 
-  // 4. Data fetching từ Backend thật (Polling 30s khi có quyền request.manage)
+  // SUC-025: Xử lý thay đổi sắp xếp server-side
+  const handleSortChange = (field: RequestSortField) => {
+    let nextOrder: SortOrder = 'desc';
+    if (sortParam === field) {
+      nextOrder = orderParam === 'desc' ? 'asc' : 'desc';
+    }
+    updateFilter({ sort: field, order: nextOrder, page: '1' });
+  };
+
+  // 4. Data fetching từ Backend thật (Polling 30s khi có quyền request.read.all)
   const {
     data: response,
     isLoading,
@@ -126,7 +158,7 @@ export function OrdersPage() {
     isError,
     error,
     refetch,
-  } = useOfficeOrders(queryParams, { enabled: canManage });
+  } = useOfficeOrders(queryParams, { enabled: canReadAll });
 
   const orders = useMemo(() => response?.items || [], [response]);
   const pagination = response?.pagination;
@@ -145,6 +177,8 @@ export function OrdersPage() {
   const [isReworkOpen, setIsReworkOpen] = useState(false);
   const [receiptAttachmentId, setReceiptAttachmentId] = useState<number | null>(null);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const [isExtensionsOpen, setIsExtensionsOpen] = useState(false);
+  const { data: pendingExtensionsCount = 0 } = usePendingExtensionsCount({ enabled: canReadAll });
 
   // Mutations
   const createHotlineMutation = useCreateHotlineOrder();
@@ -172,9 +206,10 @@ export function OrdersPage() {
     currentTab !== 'ALL' ||
     selectedSource !== 'ALL' ||
     selectedRequestType !== 'ALL' ||
-    Boolean(searchParam.trim());
+    Boolean(searchParam.trim()) ||
+    Boolean(customerIdParam);
 
-  if (!canManage) {
+  if (!canReadAll) {
     return (
       <Container width="fluid" className="flex flex-col gap-5 py-5">
         <Toolbar>
@@ -195,7 +230,7 @@ export function OrdersPage() {
               Bạn không có quyền xem trang này
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Tài khoản của bạn chưa được cấp quyền quản lý yêu cầu dịch vụ (<code>request.manage</code>). Vui lòng liên hệ quản trị viên để được cấp quyền.
+              Trang này dành riêng cho bộ phận văn phòng tiếp nhận đơn (yêu cầu quyền <code>request.read.all</code>). Vui lòng liên hệ quản trị viên để được cấp quyền.
             </p>
           </CardContent>
         </Card>
@@ -224,9 +259,27 @@ export function OrdersPage() {
         selectedRequestType={selectedRequestType}
         onRequestTypeChange={(type) => updateFilter({ request_type: type === 'ALL' ? null : type, page: '1' })}
         onOpenCreateHotline={() => setIsCreateHotlineOpen(true)}
+        onOpenExtensions={() => setIsExtensionsOpen(true)}
+        pendingExtensionsCount={pendingExtensionsCount}
         onRefresh={handleRefresh}
         isRefreshing={isRefreshing}
+        canCreate={canOperate}
       />
+
+      {/* 2.1 Active Customer ID Filter Badge */}
+      {customerIdParam && (
+        <div className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 px-3 py-1.5 rounded-xl text-xs font-medium w-fit">
+          <User className="size-3.5" />
+          <span>Đang lọc theo Khách hàng #{customerIdParam}</span>
+          <button
+            onClick={() => updateFilter({ customer_id: null, page: '1' })}
+            className="hover:text-destructive transition-colors ml-1 p-0.5 rounded-full hover:bg-destructive/10"
+            title="Bỏ lọc khách hàng"
+          >
+            <X className="size-3" />
+          </button>
+        </div>
+      )}
 
       {/* 3. Status Group Tabs */}
       <OrdersTabs
@@ -277,6 +330,10 @@ export function OrdersPage() {
           items={orders}
           isPlaceholderData={isPlaceholderData}
           pagination={pagination}
+          canManage={canOperate}
+          currentSort={sortParam}
+          currentOrder={orderParam}
+          onSortChange={handleSortChange}
           onPageChange={(page) => updateFilter({ page: String(page) })}
           onLimitChange={(limit) => updateFilter({ limit: String(limit), page: '1' })}
           hasFilter={hasFilter}
@@ -315,6 +372,8 @@ export function OrdersPage() {
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
         order={detailOrder}
+        canManage={canOperate}
+        canAssign={false}
         onOpenCancel={(o) => {
           setCancelOrder(o);
           setIsCancelOpen(true);
@@ -399,6 +458,19 @@ export function OrdersPage() {
         open={isReceiptOpen}
         onOpenChange={setIsReceiptOpen}
         attachmentId={receiptAttachmentId}
+      />
+
+      {/* Extensions Dialog (RP3 5.1.4) */}
+      <ExtensionsDialog
+        open={isExtensionsOpen}
+        onOpenChange={setIsExtensionsOpen}
+        onOpenOrderDetail={(orderId) => {
+          const matched = orders.find((o) => o.request_id === orderId);
+          if (matched) {
+            setDetailOrder(matched);
+            setIsDetailOpen(true);
+          }
+        }}
       />
     </Container>
   );

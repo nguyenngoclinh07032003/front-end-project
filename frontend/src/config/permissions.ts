@@ -23,6 +23,7 @@ export const PERMISSIONS = {
   REQUEST_READ_ASSIGNED: 'request.read.assigned',
   REQUEST_READ_ALL: 'request.read.all',
   REQUEST_MANAGE: 'request.manage',
+  REPORT_READ: 'report.read',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

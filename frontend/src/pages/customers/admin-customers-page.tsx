@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { useAuth } from '@/auth/context/auth-context';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import {
@@ -20,6 +21,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import {
+  ClipboardList,
   Lock,
   RefreshCw,
   Search,
@@ -78,6 +80,7 @@ function formatDateVN(dateStr: string | null | undefined): string {
 }
 
 export function AdminCustomersPage() {
+  const navigate = useNavigate();
   const {
     canReadCustomers,
     canCreateCustomer,
@@ -241,8 +244,32 @@ export function AdminCustomersPage() {
           </span>
         ),
       },
+      {
+        id: 'actions',
+        header: 'Lịch sử',
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div
+              className="flex items-center gap-1.5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-[11px] px-2 gap-1 text-primary hover:text-primary hover:bg-primary/10"
+                onClick={() => navigate(`/admin/orders?customer_id=${item.user_id}`)}
+                title="Xem danh sách đơn dịch vụ của khách này"
+              >
+                <ClipboardList className="size-3" />
+                Lịch sử dịch vụ
+              </Button>
+            </div>
+          );
+        },
+      },
     ],
-    [],
+    [navigate],
   );
 
   const tableData = useMemo(() => data?.items ?? [], [data?.items]);

@@ -2,20 +2,31 @@ import type { AxiosRequestConfig } from 'axios';
 import { z } from 'zod';
 import type {
   AcceptancePayload,
+  AcceptanceRecordItem,
   CancelRequestPayload,
   ConfirmPaymentPayload,
+  CreateAcceptanceRecordPayload,
   CreateHotlineRequestPayload,
+  CreateInvoicePayload,
+  FollowUpVisitResponse,
+  InvoiceRecordItem,
+  OfficeBillDetailResponse,
   OfficeListFilterParams,
   OfficeRequestItem,
   OfficeRequestListResponse,
+  RescheduleFollowUpPayload,
   ReworkPayload,
+  ScheduleFollowUpPayload,
   TechnicianCandidate,
+  UpdateAcceptanceRecordPayload,
+  UpdateInvoicePayload,
   WarrantyDecisionPayload,
 } from '../types/order.types';
 
 interface OrdersTransport {
   get<T>(url: string, config?: AxiosRequestConfig): Promise<T>;
   post<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T>;
+  patch<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T>;
 }
 
 type OrderResponse = OfficeRequestItem | { request: OfficeRequestItem };
@@ -39,8 +50,16 @@ export function createOfficeOrdersApi(http: OrdersTransport) {
         cleanParams.source = params.source;
       if (params.request_type && String(params.request_type) !== 'ALL')
         cleanParams.request_type = params.request_type;
+      if (params.customer_id)
+        cleanParams.customer_id = Number(params.customer_id);
       if (params.page && params.page >= 1) cleanParams.page = params.page;
       if (params.limit && params.limit >= 1) cleanParams.limit = params.limit;
+      if (params.sort && ['created_at', 'updated_at', 'preferred_time', 'request_code'].includes(params.sort)) {
+        cleanParams.sort = params.sort;
+      }
+      if (params.order && ['asc', 'desc'].includes(params.order)) {
+        cleanParams.order = params.order;
+      }
       return http.get<OfficeRequestListResponse>('/office/requests/all', {
         params: cleanParams,
         signal,
@@ -50,6 +69,10 @@ export function createOfficeOrdersApi(http: OrdersTransport) {
       unwrapOrder(
         await http.get<OrderResponse>(`/office/requests/${id}`, { signal }),
       ),
+    getBill: (id: number | string, signal?: AbortSignal) =>
+      http.get<OfficeBillDetailResponse>(`/office/requests/${id}/bill`, {
+        signal,
+      }),
     createHotline: async (payload: CreateHotlineRequestPayload) =>
       unwrapOrder(await http.post<OrderResponse>('/office/requests', payload)),
     cancel: (id: number | string, payload: CancelRequestPayload) =>
@@ -83,6 +106,62 @@ export function createOfficeOrdersApi(http: OrdersTransport) {
     warrantyDecision: (id: number | string, payload: WarrantyDecisionPayload) =>
       http.post<{ request_status: string }>(
         `/office/requests/${id}/warranty-decision`,
+        payload,
+      ),
+    // Acceptance Records (SUC-089 -> 091)
+    listAcceptanceRecords: (id: number | string, signal?: AbortSignal) =>
+      http.get<{ items: AcceptanceRecordItem[] }>(
+        `/office/requests/${id}/acceptance-records`,
+        { signal },
+      ),
+    createAcceptanceRecord: (
+      id: number | string,
+      payload: CreateAcceptanceRecordPayload,
+    ) =>
+      http.post<{ acceptance_record: AcceptanceRecordItem }>(
+        `/office/requests/${id}/acceptance-records`,
+        payload,
+      ),
+    updateAcceptanceRecord: (
+      id: number | string,
+      recordId: number | string,
+      payload: UpdateAcceptanceRecordPayload,
+    ) =>
+      http.patch<{ acceptance_record: AcceptanceRecordItem }>(
+        `/office/requests/${id}/acceptance-records/${recordId}`,
+        payload,
+      ),
+    // Invoices (SUC-092 -> 093)
+    listInvoices: (id: number | string, signal?: AbortSignal) =>
+      http.get<{ items: InvoiceRecordItem[] }>(
+        `/office/requests/${id}/invoices`,
+        { signal },
+      ),
+    createInvoice: (id: number | string, payload: CreateInvoicePayload) =>
+      http.post<{ invoice: InvoiceRecordItem }>(
+        `/office/requests/${id}/invoices`,
+        payload,
+      ),
+    updateInvoice: (
+      id: number | string,
+      invoiceId: number | string,
+      payload: UpdateInvoicePayload,
+    ) =>
+      http.patch<{ invoice: InvoiceRecordItem }>(
+        `/office/requests/${id}/invoices/${invoiceId}`,
+        payload,
+      ),
+    scheduleFollowUp: (id: number | string, payload: ScheduleFollowUpPayload) =>
+      http.post<FollowUpVisitResponse>(
+        `/office/requests/${id}/follow-up-visit`,
+        payload,
+      ),
+    rescheduleFollowUp: (
+      id: number | string,
+      payload: RescheduleFollowUpPayload,
+    ) =>
+      http.patch<FollowUpVisitResponse>(
+        `/office/requests/${id}/follow-up-visit`,
         payload,
       ),
     getUploadUrl: async (

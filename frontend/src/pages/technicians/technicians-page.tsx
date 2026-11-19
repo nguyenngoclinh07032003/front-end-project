@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,
+  ToolbarActions,
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
@@ -9,6 +10,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import { rankTechniciansForAppointment } from './utils/smart-recommender';
 import {
   useAppointments,
   useAssignTechnicianMutation,
@@ -25,7 +28,7 @@ import { TechnicianWorkloadList } from './components/technician-workload-list';
 import { isSpecialtyMatchingCategory } from '@/pages/users/utils/specialty-category-mapper';
 import { UnassignedAppointments } from './components/unassigned-appointments';
 import { Appointment, Technician } from './types/dispatch.types';
-import { ShieldAlert, Users, Wrench } from 'lucide-react';
+import { ShieldAlert, Users, Wrench, Zap } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
 import { PERMISSIONS } from '@/config/permissions';
 
@@ -46,6 +49,16 @@ export function TechniciansDispatchPage() {
 
   // Selected appointment for details or quick assign
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+
+  // Auto-dispatch state persisted in localStorage
+  const [isAutoDispatch, setIsAutoDispatch] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hrmss_auto_dispatch_enabled') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [isBatchAssigning, setIsBatchAssigning] = useState(false);
 
   const { can } = useAuth();
   const canReadUsers = can(PERMISSIONS.USER_READ_ALL);
@@ -124,6 +137,79 @@ export function TechniciansDispatchPage() {
     });
   }, [appointments, searchQuery]);
 
+  // Handler Toggle Auto Dispatch
+  const handleToggleAutoDispatch = (enabled: boolean) => {
+    setIsAutoDispatch(enabled);
+    try {
+      localStorage.setItem('hrmss_auto_dispatch_enabled', String(enabled));
+    } catch {
+      // Ignore localStorage errors
+    }
+    if (enabled) {
+      toast.success('Đã bật chế độ Tự động bắn đơn cho KTV', {
+        description: 'Hệ thống sẵn sàng tự động phân bổ KTV phù hợp nhất dựa trên chuyên môn, vị trí và lịch trống.',
+      });
+    } else {
+      toast.info('Đã tắt chế độ Tự động bắn đơn', {
+        description: 'Chuyển sang chế độ điều phối thủ công cho từng lịch hẹn.',
+      });
+    }
+  };
+
+  // Đếm danh sách đơn chưa gán trong ngày được chọn
+  const unassignedAppointments = useMemo(() => {
+    return appointments.filter(
+      (appt) => appt.status === 'UNASSIGNED' && appt.date === selectedDate,
+    );
+  }, [appointments, selectedDate]);
+
+  // Handler Chạy bắn đơn tự động hàng loạt cho các đơn chưa gán
+  const handleBatchAutoDispatch = async () => {
+    if (unassignedAppointments.length === 0) {
+      toast.info('Không có lịch hẹn nào chưa phân công trong ngày được chọn');
+      return;
+    }
+
+    setIsBatchAssigning(true);
+    let successCount = 0;
+    let failedCount = 0;
+
+    for (const appt of unassignedAppointments) {
+      const ranked = rankTechniciansForAppointment(technicians, appt, appointments);
+      const topMatch = ranked.find((r) => !r.hasErrorConflict);
+
+      if (topMatch) {
+        try {
+          await assignMutation.mutateAsync({
+            appointmentId: appt.id,
+            technicianId: topMatch.technician.id,
+            note: `Auto bắn đơn: Phù hợp chuyên môn, điểm đánh giá ${topMatch.technician.rating} sao`,
+          });
+          successCount++;
+        } catch (err) {
+          console.error(`Lỗi khi bắn đơn ${appt.requestCode}:`, err);
+          failedCount++;
+        }
+      } else {
+        failedCount++;
+      }
+    }
+
+    setIsBatchAssigning(false);
+    await Promise.all([refetchTechs(), refetchAppts()]);
+
+    if (successCount > 0) {
+      toast.success(`Đã tự động bắn thành công ${successCount} lịch hẹn cho KTV!`, {
+        description:
+          failedCount > 0
+            ? `Có ${failedCount} đơn không tìm được KTV khả dụng phù hợp.`
+            : undefined,
+      });
+    } else {
+      toast.error('Không tìm thấy KTV khả dụng không bị xung đột lịch để tự động bắn đơn.');
+    }
+  };
+
   // Handler Refresh
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -180,6 +266,31 @@ export function TechniciansDispatchPage() {
             Theo dõi kỹ thuật viên khả dụng, đo lường tải công việc, tự động phát hiện xung đột lịch và phân bổ dịch vụ.
           </ToolbarDescription>
         </ToolbarHeading>
+        <ToolbarActions>
+          <div
+            className={cn(
+              'flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all select-none',
+              isAutoDispatch
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                : 'bg-muted/40 border-border text-muted-foreground'
+            )}
+            title={
+              isAutoDispatch
+                ? 'Đang bật chế độ tự động bắn đơn cho KTV'
+                : 'Đang ở chế độ điều phối thủ công'
+            }
+          >
+            <span
+              className={cn(
+                'size-2 rounded-full shrink-0',
+                isAutoDispatch ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground'
+              )}
+            />
+            <span>
+              Chế độ điều phối: <strong>{isAutoDispatch ? 'Auto bắn đơn (ON)' : 'Thủ công (OFF)'}</strong>
+            </span>
+          </div>
+        </ToolbarActions>
       </Toolbar>
 
       {/* 2. KPI Metrics Bar */}
@@ -201,6 +312,12 @@ export function TechniciansDispatchPage() {
         onSearchChange={setSearchQuery}
         onRefresh={handleRefresh}
         isRefreshing={isRefreshing}
+        isAutoDispatch={isAutoDispatch}
+        onToggleAutoDispatch={handleToggleAutoDispatch}
+        onBatchAutoDispatch={handleBatchAutoDispatch}
+        isBatchAssigning={isBatchAssigning}
+        unassignedCount={unassignedAppointments.length}
+        canManage={canManageRequests}
       />
 
       {/* 4. Main Dispatch Workspace (Split-view 2 columns) */}

@@ -1,5 +1,6 @@
+import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Lock, Trash2, Unlock } from 'lucide-react';
+import { ClipboardList, Lock, Trash2, Unlock } from 'lucide-react';
 import { parseApiError } from '@/lib/api-error';
 import { queryKeys } from '@/lib/query-keys';
 import { usePermission } from '@/hooks/use-permission';
@@ -45,6 +46,7 @@ export function CustomerDetailsDialog({
   canUnlock?: boolean;
   canDelete?: boolean;
 }) {
+  const navigate = useNavigate();
   const { canReadCustomers } = usePermission();
   const detail = useQuery({
     queryKey: queryKeys.customers.detail(id),
@@ -157,6 +159,20 @@ export function CustomerDetailsDialog({
           )}
         </SheetBody>
         <SheetFooter className="mt-auto border-t border-border p-6 pt-3 flex flex-wrap gap-2 justify-start sm:justify-start">
+          {account && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs h-8 gap-1.5 text-primary border-primary/30 hover:bg-primary/10"
+              onClick={() => {
+                navigate(`/admin/orders?customer_id=${account.user_id}`);
+                onClose();
+              }}
+            >
+              <ClipboardList className="size-3.5" /> Lịch sử dịch vụ
+            </Button>
+          )}
+
           {account && onToggleStatus && (
             account.account_status === 'ACTIVE' && canLock ? (
               <Button

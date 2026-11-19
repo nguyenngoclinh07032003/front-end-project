@@ -31,7 +31,11 @@ import { RolesPage } from '@/pages/roles';
 import { SalaryConfigPage } from '@/pages/salaries';
 import { ServicesPage } from '@/pages/services/services-page';
 import { TechniciansDispatchPage } from '@/pages/technicians';
+import { TeamSchedulePage } from '@/pages/schedule';
 import { OrdersPage } from '@/pages/orders/orders-page';
+import { ReportsPage } from '@/pages/reports';
+import { ActivityLogsPage } from '@/pages/activity-logs';
+import { HandoversPage } from '@/pages/handovers';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
 import { Navigate, Route, Routes } from 'react-router';
@@ -158,14 +162,19 @@ export function AppRoutingSetup() {
               }
             />
             <Route
+              path="/admin/activity-logs"
+              element={
+                <RequirePermission code={PERMISSIONS.ACCOUNT_READ}>
+                  <ActivityLogsPage />
+                </RequirePermission>
+              }
+            />
+            <Route path="/activity-logs" element={<Navigate to="/admin/activity-logs" replace />} />
+            <Route path="/admin/logs" element={<Navigate to="/admin/activity-logs" replace />} />
+            <Route
               path="/admin/technicians"
               element={
-                <RequirePermission
-                  anyOf={[
-                    PERMISSIONS.REQUEST_MANAGE,
-                    PERMISSIONS.USER_READ_ALL,
-                  ]}
-                >
+                <RequirePermission code={PERMISSIONS.REQUEST_MANAGE}>
                   <TechniciansDispatchPage />
                 </RequirePermission>
               }
@@ -174,11 +183,28 @@ export function AppRoutingSetup() {
               path="/technicians"
               element={<Navigate to="/admin/technicians" replace />}
             />
-            {/* ORDERS MANAGEMENT (QUẢN LÝ ĐƠN DỊCH VỤ - SUC-022 -> SUC-026) */}
+            {/* TEAM SCHEDULE & SHIFTS (LỊCH ĐỘI THỢ & CA TRỰC - SUC-038) */}
+            <Route
+              path="/admin/schedule"
+              element={
+                <RequirePermission
+                  anyOf={[
+                    PERMISSIONS.REQUEST_READ_ALL,
+                    PERMISSIONS.REQUEST_MANAGE,
+                  ]}
+                >
+                  <TeamSchedulePage />
+                </RequirePermission>
+              }
+            />
+            <Route path="/schedule" element={<Navigate to="/admin/schedule" replace />} />
+            <Route path="/admin/shifts" element={<Navigate to="/admin/schedule" replace />} />
+            <Route path="/shifts" element={<Navigate to="/admin/schedule" replace />} />
+            {/* ORDERS MANAGEMENT (QUẢN LÝ ĐƠN DỊCH VỤ - SUC-022 -> SUC-026 - CHỈ DÀNH CHO OFFICE STAFF) */}
             <Route
               path="/admin/orders"
               element={
-                <RequirePermission code={PERMISSIONS.REQUEST_MANAGE}>
+                <RequirePermission code={PERMISSIONS.REQUEST_READ_ALL}>
                   <OrdersPage />
                 </RequirePermission>
               }
@@ -204,6 +230,30 @@ export function AppRoutingSetup() {
             <Route path="/yeu-cau-dich-vu" element={<Navigate to="/admin/orders" replace />} />
             <Route path="/admin/don-hang" element={<Navigate to="/admin/orders" replace />} />
             <Route path="/don-hang" element={<Navigate to="/admin/orders" replace />} />
+
+            {/* REPORTS (BÁO CÁO VẬN HÀNH MANAGER) */}
+            <Route
+              path="/admin/reports"
+              element={
+                <RequirePermission code={PERMISSIONS.REPORT_READ}>
+                  <ReportsPage />
+                </RequirePermission>
+              }
+            />
+            <Route path="/reports" element={<Navigate to="/admin/reports" replace />} />
+            <Route path="/admin/reports/summary" element={<Navigate to="/admin/reports" replace />} />
+
+            {/* CASH HANDOVERS (BÀN GIAO TIỀN MẶT THỢ THU - RP3 UC-10 - CHỈ DÀNH CHO OFFICE STAFF) */}
+            <Route
+              path="/admin/handovers"
+              element={
+                <RequirePermission code={PERMISSIONS.REQUEST_READ_ALL}>
+                  <HandoversPage />
+                </RequirePermission>
+              }
+            />
+            <Route path="/handovers" element={<Navigate to="/admin/handovers" replace />} />
+            <Route path="/admin/cash-handovers" element={<Navigate to="/admin/handovers" replace />} />
 
             {/* SHOP CUSTOMERS (KHÁCH HÀNG CỬA HÀNG) */}
             <Route path="/customers" element={<ShopCustomersPage />} />

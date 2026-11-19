@@ -689,8 +689,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                       disabled={isSubmitting}
                     />
                     <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                      Thay đổi email sẽ thay đổi tài khoản đăng nhập của nhân
-                      viên.
+                      Lưu ý: Đổi email sẽ đặt lại email_verified = false (tài khoản cần xác thực lại email mới để sử dụng).
                     </p>
                     {fieldErrors.email && (
                       <span className="text-[11px] text-destructive">

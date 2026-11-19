@@ -1,0 +1,585 @@
+import { useState, useMemo } from 'react';
+import { Container } from '@/components/common/container';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import {
+  BarChart3,
+  Calendar,
+  TrendingUp,
+  Users,
+  Clock,
+  AlertCircle,
+  CheckCircle2,
+  XCircle,
+  RefreshCw,
+  Search,
+  ExternalLink,
+} from 'lucide-react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+  CartesianGrid,
+} from 'recharts';
+import {
+  useReportsSummary,
+  useReportsTechnicians,
+  useReportsJobs,
+} from './api/reports.api';
+import { OrderDetailDialog } from '@/pages/orders/components/order-detail-dialog';
+import { officeOrdersApi } from '@/pages/orders/api/orders.api';
+import type { OfficeRequestItem } from '@/pages/orders/types/order.types';
+
+function formatDateInput(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function ReportsPage() {
+  // Default: 30 days ago to today
+  const defaultTo = useMemo(() => formatDateInput(new Date()), []);
+  const defaultFrom = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return formatDateInput(d);
+  }, []);
+
+  const [from, setFrom] = useState(defaultFrom);
+  const [to, setTo] = useState(defaultTo);
+  const [activeTab, setActiveTab] = useState('summary');
+  const [jobView, setJobView] = useState<'OPEN' | 'PENDING' | 'OVERDUE' | 'FOLLOW_UP'>('OPEN');
+  const [jobPage, setJobPage] = useState(1);
+
+  // Detail dialog state
+  const [detailOrder, setDetailOrder] = useState<OfficeRequestItem | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null);
+
+  // Validate range <= 366 days
+  const rangeError = useMemo(() => {
+    if (!from || !to) return 'Vui lòng chọn đầy đủ ngày bắt đầu và kết thúc';
+    const startDate = new Date(from);
+    const endDate = new Date(to);
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+      return 'Định dạng ngày không hợp lệ (YYYY-MM-DD)';
+    }
+    if (startDate > endDate) {
+      return 'Ngày bắt đầu không được lớn hơn ngày kết thúc';
+    }
+    const diffDays = Math.ceil(
+      Math.abs(endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24),
+    );
+    if (diffDays > 366) {
+      return 'Khoảng thời gian báo cáo không được vượt quá 366 ngày';
+    }
+    return null;
+  }, [from, to]);
+
+  const isValidRange = !rangeError;
+
+  // Queries
+  const summaryQuery = useReportsSummary(from, to, isValidRange && activeTab === 'summary');
+  const techQuery = useReportsTechnicians(from, to, isValidRange && activeTab === 'technicians');
+  const jobsQuery = useReportsJobs(
+    { view: jobView, page: jobPage, limit: 15 },
+    activeTab === 'jobs',
+  );
+
+  const handleOpenDetail = async (requestId: number) => {
+    try {
+      setLoadingDetailId(requestId);
+      const order = await officeOrdersApi.detail(requestId);
+      setDetailOrder(order);
+      setDetailOpen(true);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingDetailId(null);
+    }
+  };
+
+  const setPreset = (days: number) => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - days);
+    setTo(formatDateInput(end));
+    setFrom(formatDateInput(start));
+  };
+
+  const chartData = (summaryQuery.data?.daily || []).map((d) => {
+    const parts = d.date.split('-');
+    const label = parts.length === 3 ? `${parts[2]}/${parts[1]}` : d.date;
+    return {
+      date: label,
+      'Tạo mới': d.created ?? 0,
+      'Hoàn thành': d.completed ?? 0,
+      'Hủy': d.cancelled ?? 0,
+    };
+  });
+
+  return (
+    <Container width="fluid" className="flex flex-col gap-5 py-5">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-2 border-b border-border/60">
+        <div>
+          <div className="flex items-center gap-2">
+            <BarChart3 className="size-5 text-primary" />
+            <h1 className="text-xl font-bold text-foreground">
+              Báo Cáo Vận Hành Quản Lý (Manager)
+            </h1>
+          </div>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Theo dõi sản lượng đơn dịch vụ, hiệu suất kỹ thuật viên và trạng thái vận hành theo kỳ
+          </p>
+        </div>
+
+        {/* Date Filter Bar */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 bg-card border border-border rounded-lg p-1 text-xs">
+            <Calendar className="size-3.5 text-muted-foreground ml-1.5" />
+            <Input
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              className="h-7 w-32 border-0 bg-transparent text-xs p-1 focus-visible:ring-0"
+            />
+            <span className="text-muted-foreground font-mono">→</span>
+            <Input
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              className="h-7 w-32 border-0 bg-transparent text-xs p-1 focus-visible:ring-0"
+            />
+          </div>
+
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPreset(7)}
+              className="h-8 text-[11px] px-2.5"
+            >
+              7 ngày
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPreset(30)}
+              className="h-8 text-[11px] px-2.5"
+            >
+              30 ngày
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                summaryQuery.refetch();
+                techQuery.refetch();
+                jobsQuery.refetch();
+              }}
+              className="h-8 text-xs gap-1"
+            >
+              <RefreshCw className="size-3" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Date Validation Alert */}
+      {rangeError && (
+        <div className="p-3 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
+          <AlertCircle className="size-4 shrink-0" />
+          <span>{rangeError}</span>
+        </div>
+      )}
+
+      {/* Main Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <TabsList className="bg-muted/60 p-1">
+          <TabsTrigger value="summary" className="text-xs gap-1.5">
+            <TrendingUp className="size-3.5" />
+            Tổng quan Vận hành
+          </TabsTrigger>
+          <TabsTrigger value="technicians" className="text-xs gap-1.5">
+            <Users className="size-3.5" />
+            Năng suất Thợ
+          </TabsTrigger>
+          <TabsTrigger value="jobs" className="text-xs gap-1.5">
+            <Clock className="size-3.5" />
+            Giám sát Công việc (4 Views)
+          </TabsTrigger>
+        </TabsList>
+
+        {/* TAB 1: SUMMARY */}
+        <TabsContent value="summary" className="space-y-4">
+          {summaryQuery.isLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-24 rounded-xl" />
+              ))}
+            </div>
+          ) : summaryQuery.data ? (
+            <>
+              {/* KPI Cards */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <Card className="border border-border/80">
+                  <CardContent className="p-4 space-y-1">
+                    <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <TrendingUp className="size-3.5 text-primary" />
+                      Tổng đơn tạo trong kỳ
+                    </span>
+                    <div className="text-2xl font-bold font-mono text-foreground">
+                      {summaryQuery.data.overview.total_created}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border border-border/80">
+                  <CardContent className="p-4 space-y-1">
+                    <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <CheckCircle2 className="size-3.5 text-emerald-500" />
+                      Hoàn thành nghiệm thu
+                    </span>
+                    <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                      {summaryQuery.data.overview.total_completed}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border border-border/80">
+                  <CardContent className="p-4 space-y-1">
+                    <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <XCircle className="size-3.5 text-destructive" />
+                      Đơn hủy trong kỳ
+                    </span>
+                    <div className="text-2xl font-bold font-mono text-destructive">
+                      {summaryQuery.data.overview.total_cancelled}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border border-border/80">
+                  <CardContent className="p-4 space-y-1">
+                    <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <BarChart3 className="size-3.5 text-amber-500" />
+                      Tỷ lệ hoàn thành
+                    </span>
+                    <div className="text-2xl font-bold font-mono text-foreground">
+                      {summaryQuery.data.overview.total_created > 0
+                        ? `${Math.round(
+                            (summaryQuery.data.overview.total_completed /
+                              summaryQuery.data.overview.total_created) *
+                              100,
+                          )}%`
+                        : '100%'}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Chart & Breakdowns */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <Card className="lg:col-span-8 border border-border/80">
+                  <CardHeader className="p-4 pb-2">
+                    <CardTitle className="text-sm font-semibold">
+                      Diễn biến sản lượng hàng ngày ({summaryQuery.data.period.from} → {summaryQuery.data.period.to})
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-4">
+                    <div className="h-72 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                          <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" vertical={false} />
+                          <XAxis dataKey="date" tickLine={false} tick={{ fontSize: 11 }} />
+                          <YAxis allowDecimals={false} tickLine={false} tick={{ fontSize: 11 }} />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: 'hsl(var(--card))',
+                              borderColor: 'hsl(var(--border))',
+                              borderRadius: '8px',
+                              fontSize: '12px',
+                            }}
+                          />
+                          <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+                          <Bar dataKey="Tạo mới" fill="#0284c7" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="Hoàn thành" fill="#10b981" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="Hủy" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <div className="lg:col-span-4 space-y-4">
+                  {/* By Type */}
+                  <Card className="border border-border/80">
+                    <CardHeader className="p-3.5 pb-2">
+                      <CardTitle className="text-xs font-semibold">Theo Loại Yêu Cầu</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-3.5 pt-0 space-y-2">
+                      {summaryQuery.data.by_type &&
+                        Object.entries(summaryQuery.data.by_type).map(([k, v]) => (
+                          <div key={k} className="flex items-center justify-between text-xs">
+                            <span className="text-muted-foreground">{k}</span>
+                            <span className="font-mono font-bold text-foreground">{v}</span>
+                          </div>
+                        ))}
+                    </CardContent>
+                  </Card>
+
+                  {/* By Source */}
+                  <Card className="border border-border/80">
+                    <CardHeader className="p-3.5 pb-2">
+                      <CardTitle className="text-xs font-semibold">Theo Kênh Tiếp Nhận</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-3.5 pt-0 space-y-2">
+                      {summaryQuery.data.by_source &&
+                        Object.entries(summaryQuery.data.by_source).map(([k, v]) => (
+                          <div key={k} className="flex items-center justify-between text-xs">
+                            <span className="text-muted-foreground">{k}</span>
+                            <span className="font-mono font-bold text-foreground">{v}</span>
+                          </div>
+                        ))}
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-muted-foreground text-center py-8">
+              Không có dữ liệu báo cáo cho khoảng thời gian này.
+            </p>
+          )}
+        </TabsContent>
+
+        {/* TAB 2: TECHNICIANS */}
+        <TabsContent value="technicians" className="space-y-4">
+          <Card className="border border-border/80">
+            <CardHeader className="p-4 pb-2">
+              <CardTitle className="text-sm font-semibold">
+                Năng suất & Khối lượng Công việc Kỹ thuật viên
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Tổng hợp số đơn hoàn thành, số việc đang nhận và tỷ lệ đúng hạn của từng thợ trong kỳ
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              {techQuery.isLoading ? (
+                <div className="p-4 space-y-2">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Skeleton key={i} className="h-10 w-full" />
+                  ))}
+                </div>
+              ) : (techQuery.data || []).length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-8">
+                  Không tìm thấy dữ liệu kỹ thuật viên.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/30 text-muted-foreground text-[11px]">
+                        <th className="py-2.5 px-4 text-left font-semibold">Kỹ thuật viên</th>
+                        <th className="py-2.5 px-4 text-left font-semibold">Số điện thoại</th>
+                        <th className="py-2.5 px-4 text-right font-semibold">Đã hoàn thành</th>
+                        <th className="py-2.5 px-4 text-right font-semibold">Đang phụ trách</th>
+                        <th className="py-2.5 px-4 text-right font-semibold">Tỷ lệ đúng hạn</th>
+                        <th className="py-2.5 px-4 text-right font-semibold">Đánh giá TB</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/60">
+                      {(techQuery.data || []).map((t) => (
+                        <tr key={t.technician_id} className="hover:bg-muted/20">
+                          <td className="py-2.5 px-4">
+                            <div className="font-semibold text-foreground">{t.full_name}</div>
+                            {t.technician_code && (
+                              <span className="text-[10px] text-muted-foreground font-mono">
+                                {t.technician_code}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4 font-mono text-muted-foreground">
+                            {t.phone || '—'}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-emerald-600">
+                            {t.completed_jobs}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-primary">
+                            {t.active_jobs}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono">
+                            {t.on_time_rate !== undefined ? `${Math.round(t.on_time_rate * 100)}%` : '—'}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono">
+                            {t.avg_rating !== undefined ? `⭐ ${t.avg_rating.toFixed(1)}` : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TAB 3: JOBS VIEW */}
+        <TabsContent value="jobs" className="space-y-4">
+          <Card className="border border-border/80">
+            <CardHeader className="p-4 pb-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-sm font-semibold">
+                    Giám sát Công việc Vận hành theo View
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Kiểm tra các công việc đang mở, chờ xử lý, quá giờ hẹn hoặc cần tái khám theo dõi
+                  </CardDescription>
+                </div>
+
+                {/* Sub View Buttons */}
+                <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-lg">
+                  {(['OPEN', 'PENDING', 'OVERDUE', 'FOLLOW_UP'] as const).map((v) => (
+                    <Button
+                      key={v}
+                      size="sm"
+                      variant={jobView === v ? 'default' : 'ghost'}
+                      onClick={() => {
+                        setJobView(v);
+                        setJobPage(1);
+                      }}
+                      className="h-7 text-xs px-2.5"
+                    >
+                      {v === 'OPEN' && 'Đang mở (OPEN)'}
+                      {v === 'PENDING' && 'Chờ xử lý (PENDING)'}
+                      {v === 'OVERDUE' && 'Quá hạn (OVERDUE)'}
+                      {v === 'FOLLOW_UP' && 'Tái khám (FOLLOW_UP)'}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-0">
+              {jobsQuery.isLoading ? (
+                <div className="p-4 space-y-2">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <Skeleton key={i} className="h-10 w-full" />
+                  ))}
+                </div>
+              ) : (jobsQuery.data?.items || []).length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-8">
+                  Không có công việc nào trong danh mục này.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/30 text-muted-foreground text-[11px]">
+                        <th className="py-2.5 px-4 text-left font-semibold">Mã đơn</th>
+                        <th className="py-2.5 px-4 text-left font-semibold">Khách hàng</th>
+                        <th className="py-2.5 px-4 text-left font-semibold">Dịch vụ</th>
+                        <th className="py-2.5 px-4 text-left font-semibold">Thợ phụ trách</th>
+                        <th className="py-2.5 px-4 text-left font-semibold">Hẹn lúc</th>
+                        {jobView === 'OVERDUE' && (
+                          <th className="py-2.5 px-4 text-right font-semibold text-destructive">
+                            Quá giờ (phút)
+                          </th>
+                        )}
+                        <th className="py-2.5 px-4 text-center font-semibold">Trạng thái</th>
+                        <th className="py-2.5 px-4 text-right font-semibold">Chi tiết</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/60">
+                      {jobsQuery.data?.items.map((job) => (
+                        <tr key={job.request_id} className="hover:bg-muted/20">
+                          <td className="py-2.5 px-4 font-mono font-bold text-foreground">
+                            {job.request_code || `#${job.request_id}`}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <div className="font-semibold text-foreground">{job.customer_name}</div>
+                            {job.customer_phone && (
+                              <span className="text-[10px] text-muted-foreground font-mono">
+                                {job.customer_phone}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4 text-muted-foreground">
+                            {job.service_name || '—'}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            {job.technician_name ? (
+                              <span className="font-medium text-foreground">{job.technician_name}</span>
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground italic">Chưa phân công</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4 font-mono text-[11px] text-muted-foreground">
+                            {job.preferred_time
+                              ? new Date(job.preferred_time).toLocaleString('vi-VN')
+                              : 'Linh hoạt'}
+                          </td>
+                          {jobView === 'OVERDUE' && (
+                            <td className="py-2.5 px-4 text-right font-mono font-bold text-destructive">
+                              +{job.overdue_minutes ?? 0}m
+                            </td>
+                          )}
+                          <td className="py-2.5 px-4 text-center">
+                            <Badge variant="outline" className="text-[10px]">
+                              {job.request_status}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={loadingDetailId === job.request_id}
+                              onClick={() => handleOpenDetail(job.request_id)}
+                              className="h-7 text-xs gap-1"
+                            >
+                              <ExternalLink className="size-3" />
+                              Xem
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Order Detail Modal */}
+      {detailOrder && (
+        <OrderDetailDialog
+          order={detailOrder}
+          open={detailOpen}
+          onOpenChange={setDetailOpen}
+          onOpenCancel={() => {}}
+          onOpenPayment={() => {}}
+          onOpenAcceptance={() => {}}
+          onOpenRework={() => {}}
+        />
+      )}
+    </Container>
+  );
+}
