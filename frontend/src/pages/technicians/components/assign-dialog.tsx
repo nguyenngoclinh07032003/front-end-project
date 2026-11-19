@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Bell,
   Check,
   Clock,
@@ -23,21 +24,17 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Appointment,
-  Technician,
-} from '../types/dispatch.types';
+import { Appointment } from '../types/dispatch.types';
 import { CategoryIcon } from '@/pages/services/category-icon';
-import { rankTechniciansForAppointment } from '../utils/smart-recommender';
-import { ConflictWarningBadge } from './conflict-warning-badge';
 import { parseApiError } from '@/lib/api-error';
+import { useCandidateList } from '../api/dispatch.queries';
+import { Candidate } from '@/schemas/dispatch.schemas';
+import { formatDispatchReason } from '../labels';
 
 interface AssignDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   appointment: Appointment | null;
-  technicians: Technician[];
-  allAppointments: Appointment[];
   onConfirmAssign: (params: {
     appointmentId: string;
     technicianId: string;
@@ -51,37 +48,39 @@ export function AssignDialog({
   open,
   onOpenChange,
   appointment,
-  technicians,
-  allAppointments,
   onConfirmAssign,
   isLoading = false,
 }: AssignDialogProps) {
-  const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
+  const [selectedTechId, setSelectedTechId] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [sendNotification, setSendNotification] = useState(false);
 
-  // Rank technicians using smart recommender
-  const rankedTechnicians = useMemo(() => {
-    if (!appointment) return [];
-    return rankTechniciansForAppointment(technicians, appointment, allAppointments);
-  }, [technicians, appointment, allAppointments]);
+  // Lấy danh sách ứng viên đã được backend tính điểm và xếp hạng
+  const {
+    data: candidates = [],
+    isLoading: isLoadingCandidates,
+    isError: isCandidatesError,
+    refetch: refetchCandidates,
+  } = useCandidateList(open && appointment ? appointment.id : null);
 
-  // Set default selection to best match if available
-  useMemo(() => {
-    if (rankedTechnicians.length > 0 && !selectedTechId) {
-      const best = rankedTechnicians.find((r) => r.isBestMatch && !r.hasErrorConflict);
-      if (best) {
-        setSelectedTechId(best.technician.id);
+  // Tự động chọn ứng viên đủ điều kiện đầu tiên (điểm cao nhất hoặc khách chỉ định)
+  useEffect(() => {
+    if (open && candidates.length > 0) {
+      const firstEligible = candidates.find((c) => c.eligible);
+      if (firstEligible) {
+        setSelectedTechId(firstEligible.technician_id);
       } else {
-        const firstAvailable = rankedTechnicians.find((r) => !r.hasErrorConflict);
-        if (firstAvailable) setSelectedTechId(firstAvailable.technician.id);
+        setSelectedTechId(null);
       }
+    } else if (!open) {
+      setSelectedTechId(null);
+      setNote('');
     }
-  }, [rankedTechnicians, selectedTechId]);
+  }, [open, candidates]);
 
   if (!appointment) return null;
 
-  const selectedRank = rankedTechnicians.find((r) => r.technician.id === selectedTechId);
+  const selectedCandidate = candidates.find((c) => c.technician_id === selectedTechId);
 
   const handleSubmit = async () => {
     if (!selectedTechId) {
@@ -89,25 +88,34 @@ export function AssignDialog({
       return;
     }
 
-    if (selectedRank?.hasErrorConflict) {
-      toast.error('Không thể phân công cho KTV đang có xung đột lịch nghiêm trọng.');
+    if (selectedCandidate && !selectedCandidate.eligible) {
+      const reasonsText = selectedCandidate.reasons
+        .map((r) => formatDispatchReason(r))
+        .join(', ');
+      toast.error(
+        `Không thể phân công: Kỹ thuật viên không đủ điều kiện (${reasonsText || 'Lý do hệ thống'}).`,
+      );
       return;
     }
 
     try {
       await onConfirmAssign({
         appointmentId: appointment.id,
-        technicianId: selectedTechId,
+        technicianId: String(selectedTechId),
         note: note.trim() || undefined,
         sendNotification,
       });
+      const techName =
+        selectedCandidate?.full_name ||
+        selectedCandidate?.technician_name ||
+        `KTV #${selectedTechId}`;
       toast.success(
-        `Đã phân công đơn ${appointment.requestCode} cho KTV ${selectedRank?.technician.name}!`,
+        `Đã phân công đơn ${appointment.requestCode} cho KTV ${techName}!`,
       );
       onOpenChange(false);
       setSelectedTechId(null);
       setNote('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       const apiErr = parseApiError(err);
       toast.error(apiErr.message || 'Có lỗi xảy ra khi phân công KTV.');
     }
@@ -122,12 +130,12 @@ export function AssignDialog({
             Phân công Kỹ thuật viên
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Hệ thống tự động chấm điểm và kiểm tra xung đột lịch để gợi ý KTV phù hợp nhất.
+            Hệ thống backend đã xếp hạng danh sách thợ phù hợp nhất dựa trên chuyên môn, khoảng cách và lịch trống.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {/* Appointment Target Summary */}
+          {/* Thông tin tóm tắt lịch hẹn */}
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-mono font-bold text-xs text-primary">
@@ -161,113 +169,154 @@ export function AssignDialog({
             </div>
           </div>
 
-          {/* Technicians Selection List */}
+          {/* Danh sách ứng viên thợ từ Backend */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold">
-                Chọn Kỹ thuật viên ({rankedTechnicians.length} KTV trong đội)
+                Danh sách Kỹ thuật viên ứng viên ({candidates.length})
               </Label>
               <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                 <Sparkles className="size-3 text-amber-500" />
-                Xếp hạng theo độ phù hợp
+                Xếp hạng bởi Backend
               </span>
             </div>
 
-            <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
-              {rankedTechnicians.map((item) => {
-                const tech = item.technician;
-                const isSelected = selectedTechId === tech.id;
-                const isError = item.hasErrorConflict;
+            {isLoadingCandidates ? (
+              <div className="flex flex-col items-center justify-center py-10 text-xs text-muted-foreground gap-2 border rounded-lg border-dashed">
+                <Loader2 className="size-5 animate-spin text-primary" />
+                <span>Đang tải danh sách KTV ứng viên tối ưu từ máy chủ...</span>
+              </div>
+            ) : isCandidatesError ? (
+              <div className="p-4 rounded-lg border border-destructive/30 bg-destructive/5 text-center text-xs space-y-2">
+                <p className="text-destructive font-medium">
+                  Không thể tải danh sách ứng viên từ hệ thống.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => refetchCandidates()}
+                  className="h-7 text-xs"
+                >
+                  Thử lại
+                </Button>
+              </div>
+            ) : candidates.length === 0 ? (
+              <div className="p-6 text-center border border-dashed rounded-lg text-xs text-muted-foreground">
+                Không tìm thấy kỹ thuật viên phù hợp khả dụng.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                {candidates.map((cand: Candidate, idx: number) => {
+                  const isSelected = selectedTechId === cand.technician_id;
+                  const isEligible = cand.eligible;
+                  const techName =
+                    cand.full_name || cand.technician_name || `KTV #${cand.technician_id}`;
+                  const techCode = cand.employee_code || cand.technician_code || '';
 
-                return (
-                  <div
-                    key={tech.id}
-                    onClick={() => {
-                      if (!isError) setSelectedTechId(tech.id);
-                    }}
-                    className={`rounded-lg border p-3 transition-all cursor-pointer text-xs space-y-2 ${
-                      isSelected
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                        : isError
-                        ? 'border-destructive/30 bg-destructive/5 opacity-80 cursor-not-allowed'
-                        : 'border-border/70 hover:border-primary/40 bg-card'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <div
-                          className={`size-4 rounded-full border flex items-center justify-center shrink-0 ${
-                            isSelected
-                              ? 'border-primary bg-primary text-primary-foreground'
-                              : 'border-muted-foreground/40'
-                          }`}
-                        >
-                          {isSelected && <Check className="size-2.5 stroke-3" />}
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                            <span>{tech.name}</span>
-                            <span className="text-muted-foreground text-[11px] font-mono">
-                              ({tech.employeeCode})
-                            </span>
-                            {item.isBestMatch && (
-                              <Badge className="bg-amber-500 hover:bg-amber-500 text-white text-[10px] py-0 px-1.5 gap-0.5 font-semibold">
-                                <Sparkles className="size-2.5" />
-                                Khuyên dùng
-                              </Badge>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="size-2.5 text-primary" />
-                              {tech.currentLocation.district}
-                            </span>
-                            <span>•</span>
-                            <span className="flex items-center gap-1">
-                              <Star className="size-2.5 fill-amber-500 text-amber-500" />
-                              {tech.rating}
-                            </span>
-                            <span>•</span>
-                            <span>
-                              Đã nhận {tech.assignedJobsCount}/{tech.maxDailyCapacity} đơn
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Conflict Badge if any */}
-                      <ConflictWarningBadge conflicts={item.conflicts} />
-                    </div>
-
-                    {/* Match Reasons / Specialties */}
-                    {item.matchReasons.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1 pl-6">
-                        {item.matchReasons.map((r, i) => (
-                          <span
-                            key={i}
-                            className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded font-medium"
+                  return (
+                    <div
+                      key={cand.technician_id}
+                      onClick={() => {
+                        if (isEligible) {
+                          setSelectedTechId(cand.technician_id);
+                        }
+                      }}
+                      className={`rounded-lg border p-3 transition-all text-xs space-y-2 ${
+                        isSelected
+                          ? 'border-primary bg-primary/5 ring-1 ring-primary cursor-pointer'
+                          : !isEligible
+                          ? 'border-destructive/30 bg-destructive/[0.03] opacity-75 cursor-not-allowed'
+                          : 'border-border/70 hover:border-primary/40 bg-card cursor-pointer'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`size-4 rounded-full border flex items-center justify-center shrink-0 ${
+                              isSelected
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-muted-foreground/40'
+                            }`}
                           >
-                            ✓ {r}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                            {isSelected && <Check className="size-2.5 stroke-3" />}
+                          </div>
 
-                    {/* Conflict Alert Details */}
-                    {item.conflicts.length > 0 && isSelected && (
-                      <div className="pl-6 pt-1">
-                        <ConflictWarningBadge conflicts={item.conflicts} showDetails />
+                          <div>
+                            <div className="flex items-center gap-1.5 font-semibold text-foreground flex-wrap">
+                              <span>{techName}</span>
+                              {techCode && (
+                                <span className="text-muted-foreground text-[11px] font-mono">
+                                  ({techCode})
+                                </span>
+                              )}
+                              {cand.preferred && (
+                                <Badge className="bg-purple-600 hover:bg-purple-600 text-white text-[10px] py-0 px-1.5 font-semibold">
+                                  Khách chỉ định
+                                </Badge>
+                              )}
+                              {idx === 0 && isEligible && (
+                                <Badge className="bg-amber-500 hover:bg-amber-500 text-white text-[10px] py-0 px-1.5 gap-0.5 font-semibold">
+                                  <Sparkles className="size-2.5" />
+                                  Khuyên dùng ({cand.score.toFixed(1)} đ)
+                                </Badge>
+                              )}
+                              {!isEligible && (
+                                <Badge
+                                  variant="outline"
+                                  className="border-destructive/40 text-destructive bg-destructive/10 text-[10px] py-0 px-1.5"
+                                >
+                                  Không đủ điều kiện
+                                </Badge>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5 flex-wrap">
+                              {cand.distance_m != null && (
+                                <span className="flex items-center gap-1">
+                                  <MapPin className="size-2.5 text-primary" />
+                                  ~{Math.round(cand.distance_m)}m
+                                </span>
+                              )}
+                              {cand.rating_average != null && (
+                                <>
+                                  <span>•</span>
+                                  <span className="flex items-center gap-1">
+                                    <Star className="size-2.5 fill-amber-500 text-amber-500" />
+                                    {cand.rating_average.toFixed(1)}
+                                  </span>
+                                </>
+                              )}
+                              <span>•</span>
+                              <span>Đang làm: {cand.active_jobs} đơn</span>
+                            </div>
+                          </div>
+                        </div>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+
+                      {/* Lý do không đủ điều kiện (nếu có) */}
+                      {!isEligible && cand.reasons.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1 pl-6 pt-1 border-t border-destructive/20">
+                          <AlertTriangle className="size-3 text-destructive shrink-0" />
+                          <span className="text-[11px] text-destructive font-medium">Lý do:</span>
+                          {cand.reasons.map((r, i) => (
+                            <span
+                              key={i}
+                              className="text-[10px] bg-destructive/15 text-destructive px-1.5 py-0.5 rounded font-medium"
+                            >
+                              {formatDispatchReason(r)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Note Input */}
+          {/* Ghi chú điều phối */}
           <div className="space-y-1.5">
             <Label htmlFor="assign-note" className="text-xs">
               Ghi chú điều phối (tùy chọn)
@@ -281,7 +330,7 @@ export function AssignDialog({
             />
           </div>
 
-          {/* Auto Notification Option */}
+          {/* Tùy chọn thông báo */}
           <div className="flex items-center space-x-2 rounded-lg border border-border/60 bg-muted/20 p-2.5">
             <Checkbox
               id="notify-tech"
@@ -313,7 +362,7 @@ export function AssignDialog({
             type="button"
             size="sm"
             onClick={handleSubmit}
-            disabled={!selectedTechId || isLoading || selectedRank?.hasErrorConflict}
+            disabled={!selectedTechId || isLoading || (selectedCandidate && !selectedCandidate.eligible)}
             className="gap-1.5"
           >
             {isLoading && <Loader2 className="size-3.5 animate-spin" />}
@@ -324,4 +373,3 @@ export function AssignDialog({
     </Dialog>
   );
 }
-

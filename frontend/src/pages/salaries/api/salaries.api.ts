@@ -1,4 +1,6 @@
-import { hrmss } from '@/lib/axios.config';
+import { AxiosError } from 'axios';
+import { api, hrmss } from '@/lib/axios.config';
+import type { SalaryUser } from '../common/types';
 import type {
   AllowanceCurrentRow,
   AllowanceItem,
@@ -29,23 +31,114 @@ const toCurrentQuery = ({ asOf, includeInactive }: CurrentConfigParams) => ({
   includeInactive: includeInactive ? 'true' : 'false',
 });
 
+interface FallbackUserRaw {
+  id: number | string;
+  username?: string;
+  fullName?: string;
+  employeeCode?: string | null;
+  position?: { name?: string | null } | null;
+  isActive?: boolean;
+  employmentStatus?: 'active' | 'on_leave' | 'terminated';
+}
+
+/**
+ * Fallback to /users when backend salary config endpoints (Section 5.6)
+ * are not yet implemented or return 404 on the live server.
+ */
+async function getFallbackUsers(
+  includeInactive: boolean,
+  signal?: AbortSignal,
+): Promise<SalaryUser[]> {
+  try {
+    const res = await api.get<{ items?: FallbackUserRaw[] } | FallbackUserRaw[]>('/users', {
+      params: {
+        limit: 100,
+        order: 'asc',
+        sortBy: 'fullName',
+        employmentStatus: includeInactive ? undefined : 'active',
+      },
+      signal,
+    });
+    const items = Array.isArray(res) ? res : res?.items || [];
+    return items.map((u: FallbackUserRaw): SalaryUser => ({
+      id: Number(u.id),
+      username: u.username || '',
+      fullName: u.fullName || u.username || '',
+      employeeCode: u.employeeCode || null,
+      positionName: u.position?.name || null,
+      isActive: u.isActive ?? true,
+      employmentStatus: u.employmentStatus || 'active',
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Trạng thái backend theo PROMPT_FE_CHAM_CONG_LUONG_V2.md (Mục 0 & 5.6):
+ * Backend chưa triển khai nhóm API cấu hình lương (/salaries/config/*).
+ * Khi backend deploy xong, chỉ cần cấu hình VITE_SALARY_CONFIG_API_ENABLED=true.
+ */
+export const IS_SALARY_CONFIG_API_READY =
+  import.meta.env.VITE_SALARY_CONFIG_API_ENABLED === 'true';
+
 /*
  * Pure HTTP layer for salary configuration — calls backend via `hrmss`.
  * Every write may fail with 422 *_LOCKED_BY_PAYROLL (details = PayrollLockDetails).
  */
 
 export const allowancesApi = {
-  current: (params: CurrentConfigParams, signal?: AbortSignal) =>
-    hrmss.get<AllowanceCurrentRow[]>('/salaries/config/allowances/current', {
-      params: toCurrentQuery(params),
-      signal,
-    }),
+  current: async (
+    params: CurrentConfigParams,
+    signal?: AbortSignal,
+  ): Promise<AllowanceCurrentRow[]> => {
+    if (!IS_SALARY_CONFIG_API_READY) {
+      const users = await getFallbackUsers(params.includeInactive, signal);
+      return users.map((u: SalaryUser): AllowanceCurrentRow => ({
+        user: u,
+        current: null,
+        historyCount: 0,
+        effective: {
+          value: null,
+          source: 'NONE',
+        },
+      }));
+    }
 
-  history: (userId: number, signal?: AbortSignal) =>
-    hrmss.get<AllowanceItem[]>('/salaries/config/allowances', {
-      params: { userId },
-      signal,
-    }),
+    try {
+      return await hrmss.get<AllowanceCurrentRow[]>('/salaries/config/allowances/current', {
+        params: toCurrentQuery(params),
+        signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof AxiosError && err.response?.status === 404) {
+        const users = await getFallbackUsers(params.includeInactive, signal);
+        return users.map((u: SalaryUser): AllowanceCurrentRow => ({
+          user: u,
+          current: null,
+          historyCount: 0,
+          effective: {
+            value: null,
+            source: 'NONE',
+          },
+        }));
+      }
+      throw err;
+    }
+  },
+
+  history: async (userId: number, signal?: AbortSignal) => {
+    if (!IS_SALARY_CONFIG_API_READY) return [];
+    try {
+      return await hrmss.get<AllowanceItem[]>('/salaries/config/allowances', {
+        params: { userId },
+        signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof AxiosError && err.response?.status === 404) return [];
+      throw err;
+    }
+  },
 
   create: (dto: CreateAllowanceDto) =>
     hrmss.post<AllowanceItem>('/salaries/config/allowances', dto),
@@ -57,22 +150,46 @@ export const allowancesApi = {
 };
 
 export const attendanceBonusesApi = {
-  current: (params: CurrentConfigParams, signal?: AbortSignal) =>
-    hrmss.get<AttendanceBonusCurrentRow[]>('/salaries/config/attendance-bonuses/current', {
-      params: toCurrentQuery(params),
-      signal,
-    }),
+  current: async (params: CurrentConfigParams, signal?: AbortSignal) => {
+    if (!IS_SALARY_CONFIG_API_READY) return [];
+    try {
+      return await hrmss.get<AttendanceBonusCurrentRow[]>(
+        '/salaries/config/attendance-bonuses/current',
+        {
+          params: toCurrentQuery(params),
+          signal,
+        },
+      );
+    } catch (err: unknown) {
+      if (err instanceof AxiosError && err.response?.status === 404) return [];
+      throw err;
+    }
+  },
 
-  list: (signal?: AbortSignal) =>
-    hrmss.get<AttendanceBonusItem[]>('/salaries/config/attendance-bonuses', {
-      signal,
-    }),
+  list: async (signal?: AbortSignal) => {
+    if (!IS_SALARY_CONFIG_API_READY) return [];
+    try {
+      return await hrmss.get<AttendanceBonusItem[]>('/salaries/config/attendance-bonuses', {
+        signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof AxiosError && err.response?.status === 404) return [];
+      throw err;
+    }
+  },
 
-  history: (userId: number, signal?: AbortSignal) =>
-    hrmss.get<AttendanceBonusItem[]>('/salaries/config/attendance-bonuses', {
-      params: { userId },
-      signal,
-    }),
+  history: async (userId: number, signal?: AbortSignal) => {
+    if (!IS_SALARY_CONFIG_API_READY) return [];
+    try {
+      return await hrmss.get<AttendanceBonusItem[]>('/salaries/config/attendance-bonuses', {
+        params: { userId },
+        signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof AxiosError && err.response?.status === 404) return [];
+      throw err;
+    }
+  },
 
   create: (dto: CreateAttendanceBonusDto) =>
     hrmss.post<AttendanceBonusItem>('/salaries/config/attendance-bonuses', dto),
@@ -88,17 +205,59 @@ export const attendanceBonusesApi = {
 };
 
 export const shiftRatesApi = {
-  current: (params: CurrentConfigParams, signal?: AbortSignal) =>
-    hrmss.get<ShiftRateCurrentRow[]>('/salaries/config/shift-rates/current', {
-      params: toCurrentQuery(params),
-      signal,
-    }),
+  current: async (
+    params: CurrentConfigParams,
+    signal?: AbortSignal,
+  ): Promise<ShiftRateCurrentRow[]> => {
+    if (!IS_SALARY_CONFIG_API_READY) {
+      const users = await getFallbackUsers(params.includeInactive, signal);
+      return users.map((u: SalaryUser): ShiftRateCurrentRow => ({
+        user: u,
+        weekday: null,
+        sunday: null,
+        effective: {
+          weekday: null,
+          sunday: null,
+          source: 'NONE',
+        },
+      }));
+    }
 
-  history: (userId: number, signal?: AbortSignal) =>
-    hrmss.get<ShiftRateItem[]>('/salaries/config/shift-rates', {
-      params: { userId },
-      signal,
-    }),
+    try {
+      return await hrmss.get<ShiftRateCurrentRow[]>('/salaries/config/shift-rates/current', {
+        params: toCurrentQuery(params),
+        signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof AxiosError && err.response?.status === 404) {
+        const users = await getFallbackUsers(params.includeInactive, signal);
+        return users.map((u: SalaryUser): ShiftRateCurrentRow => ({
+          user: u,
+          weekday: null,
+          sunday: null,
+          effective: {
+            weekday: null,
+            sunday: null,
+            source: 'NONE',
+          },
+        }));
+      }
+      throw err;
+    }
+  },
+
+  history: async (userId: number, signal?: AbortSignal) => {
+    if (!IS_SALARY_CONFIG_API_READY) return [];
+    try {
+      return await hrmss.get<ShiftRateItem[]>('/salaries/config/shift-rates', {
+        params: { userId },
+        signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof AxiosError && err.response?.status === 404) return [];
+      throw err;
+    }
+  },
 
   create: (dto: CreateShiftRateDto) =>
     hrmss.post<ShiftRateItem>('/salaries/config/shift-rates', dto),

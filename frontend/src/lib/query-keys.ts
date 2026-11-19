@@ -106,4 +106,9 @@ export const queryKeys = {
     appointments: () => ['dispatch', 'appointments'] as const,
     logs: () => ['dispatch', 'logs'] as const,
   },
+
+  // Dispatch Settings (Cấu hình tự động bắn đơn)
+  dispatchSettings: {
+    all: ['dispatch-settings'] as const,
+  },
 } as const;

@@ -65,11 +65,13 @@ export function SalaryConfigPage() {
   // Number of employees with overrides (either shift rate override or bonus override)
   const usersWithOverrideCount = useMemo(() => {
     const userIds = new Set<number>();
-    shiftRates.forEach((r: any) => {
-      if (r.weekday || r.sunday) userIds.add(r.user?.id);
-    });
+    if (Array.isArray(shiftRates)) {
+      shiftRates.forEach((r) => {
+        if (r.weekday || r.sunday) userIds.add(r.user.id);
+      });
+    }
     if (Array.isArray(bonuses)) {
-      bonuses.forEach((b: any) => {
+      bonuses.forEach((b) => {
         if (b.user?.id) userIds.add(b.user.id);
       });
     }

@@ -1,6 +1,6 @@
-import { ReactNode } from 'react';
-import { Calendar, Settings, Settings2, Shield, Users } from 'lucide-react';
-import { Link } from 'react-router';
+import { ReactNode, useState } from 'react';
+import { Calendar, Settings, Settings2, Shield, Users, Wrench } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,36 +25,66 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/auth/context/auth-context';
+import { PERMISSIONS } from '@/config/permissions';
+import { useAppointments } from '@/pages/technicians/api/dispatch.queries';
 
 interface NotificationItemProps {
+  type?: 'REQUEST_NEEDS_DISPATCH' | string;
+  requestId?: number | string;
   userName: string;
-  avatar: string;
+  avatar?: string;
   description: string;
   link?: string;
+  to?: string;
   time: string;
   text?: string;
   badge?: string;
   badgeColor?: 'online' | 'offline';
+  onClick?: () => void;
 }
 
 function NotificationRow({
+  type,
   userName,
-  avatar,
+  avatar = '300-4.png',
   description,
   link,
+  to,
   time,
   text,
   badge,
   badgeColor,
+  onClick,
 }: NotificationItemProps) {
+  const navigate = useNavigate();
+
+  const handleClick = () => {
+    if (onClick) onClick();
+    if (to) {
+      navigate(to);
+    }
+  };
+
   return (
-    <div className="flex items-start gap-3 px-5 py-3 hover:bg-muted/40 transition-colors">
+    <div
+      onClick={to || onClick ? handleClick : undefined}
+      className={`flex items-start gap-3 px-5 py-3 transition-colors ${
+        to || onClick ? 'cursor-pointer hover:bg-muted/60' : 'hover:bg-muted/40'
+      }`}
+    >
       <div className="relative shrink-0 mt-0.5">
-        <img
-          src={toAbsoluteUrl(`/media/avatars/${avatar}`)}
-          alt={userName}
-          className="size-9 rounded-full object-cover border border-border"
-        />
+        {type === 'REQUEST_NEEDS_DISPATCH' ? (
+          <div className="size-9 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+            <Wrench className="size-4.5" />
+          </div>
+        ) : (
+          <img
+            src={toAbsoluteUrl(`/media/avatars/${avatar}`)}
+            alt={userName}
+            className="size-9 rounded-full object-cover border border-border"
+          />
+        )}
         {badgeColor && (
           <span
             className={`absolute bottom-0 end-0 size-2.5 rounded-full ring-2 ring-background ${
@@ -68,7 +98,7 @@ function NotificationRow({
           <span className="font-semibold text-foreground">{userName}</span>{' '}
           {description}{' '}
           {link && (
-            <span className="font-medium text-primary hover:underline cursor-pointer">
+            <span className="font-medium text-primary hover:underline">
               {link}
             </span>
           )}
@@ -95,8 +125,21 @@ function NotificationRow({
 }
 
 export function NotificationsSheet({ trigger }: { trigger: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const { can } = useAuth();
+  const canManageRequests = can(PERMISSIONS.REQUEST_MANAGE);
+
+  // Lấy các đơn chưa phân công để hiển thị thông báo REQUEST_NEEDS_DISPATCH cho điều phối viên
+  const { data: appointments = [] } = useAppointments({
+    enabled: open && canManageRequests,
+  });
+
+  const dispatchNeededAppointments = appointments.filter(
+    (a) => a.status === 'UNASSIGNED',
+  );
+
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>{trigger}</SheetTrigger>
       <SheetContent className="p-0 gap-0 sm:w-[500px] sm:max-w-none inset-5 start-auto h-auto rounded-lg [&_[data-slot=sheet-close]]:top-4.5 [&_[data-slot=sheet-close]]:end-5">
         <SheetHeader className="mb-0">
@@ -109,7 +152,12 @@ export function NotificationsSheet({ trigger }: { trigger: ReactNode }) {
           <ScrollArea className="h-[calc(100vh-12rem)]">
             <Tabs defaultValue="all" className="w-full relative">
               <TabsList variant="line" className="w-full px-5 mb-2">
-                <TabsTrigger value="all">All</TabsTrigger>
+                <TabsTrigger value="all">
+                  All
+                  {dispatchNeededAppointments.length > 0 && (
+                    <span className="ms-1.5 size-1.5 rounded-full bg-amber-500" />
+                  )}
+                </TabsTrigger>
                 <TabsTrigger value="inbox" className="relative">
                   Inbox
                   <div className="w-1.5 h-1.5 rounded-full bg-green-500 absolute top-1 -end-1" />
@@ -166,6 +214,24 @@ export function NotificationsSheet({ trigger }: { trigger: ReactNode }) {
 
               {/* All Tab */}
               <TabsContent value="all" className="mt-0 divide-y divide-border">
+                {/* Thông báo REQUEST_NEEDS_DISPATCH khi có đơn chờ phân công */}
+                {dispatchNeededAppointments.map((appt) => (
+                  <NotificationRow
+                    key={`needs_dispatch_${appt.id}`}
+                    type="REQUEST_NEEDS_DISPATCH"
+                    requestId={appt.id}
+                    userName="Hệ thống điều phối"
+                    description="Đơn chờ phân công ·"
+                    link={appt.requestCode}
+                    to={`/admin/technicians?requestId=${appt.id}`}
+                    time={`${appt.appointmentDate} • ${appt.timeSlot.start}`}
+                    badge="Chờ gán thợ"
+                    badgeColor="online"
+                    text={`Dịch vụ ${appt.service.name} tại ${appt.customer.district}. Auto bắn đơn đang tắt hoặc chưa gán thợ.`}
+                    onClick={() => setOpen(false)}
+                  />
+                ))}
+
                 <NotificationRow
                   userName="Joe Lincoln"
                   avatar="300-4.png"
@@ -210,6 +276,23 @@ export function NotificationsSheet({ trigger }: { trigger: ReactNode }) {
                 value="inbox"
                 className="mt-0 divide-y divide-border"
               >
+                {dispatchNeededAppointments.map((appt) => (
+                  <NotificationRow
+                    key={`inbox_dispatch_${appt.id}`}
+                    type="REQUEST_NEEDS_DISPATCH"
+                    requestId={appt.id}
+                    userName="Hệ thống điều phối"
+                    description="Đơn chờ phân công ·"
+                    link={appt.requestCode}
+                    to={`/admin/technicians?requestId=${appt.id}`}
+                    time={`${appt.appointmentDate} • ${appt.timeSlot.start}`}
+                    badge="Chờ gán thợ"
+                    badgeColor="online"
+                    text={`Dịch vụ ${appt.service.name}. Vui lòng phân bổ KTV trước giờ hẹn.`}
+                    onClick={() => setOpen(false)}
+                  />
+                ))}
+
                 <NotificationRow
                   userName="Benjamin Harris"
                   avatar="300-30.png"

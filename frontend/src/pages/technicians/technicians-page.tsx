@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,
@@ -7,19 +8,30 @@ import {
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { rankTechniciansForAppointment } from './utils/smart-recommender';
-import { officeOrdersApi } from '@/pages/orders/api/orders.api';
-import { parseApiError, ERROR_CODE_MESSAGES } from '@/lib/api-error';
+import { parseApiError } from '@/lib/api-error';
+import { dispatchApi } from './api/dispatch.api';
 import {
   useAppointments,
   useAssignTechnicianMutation,
+  useDispatchSettings,
   useNotifyAssignmentMutation,
   useReassignTechnicianMutation,
   useTechnicians,
+  useUpdateDispatchSettingsMutation,
 } from './api/dispatch.queries';
 import { AssignDialog } from './components/assign-dialog';
 import { DispatchMetrics } from './components/dispatch-metrics';
@@ -33,6 +45,7 @@ import { Appointment, Technician } from './types/dispatch.types';
 import { ShieldAlert, Users, Wrench } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
 import { PERMISSIONS } from '@/config/permissions';
+import { formatDispatchReason } from './labels';
 
 const getTodayDateString = () => {
   const now = new Date();
@@ -52,19 +65,29 @@ export function TechniciansDispatchPage() {
   // Selected appointment for details or quick assign
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
 
-  // Auto-dispatch state persisted in localStorage
-  const [isAutoDispatch, setIsAutoDispatch] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('hrmss_auto_dispatch_enabled') === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [isBatchAssigning, setIsBatchAssigning] = useState(false);
+  const [searchParams] = useSearchParams();
+  const targetRequestId = searchParams.get('requestId') || searchParams.get('request_id');
 
   const { can } = useAuth();
   const canReadUsers = can(PERMISSIONS.USER_READ_ALL);
   const canManageRequests = can(PERMISSIONS.REQUEST_MANAGE);
+  const canReadRequests = can(PERMISSIONS.REQUEST_READ_ALL);
+
+  // Dispatch Settings từ Backend API (Không dùng localStorage)
+  const {
+    data: dispatchSettings,
+    isLoading: isLoadingSettings,
+  } = useDispatchSettings({
+    enabled: canManageRequests || canReadRequests,
+  });
+  const updateSettingsMutation = useUpdateDispatchSettingsMutation();
+  const isAutoDispatch = Boolean(dispatchSettings?.auto_assign_enabled);
+
+  // Dialog xác nhận khi TẮT Auto bắn đơn
+  const [confirmTurnOffOpen, setConfirmTurnOffOpen] = useState(false);
+
+  // Batch assign loading state
+  const [isBatchAssigning, setIsBatchAssigning] = useState(false);
 
   // Dialog states
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
@@ -77,12 +100,35 @@ export function TechniciansDispatchPage() {
   const [notifyTargetAppointment, setNotifyTargetAppointment] = useState<Appointment | null>(null);
 
   // Data fetching - strictly guarded by permissions
-  const { data: technicians = [], isLoading: isTechsLoading, refetch: refetchTechs } = useTechnicians({
+  const {
+    data: technicians = [],
+    isLoading: isTechsLoading,
+    refetch: refetchTechs,
+  } = useTechnicians({
     enabled: canReadUsers,
   });
-  const { data: appointments = [], isLoading: isApptsLoading, refetch: refetchAppts } = useAppointments({
-    enabled: canManageRequests,
+  const {
+    data: appointments = [],
+    isLoading: isApptsLoading,
+    refetch: refetchAppts,
+  } = useAppointments({
+    enabled: canManageRequests || canReadRequests,
   });
+
+  // Tự động tìm và chọn đơn nếu có param requestId từ URL (ví dụ bấm từ thông báo)
+  useEffect(() => {
+    if (targetRequestId && appointments.length > 0) {
+      const matched = appointments.find(
+        (a) => String(a.id) === String(targetRequestId) || a.requestCode === targetRequestId,
+      );
+      if (matched) {
+        setSelectedAppointment(matched);
+        if (matched.appointmentDate && matched.appointmentDate !== selectedDate) {
+          setSelectedDate(matched.appointmentDate);
+        }
+      }
+    }
+  }, [targetRequestId, appointments, selectedDate]);
 
   // Mutations
   const assignMutation = useAssignTechnicianMutation();
@@ -139,32 +185,44 @@ export function TechniciansDispatchPage() {
     });
   }, [appointments, searchQuery]);
 
-  // Handler Toggle Auto Dispatch
-  const handleToggleAutoDispatch = (enabled: boolean) => {
-    setIsAutoDispatch(enabled);
+  // Handler thực thi bật / tắt cấu hình
+  const executeToggleSettings = async (enabled: boolean) => {
     try {
-      localStorage.setItem('hrmss_auto_dispatch_enabled', String(enabled));
-    } catch {
-      // Ignore localStorage errors
+      await updateSettingsMutation.mutateAsync({ auto_assign_enabled: enabled });
+      if (enabled) {
+        toast.success('Đã bật chế độ Tự động bắn đơn cho KTV', {
+          description: 'Hệ thống tự động phân bổ KTV phù hợp nhất khi có đơn mới.',
+        });
+      } else {
+        toast.info('Đã tắt chế độ Tự động bắn đơn', {
+          description: 'Chuyển sang chế độ điều phối thủ công. Văn phòng cần gán tay cho từng đơn.',
+        });
+      }
+    } catch (err: unknown) {
+      const apiErr = parseApiError(err);
+      toast.error(apiErr.message || 'Không thể cập nhật cấu hình điều phối.');
     }
-    if (enabled) {
-      toast.success('Đã bật chế độ Tự động bắn đơn cho KTV', {
-        description: 'Hệ thống sẵn sàng tự động phân bổ KTV phù hợp nhất dựa trên chuyên môn, vị trí và lịch trống.',
-      });
+  };
+
+  // Handler Toggle Auto Dispatch
+  const handleToggleAutoDispatch = (newVal: boolean) => {
+    if (!canManageRequests) return;
+    if (!newVal) {
+      // Khi TẮT: bắt buộc hiển thị hộp xác nhận
+      setConfirmTurnOffOpen(true);
     } else {
-      toast.info('Đã tắt chế độ Tự động bắn đơn', {
-        description: 'Chuyển sang chế độ điều phối thủ công cho từng lịch hẹn.',
-      });
+      // Khi BẬT: thực thi ngay lập tức
+      void executeToggleSettings(true);
     }
   };
 
   // Đếm danh sách đơn chưa gán:
-  // 1. Đơn chưa gán trong ngày được chọn (sử dụng appointmentDate chuẩn của Appointment)
+  // 1. Đơn chưa gán trong ngày được chọn
   const dateUnassignedAppointments = useMemo(() => {
     return appointments.filter(
       (appt) =>
         appt.status === 'UNASSIGNED' &&
-        (appt.appointmentDate === selectedDate || (appt as any).date === selectedDate),
+        appt.appointmentDate === selectedDate,
     );
   }, [appointments, selectedDate]);
 
@@ -180,8 +238,9 @@ export function TechniciansDispatchPage() {
       : allUnassignedAppointments;
   }, [dateUnassignedAppointments, allUnassignedAppointments]);
 
-  // Handler Chạy bắn đơn tự động hàng loạt cho các đơn chưa gán
+  // Handler Chạy bắn đơn tự động hàng loạt (chạy lần lượt, không song song)
   const handleBatchAutoDispatch = async () => {
+    if (!canManageRequests) return;
     if (targetUnassignedAppointments.length === 0) {
       toast.info('Hiện không có lịch hẹn nào chưa phân công trong hệ thống');
       return;
@@ -189,80 +248,84 @@ export function TechniciansDispatchPage() {
 
     setIsBatchAssigning(true);
     let successCount = 0;
-    let failedCount = 0;
+    const failedList: Array<{ requestCode: string; reason: string }> = [];
 
+    // Chạy lần lượt từng đơn một (tuần tự, backend khóa theo thợ)
     for (const appt of targetUnassignedAppointments) {
-      let chosenTechId: string | number | null = null;
-      let chosenTechName = '';
-
-      // 1. Hỏi Backend danh sách ứng viên hợp lệ nhất cho chính đơn này (GET /office/requests/:id/candidates)
       try {
-        const candidates = await officeOrdersApi.candidates(appt.id);
+        // 1. Lấy danh sách ứng viên từ backend: GET /office/requests/:id/candidates
+        const candidates = await dispatchApi.getCandidates(appt.id);
         const eligibleCandidates = (candidates || []).filter((c) => c.eligible);
 
-        if (eligibleCandidates.length > 0) {
-          eligibleCandidates.sort((a, b) => (b.score || 0) - (a.score || 0));
-          chosenTechId = eligibleCandidates[0].technician_id;
-          chosenTechName = eligibleCandidates[0].technician_name;
-        } else if (candidates && candidates.length > 0) {
-          // Các ứng viên đều không eligible theo luật của backend (ví dụ TIME_CONFLICT, SPECIALTY_MISMATCH, v.v.)
-          const rawReasons = candidates[0].reasons || [];
-          const translatedReasons = rawReasons
-            .map((r) => ERROR_CODE_MESSAGES[r] || r)
-            .join('; ');
-          toast.warning(
-            `Đơn ${appt.requestCode}: Chưa có KTV đủ điều kiện (${translatedReasons || 'KTV không đủ chuyên môn hoặc trùng lịch'})`,
-          );
-          failedCount++;
+        // 2. Kiểm tra có ứng viên đủ điều kiện không
+        if (eligibleCandidates.length === 0) {
+          const firstCand = (candidates || [])[0];
+          const reasonText = firstCand?.reasons?.length
+            ? firstCand.reasons.map(formatDispatchReason).join(', ')
+            : 'Không có KTV đủ điều kiện nhận đơn';
+          failedList.push({ requestCode: appt.requestCode, reason: reasonText });
           continue;
         }
-      } catch (candErr) {
-        console.warn(`Không lấy được candidates từ API cho đơn ${appt.id}, fallback sang thuật toán local:`, candErr);
-      }
 
-      // 2. Fallback nếu không có danh sách candidates từ backend: Dùng smart-recommender
-      if (!chosenTechId) {
-        const ranked = rankTechniciansForAppointment(technicians, appt, appointments);
-        const topMatch = ranked.find((r) => !r.hasErrorConflict);
-        if (topMatch) {
-          chosenTechId = topMatch.technician.id;
-          chosenTechName = topMatch.technician.name;
-        }
-      }
+        // 3. Lấy ứng viên đầu tiên (backend đã sắp xếp điểm cao nhất, ưu tiên preferred)
+        const firstCandidate = eligibleCandidates[0];
 
-      // 3. Gửi lệnh phân công
-      if (chosenTechId) {
         try {
-          await assignMutation.mutateAsync({
-            appointmentId: appt.id,
-            technicianId: String(chosenTechId),
-            note: `Auto bắn đơn: Phân bổ cho KTV ${chosenTechName}`,
-          });
+          // 4. Gán thợ: POST /office/requests/:id/assign
+          await dispatchApi.assignTechnician(appt.id, firstCandidate.technician_id);
           successCount++;
-        } catch (err: any) {
-          const apiErr = parseApiError(err);
-          console.warn(`Lỗi khi bắn đơn ${appt.requestCode}:`, apiErr.message);
-          toast.error(`Đơn ${appt.requestCode}: ${apiErr.message}`);
-          failedCount++;
+        } catch (assignErr: unknown) {
+          const status = (assignErr as { response?: { status?: number; data?: { code?: string } } })
+            ?.response?.status;
+          const code = (assignErr as { response?: { data?: { code?: string } } })?.response?.data
+            ?.code;
+
+          // 5. Nếu gặp 409 TECHNICIAN_NOT_ELIGIBLE: thử ứng viên đủ điều kiện kế tiếp, một lần
+          if (status === 409 && code === 'TECHNICIAN_NOT_ELIGIBLE' && eligibleCandidates.length > 1) {
+            const nextCandidate = eligibleCandidates[1];
+            try {
+              await dispatchApi.assignTechnician(appt.id, nextCandidate.technician_id);
+              successCount++;
+              continue;
+            } catch (nextErr: unknown) {
+              const nextApiErr = parseApiError(nextErr);
+              failedList.push({
+                requestCode: appt.requestCode,
+                reason: nextApiErr.message || 'Thợ kế tiếp cũng không còn khả dụng',
+              });
+              continue;
+            }
+          }
+
+          const apiErr = parseApiError(assignErr);
+          failedList.push({
+            requestCode: appt.requestCode,
+            reason: apiErr.message || 'KTV được chọn không còn khả dụng',
+          });
         }
-      } else {
-        toast.warning(`Đơn ${appt.requestCode}: Không tìm thấy KTV phù hợp khả dụng`);
-        failedCount++;
+      } catch (candErr: unknown) {
+        const apiErr = parseApiError(candErr);
+        failedList.push({
+          requestCode: appt.requestCode,
+          reason: apiErr.message || 'Không thể lấy danh sách ứng viên từ hệ thống',
+        });
       }
     }
 
     setIsBatchAssigning(false);
     await Promise.all([refetchTechs(), refetchAppts()]);
 
-    if (successCount > 0) {
-      toast.success(`Đã tự động bắn thành công ${successCount} lịch hẹn cho KTV!`, {
-        description:
-          failedCount > 0
-            ? `Có ${failedCount} đơn chưa tìm được KTV đủ điều kiện.`
-            : undefined,
-      });
-    } else if (failedCount > 0) {
-      toast.error('Không thể tự động bắn đơn do các KTV hiện tại không đủ điều kiện nhận đơn.');
+    const total = targetUnassignedAppointments.length;
+    if (failedList.length === 0) {
+      toast.success(`Đã tự động bắn thành công ${successCount} / ${total} đơn cho KTV!`);
+    } else {
+      toast.info(
+        `Đã gán ${successCount} / ${total} đơn. Có ${failedList.length} đơn chưa phân công được:`,
+        {
+          description: failedList.map((f) => `• Đơn ${f.requestCode}: ${f.reason}`).join('\n'),
+          duration: 9000,
+        },
+      );
     }
   };
 
@@ -276,6 +339,7 @@ export function TechniciansDispatchPage() {
 
   // Quick Assign from Technician card when an unassigned appointment is clicked
   const handleQuickAssign = (_tech: Technician) => {
+    void _tech;
     if (!selectedAppointment) return;
     setAssignTargetAppointment(selectedAppointment);
     setAssignDialogOpen(true);
@@ -283,7 +347,7 @@ export function TechniciansDispatchPage() {
 
   const isLoading = isTechsLoading || isApptsLoading;
 
-  if (!canReadUsers && !canManageRequests) {
+  if (!canReadUsers && !canManageRequests && !canReadRequests) {
     return (
       <Container width="fluid" className="flex flex-col gap-5 py-5">
         <Toolbar>
@@ -323,40 +387,43 @@ export function TechniciansDispatchPage() {
           </ToolbarDescription>
         </ToolbarHeading>
         <ToolbarActions>
-          <div
-            className={cn(
-              'flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all select-none',
-              isAutoDispatch
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                : 'bg-muted/40 border-border text-muted-foreground'
-            )}
-            title={
-              isAutoDispatch
-                ? 'Đang bật chế độ tự động bắn đơn cho KTV'
-                : 'Đang ở chế độ điều phối thủ công'
-            }
-          >
-            <span
+          {/* Badge trạng thái lấy từ API Backend */}
+          {(canManageRequests || canReadRequests) && (
+            <div
               className={cn(
-                'size-2 rounded-full shrink-0',
-                isAutoDispatch ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground'
+                'flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all select-none',
+                isAutoDispatch
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-muted/40 border-border text-muted-foreground',
               )}
-            />
-            <span>
-              Chế độ điều phối: <strong>{isAutoDispatch ? 'Auto bắn đơn (ON)' : 'Thủ công (OFF)'}</strong>
-            </span>
-          </div>
+              title={
+                isAutoDispatch
+                  ? 'Đang bật chế độ tự động bắn đơn cho KTV'
+                  : 'Đang ở chế độ điều phối thủ công'
+              }
+            >
+              <span
+                className={cn(
+                  'size-2 rounded-full shrink-0',
+                  isAutoDispatch ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground',
+                )}
+              />
+              <span>
+                Chế độ điều phối: <strong>{isAutoDispatch ? 'Auto bắn đơn (ON)' : 'Thủ công (OFF)'}</strong>
+              </span>
+            </div>
+          )}
         </ToolbarActions>
       </Toolbar>
 
-      {/* 2. KPI Metrics Bar */}
+      {/* 2. Top Metric KPI Cards */}
       <DispatchMetrics
         technicians={technicians}
         appointments={appointments}
         selectedDate={selectedDate}
       />
 
-      {/* 3. Filter & Search Toolbar */}
+      {/* 3. Toolbar & Filters */}
       <DispatchToolbar
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
@@ -369,37 +436,83 @@ export function TechniciansDispatchPage() {
         onRefresh={handleRefresh}
         isRefreshing={isRefreshing}
         isAutoDispatch={isAutoDispatch}
+        updatedAt={dispatchSettings?.updated_at}
         onToggleAutoDispatch={handleToggleAutoDispatch}
         onBatchAutoDispatch={handleBatchAutoDispatch}
         isBatchAssigning={isBatchAssigning}
+        isUpdatingSettings={updateSettingsMutation.isPending || isLoadingSettings}
         unassignedCount={targetUnassignedAppointments.length}
         canManage={canManageRequests}
+        canRead={canReadRequests}
       />
 
-      {/* 4. Main Dispatch Workspace (Split-view 2 columns) */}
+      {/* 4. Main 2-Column Workspace Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* CỘT TRÁI (5/12): LỊCH HẸN DỊCH VỤ */}
-        <div className="lg:col-span-5 space-y-3">
-          <Card className="border-border/70 shadow-2xs">
-            <CardHeader className="p-4 pb-2 border-b border-border/60 flex flex-row items-center justify-between">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+        {/* Left Column: Workload KTV List */}
+        <div className="lg:col-span-8 flex flex-col gap-4">
+          <Card className="border-border/70 shadow-xs">
+            <div className="flex items-center justify-between p-4 border-b border-border/70">
+              <div className="flex items-center gap-2">
                 <Wrench className="size-4 text-primary" />
-                Lịch hẹn ngày {selectedDate}
-              </CardTitle>
-            </CardHeader>
+                <h3 className="font-semibold text-sm text-foreground">
+                  Đội kỹ thuật viên ({filteredTechnicians.length}/{technicians.length})
+                </h3>
+              </div>
+              <span className="text-xs text-muted-foreground">
+                Hiển thị tải công việc ngày {selectedDate}
+              </span>
+            </div>
+
             <CardContent className="p-4">
               {isLoading ? (
                 <div className="space-y-3">
-                  <Skeleton className="h-24 w-full rounded-xl" />
-                  <Skeleton className="h-24 w-full rounded-xl" />
-                  <Skeleton className="h-24 w-full rounded-xl" />
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <Skeleton key={i} className="h-28 w-full rounded-xl" />
+                  ))}
+                </div>
+              ) : (
+                <TechnicianWorkloadList
+                  technicians={filteredTechnicians}
+                  appointments={appointments}
+                  selectedDate={selectedDate}
+                  onQuickAssign={handleQuickAssign}
+                  hasUnassignedSelected={Boolean(selectedAppointment)}
+                />
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column: Lịch hẹn chưa phân công */}
+        <div className="lg:col-span-4 flex flex-col gap-4">
+          <Card className="border-border/70 shadow-xs">
+            <div className="flex items-center justify-between p-4 border-b border-border/70">
+              <div className="flex items-center gap-2">
+                <Users className="size-4 text-amber-500" />
+                <h3 className="font-semibold text-sm text-foreground">
+                  Đơn chưa phân công ({dateUnassignedAppointments.length})
+                </h3>
+              </div>
+              <span className="text-xs text-muted-foreground font-mono">
+                {selectedDate}
+              </span>
+            </div>
+
+            <CardContent className="p-4">
+              {isLoading ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <Skeleton key={i} className="h-32 w-full rounded-xl" />
+                  ))}
                 </div>
               ) : (
                 <UnassignedAppointments
                   appointments={filteredAppointments}
                   selectedDate={selectedDate}
                   selectedAppointmentId={selectedAppointment?.id}
-                  onSelectAppointment={setSelectedAppointment}
+                  onSelectAppointment={(appt) => {
+                    setSelectedAppointment((prev) => (prev?.id === appt.id ? null : appt));
+                  }}
                   onOpenAssign={(appt) => {
                     setAssignTargetAppointment(appt);
                     setAssignDialogOpen(true);
@@ -417,37 +530,6 @@ export function TechniciansDispatchPage() {
             </CardContent>
           </Card>
         </div>
-
-        {/* CỘT PHẢI (7/12): KỸ THUẬT VIÊN & TẢI CÔNG VIỆC */}
-        <div className="lg:col-span-7 space-y-3">
-          <Card className="border-border/70 shadow-2xs">
-            <CardHeader className="p-4 pb-2 border-b border-border/60 flex flex-row items-center justify-between">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <Users className="size-4 text-primary" />
-                Đội ngũ Kỹ thuật viên & Tải công việc ({filteredTechnicians.length} KTV)
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4">
-              {isLoading ? (
-                <div className="space-y-3">
-                  <Skeleton className="h-32 w-full rounded-xl" />
-                  <Skeleton className="h-32 w-full rounded-xl" />
-                  <Skeleton className="h-32 w-full rounded-xl" />
-                </div>
-              ) : (
-                <TechnicianWorkloadList
-                  technicians={filteredTechnicians}
-                  appointments={appointments}
-                  selectedDate={selectedDate}
-                  hasUnassignedSelected={
-                    Boolean(selectedAppointment && selectedAppointment.status === 'UNASSIGNED')
-                  }
-                  onQuickAssign={handleQuickAssign}
-                />
-              )}
-            </CardContent>
-          </Card>
-        </div>
       </div>
 
       {/* 5. Modals & Dialogs */}
@@ -456,8 +538,6 @@ export function TechniciansDispatchPage() {
         open={assignDialogOpen}
         onOpenChange={setAssignDialogOpen}
         appointment={assignTargetAppointment}
-        technicians={technicians}
-        allAppointments={appointments}
         isLoading={assignMutation.isPending}
         onConfirmAssign={async ({ appointmentId, technicianId, note, sendNotification }) => {
           await assignMutation.mutateAsync({ appointmentId, technicianId, note });
@@ -497,7 +577,31 @@ export function TechniciansDispatchPage() {
           await notifyMutation.mutateAsync({ appointmentId, channels });
         }}
       />
+
+      {/* D. Confirmation Dialog khi TẮT Auto Bắn đơn */}
+      <AlertDialog open={confirmTurnOffOpen} onOpenChange={setConfirmTurnOffOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-semibold">
+              Xác nhận tắt Auto bắn đơn?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs leading-relaxed text-muted-foreground">
+              Đơn mới sẽ không tự giao cho thợ và thợ không tự nhận được; văn phòng phải gán tay. Đơn quá giờ hẹn chưa có thợ vẫn bị tự hủy. Tiếp tục?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="text-xs">Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              className="text-xs bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                void executeToggleSettings(false);
+              }}
+            >
+              Xác nhận tắt
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Container>
   );
 }
-

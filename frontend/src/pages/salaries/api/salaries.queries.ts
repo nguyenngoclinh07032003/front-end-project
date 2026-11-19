@@ -1,3 +1,4 @@
+import { AxiosError } from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_QUERY_OPTIONS } from '@/hooks/use-api-query';
 import { queryKeys } from '@/lib/query-keys';
@@ -16,6 +17,11 @@ const FIFTEEN_SECONDS = 15 * 1000;
  *   user history → <root>.list({ userId })
  */
 
+const noRetryOn404 = (failureCount: number, error: unknown) =>
+  error instanceof AxiosError && error.response?.status === 404
+    ? false
+    : failureCount < 1;
+
 export function useAllowancesCurrent(
   params: CurrentConfigParams,
   options?: { enabled?: boolean },
@@ -24,6 +30,7 @@ export function useAllowancesCurrent(
     queryKey: queryKeys.allowances.list({ scope: 'current', ...params }),
     queryFn: ({ signal }) => allowancesApi.current(params, signal),
     ...DEFAULT_QUERY_OPTIONS,
+    retry: noRetryOn404,
     staleTime: FIFTEEN_SECONDS,
     enabled: options?.enabled,
   });
@@ -37,6 +44,7 @@ export function useShiftRatesCurrent(
     queryKey: queryKeys.shiftRates.list({ scope: 'current', ...params }),
     queryFn: ({ signal }) => shiftRatesApi.current(params, signal),
     ...DEFAULT_QUERY_OPTIONS,
+    retry: noRetryOn404,
     staleTime: FIFTEEN_SECONDS,
     enabled: options?.enabled,
   });
@@ -48,6 +56,7 @@ export function useAttendanceBonuses(options: { enabled?: boolean } = {}) {
     queryKey: queryKeys.attendanceBonuses.list(),
     queryFn: ({ signal }) => attendanceBonusesApi.list(signal),
     ...DEFAULT_QUERY_OPTIONS,
+    retry: noRetryOn404,
     staleTime: FIFTEEN_SECONDS,
     enabled: options.enabled ?? true,
   });
