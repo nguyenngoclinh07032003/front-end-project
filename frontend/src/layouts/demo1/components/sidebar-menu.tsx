@@ -88,6 +88,14 @@ function resolveMenuPath(item: MenuItem): string {
     return '/admin/orders';
   }
 
+  // Normalize shifts and violations to attendance tabs
+  if (lowerP === '/attendance/shifts' || lowerP === '/shifts') {
+    return '/attendance?tab=shifts';
+  }
+  if (lowerP === '/violations') {
+    return '/attendance?tab=violations';
+  }
+
   return p;
 }
 
@@ -224,7 +232,12 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
       }
 
       // Bảng chấm công
-      if (targetPath === '/attendance' || item.key === 'attendance_all' || item.key === 'attendance') {
+      if (
+        targetPath === '/attendance' ||
+        item.key === 'attendance_all' ||
+        item.key === 'attendance' ||
+        item.key === 'attendance_board'
+      ) {
         return (
           can(PERMISSIONS.ATTENDANCE_CLOCK_OWN) ||
           can(PERMISSIONS.ATTENDANCE_READ_ALL)
@@ -234,6 +247,7 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
       // Ca làm việc văn phòng
       if (
         targetPath === '/attendance/shifts' ||
+        targetPath.startsWith('/attendance?tab=shifts') ||
         targetPath === '/attendance/shift-templates' ||
         item.key === 'attendance_shifts' ||
         item.key === 'attendance_shift_templates'
@@ -242,7 +256,11 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
       }
 
       // Vi phạm
-      if (targetPath === '/violations' || item.key === 'violations') {
+      if (
+        targetPath === '/violations' ||
+        targetPath.startsWith('/attendance?tab=violations') ||
+        item.key === 'violations'
+      ) {
         return (
           can(PERMISSIONS.ATTENDANCE_CLOCK_OWN) ||
           can(PERMISSIONS.VIOLATION_READ)

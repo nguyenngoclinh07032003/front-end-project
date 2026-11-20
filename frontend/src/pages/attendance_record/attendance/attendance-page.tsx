@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Container } from '@/components/common/container';
 import {
@@ -10,12 +10,24 @@ import {
 import { useAuth } from '@/auth/context/auth-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Building2, LogIn, ShieldCheck, User } from 'lucide-react';
+import {
+  AlertTriangle,
+  Building2,
+  CalendarCog,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 import { AttendanceGrid } from './components/attendance-grid';
 import { AttendanceApprovalsTable } from './components/attendance-approvals-table';
-import { CheckInDialog } from './components/check-in-dialog';
+import { ShiftsTab } from '../shifts/components/shifts-tab';
+import { ViolationsTab } from '../violations/components/violations-tab';
 
-export type AttendanceTab = 'company' | 'me' | 'approvals';
+export type AttendanceTab =
+  | 'company'
+  | 'me'
+  | 'approvals'
+  | 'shifts'
+  | 'violations';
 
 /**
  * "Bảng chấm công" — mounted at `/attendance`.
@@ -23,6 +35,8 @@ export type AttendanceTab = 'company' | 'me' | 'approvals';
  * 1. "Toàn công ty" (`company`): requires `attendance.read.all`.
  * 2. "Công của tôi" (`me`): requires `attendance.clock.own`.
  * 3. "Duyệt ca" (`approvals`): requires `attendance.review`.
+ * 4. "Ca làm việc" (`shifts`): requires `attendance.config.manage`.
+ * 5. "Vi phạm" (`violations`): requires `violation.read` or `attendance.clock.own`.
  */
 export function AttendancePage() {
   const { can } = useAuth();
@@ -32,10 +46,14 @@ export function AttendancePage() {
   const canViewCompany = can('attendance.read.all');
   const canClockOwn = can('attendance.clock.own');
   const canApprove = can('attendance.review');
+  const canManageShifts = can('attendance.config.manage');
+  const canViewViolations =
+    can('violation.read') || can('attendance.clock.own');
 
   // List of tabs this user is permitted to see
   const availableTabs = useMemo(() => {
-    const tabs: { id: AttendanceTab; label: string; icon: typeof Building2 }[] = [];
+    const tabs: { id: AttendanceTab; label: string; icon: typeof Building2 }[] =
+      [];
     if (canViewCompany) {
       tabs.push({ id: 'company', label: 'Toàn công ty', icon: Building2 });
     }
@@ -45,8 +63,20 @@ export function AttendancePage() {
     if (canApprove) {
       tabs.push({ id: 'approvals', label: 'Duyệt ca', icon: ShieldCheck });
     }
+    if (canManageShifts) {
+      tabs.push({ id: 'shifts', label: 'Ca làm việc', icon: CalendarCog });
+    }
+    if (canViewViolations) {
+      tabs.push({ id: 'violations', label: 'Vi phạm', icon: AlertTriangle });
+    }
     return tabs;
-  }, [canViewCompany, canClockOwn, canApprove]);
+  }, [
+    canViewCompany,
+    canClockOwn,
+    canApprove,
+    canManageShifts,
+    canViewViolations,
+  ]);
 
   const paramTab = searchParams.get('tab');
 
@@ -58,20 +88,25 @@ export function AttendancePage() {
   }, [paramTab, navigate]);
 
   // Determine initial valid tab based on permissions
-  const getValidTab = (requested: string | null): AttendanceTab => {
-    if (requested && availableTabs.some((t) => t.id === requested)) {
-      return requested as AttendanceTab;
-    }
-    return availableTabs[0]?.id || 'me';
-  };
+  const getValidTab = useCallback(
+    (requested: string | null): AttendanceTab => {
+      if (requested && availableTabs.some((t) => t.id === requested)) {
+        return requested as AttendanceTab;
+      }
+      return availableTabs[0]?.id || 'me';
+    },
+    [availableTabs],
+  );
 
-  const [activeTab, setActiveTab] = useState<AttendanceTab>(() => getValidTab(paramTab));
+  const [activeTab, setActiveTab] = useState<AttendanceTab>(() =>
+    getValidTab(paramTab),
+  );
 
   // Sync state if URL searchParam changes or permissions change
   useEffect(() => {
     const valid = getValidTab(paramTab);
     setActiveTab(valid);
-  }, [paramTab, availableTabs]);
+  }, [paramTab, getValidTab]);
 
   const handleTabChange = (val: string) => {
     const nextTab = val as AttendanceTab;
@@ -83,12 +118,14 @@ export function AttendancePage() {
     });
   };
 
-  const [checkInOpen, setCheckInOpen] = useState(false);
-
   // Dynamic Toolbar heading & description
   const pageTitle =
     activeTab === 'approvals'
       ? 'Duyệt ca làm việc'
+      : activeTab === 'shifts'
+      ? 'Quản lý Ca làm việc'
+      : activeTab === 'violations'
+      ? 'Quản lý Vi phạm & Kỷ luật'
       : activeTab === 'company'
       ? 'Chấm công toàn công ty'
       : 'Bảng chấm công';
@@ -96,6 +133,10 @@ export function AttendancePage() {
   const pageDescription =
     activeTab === 'approvals'
       ? 'Kiểm tra và phê duyệt các ca chấm công của nhân viên đang chờ duyệt trong toàn hệ thống.'
+      : activeTab === 'shifts'
+      ? 'Khai báo danh mục ca làm việc nền tảng, thiết lập khung giờ và theo dõi lịch sử chấm công theo ca.'
+      : activeTab === 'violations'
+      ? 'Theo dõi biên bản kỷ luật, tiền phạt và các vi phạm quy chế chấm công của nhân sự.'
       : activeTab === 'company'
       ? 'Theo dõi ma trận chấm công toàn công ty, lịch sử vào ca và tổng hợp công tháng.'
       : 'Theo dõi lịch sử vào ca và bảng tổng hợp ngày công cá nhân của bạn.';
@@ -109,19 +150,6 @@ export function AttendancePage() {
         </ToolbarHeading>
 
         <div className="flex items-center gap-2">
-          {/* Check-In Action Button - Only when has attendance.clock.own */}
-          {canClockOwn && (
-            <Button
-              variant="primary"
-              size="sm"
-              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
-              onClick={() => setCheckInOpen(true)}
-            >
-              <LogIn className="size-4" />
-              <span>Vào ca ngay</span>
-            </Button>
-          )}
-
           {/* Quick tab switch to Approvals if canApprove and not currently on approvals tab */}
           {canApprove && activeTab !== 'approvals' && (
             <Button
@@ -161,7 +189,10 @@ export function AttendancePage() {
           </TabsList>
 
           {canViewCompany && (
-            <TabsContent value="company" className="m-0 focus-visible:outline-none">
+            <TabsContent
+              value="company"
+              className="m-0 focus-visible:outline-none"
+            >
               <AttendanceGrid
                 mode="company"
                 isActive={activeTab === 'company'}
@@ -172,16 +203,34 @@ export function AttendancePage() {
 
           {canClockOwn && (
             <TabsContent value="me" className="m-0 focus-visible:outline-none">
-              <AttendanceGrid
-                mode="me"
-                isActive={activeTab === 'me'}
-              />
+              <AttendanceGrid mode="me" isActive={activeTab === 'me'} />
             </TabsContent>
           )}
 
           {canApprove && (
-            <TabsContent value="approvals" className="m-0 focus-visible:outline-none">
+            <TabsContent
+              value="approvals"
+              className="m-0 focus-visible:outline-none"
+            >
               <AttendanceApprovalsTable isActive={activeTab === 'approvals'} />
+            </TabsContent>
+          )}
+
+          {canManageShifts && (
+            <TabsContent
+              value="shifts"
+              className="m-0 focus-visible:outline-none"
+            >
+              <ShiftsTab />
+            </TabsContent>
+          )}
+
+          {canViewViolations && (
+            <TabsContent
+              value="violations"
+              className="m-0 focus-visible:outline-none"
+            >
+              <ViolationsTab />
             </TabsContent>
           )}
         </Tabs>
@@ -191,15 +240,14 @@ export function AttendancePage() {
           <AttendanceGrid mode="company" isActive={true} />
         ) : availableTabs[0].id === 'approvals' ? (
           <AttendanceApprovalsTable isActive={true} />
+        ) : availableTabs[0].id === 'shifts' ? (
+          <ShiftsTab />
+        ) : availableTabs[0].id === 'violations' ? (
+          <ViolationsTab />
         ) : (
           <AttendanceGrid mode="me" isActive={true} />
         )
       ) : null}
-
-      {/* Global Check-in Dialog */}
-      {canClockOwn && (
-        <CheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
-      )}
     </Container>
   );
 }

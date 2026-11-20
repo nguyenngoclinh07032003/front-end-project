@@ -164,7 +164,11 @@ export function TechnicianWorkloadList({
                       {workloadBadge.label}
                     </Badge>
                     <span className="text-xs text-muted-foreground font-mono">
-                      Ca: {tech.shift.startTime} - {tech.shift.endTime}
+                      {tech.shift.startTime === '--:--' ? (
+                        <span className="text-amber-500 font-sans">Chưa xếp ca</span>
+                      ) : (
+                        `Ca: ${tech.shift.startTime} - ${tech.shift.endTime}`
+                      )}
                     </span>
                   </div>
                 </div>

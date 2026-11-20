@@ -14,7 +14,7 @@ export interface PositionCurrentPolicyRow {
   position: {
     id: number;
     name: string;
-    roleCode: string;
+    roleCode: string | null;
   };
   policy: PositionPolicy | null;
 }

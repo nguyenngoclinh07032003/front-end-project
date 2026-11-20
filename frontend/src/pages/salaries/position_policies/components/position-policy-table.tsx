@@ -132,9 +132,11 @@ export function PositionPolicyTable({ asOfDate, canManage }: Props) {
                           <span className="font-semibold text-foreground text-xs">
                             {row.position.name}
                           </span>
-                          <Badge variant="outline" size="xs" className="font-mono text-[10px]">
-                            {row.position.roleCode}
-                          </Badge>
+                          {row.position.roleCode && (
+                            <Badge variant="outline" size="xs" className="font-mono text-[10px]">
+                              {row.position.roleCode}
+                            </Badge>
+                          )}
                         </div>
                       </td>
 

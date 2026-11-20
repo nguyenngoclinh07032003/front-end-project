@@ -10,6 +10,7 @@ import {
   FolderTree,
   LayoutDashboard,
   LayoutGrid,
+  LogIn,
   Menu,
   MessageSquare,
   Moon,
@@ -24,6 +25,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { useSettings } from '@/providers/settings-provider';
 import { Button } from '@/components/ui/button';
+import { CheckInDialog } from '@/pages/attendance_record/attendance/components/check-in-dialog';
 import {
   CommandDialog,
   CommandEmpty,
@@ -46,12 +48,14 @@ import { getPageInfo } from '@/config/page-titles';
 import { SidebarMenu } from './sidebar-menu';
 
 export function Header() {
-  const { user, profile } = useAuth();
+  const { user, profile, can } = useAuth();
   const { theme, setTheme } = useTheme();
   const { settings, storeOption } = useSettings();
   const location = useLocation();
   const navigate = useNavigate();
 
+  const canClockOwn = can('attendance.clock.own');
+  const [checkInOpen, setCheckInOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -207,6 +211,19 @@ export function Header() {
             <Search className="size-4.5" />
           </Button>
 
+          {/* Quick Check-in Button */}
+          {canClockOwn && (
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs shadow-xs px-2.5 sm:px-3 rounded-lg transition-colors shrink-0"
+              onClick={() => setCheckInOpen(true)}
+              title="Vào ca ngay"
+            >
+              <LogIn className="size-3.5" />
+              <span className="hidden sm:inline">Vào ca ngay</span>
+            </Button>
+          )}
+
           {/* 2. Apps Menu Dropdown */}
           <AppsDropdownMenu
             trigger={
@@ -288,7 +305,7 @@ export function Header() {
                       mediaUrl(
                         user?.avatar ||
                           profile?.avatar ||
-                          (profile as any)?.avatarUrl,
+                          (profile as { avatarUrl?: string })?.avatarUrl,
                       ) || toAbsoluteUrl('/media/avatars/blank.png')
                     }
                     alt={displayName}
@@ -372,6 +389,11 @@ export function Header() {
           </CommandGroup>
         </CommandList>
       </CommandDialog>
+
+      {/* Global Check-in Dialog */}
+      {canClockOwn && (
+        <CheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
+      )}
     </>
   );
 }

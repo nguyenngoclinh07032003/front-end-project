@@ -8,8 +8,6 @@ import {
   AttendancePage,
   MyAttendancePage,
 } from '@/pages/attendance_record/attendance';
-import { ShiftsPage } from '@/pages/attendance_record/shifts';
-import { ViolationsPage } from '@/pages/attendance_record/violations';
 import { SalaryConfigPage } from '@/pages/salaries';
 import { PayrollPage } from '@/pages/payroll';
 import { ShopCustomersPage } from '@/pages/customers';
@@ -300,22 +298,18 @@ export function AppRoutingSetup() {
               path="/attendance/approvals"
               element={<Navigate to="/attendance?tab=approvals" replace />}
             />
-            {/* SHIFTS (CA LÀM VIỆC VĂN PHÒNG) */}
+            {/* SHIFTS (CA LÀM VIỆC VĂN PHÒNG - REDIRECT TO ATTENDANCE TAB) */}
             <Route
               path="/attendance/shifts"
-              element={
-                <RequirePermission code={PERMISSIONS.ATTENDANCE_CONFIG_MANAGE}>
-                  <ShiftsPage />
-                </RequirePermission>
-              }
+              element={<Navigate to="/attendance?tab=shifts" replace />}
             />
             <Route
               path="/attendance/shift-templates"
-              element={<Navigate to="/attendance/shifts" replace />}
+              element={<Navigate to="/attendance?tab=shifts" replace />}
             />
             <Route
               path="/shifts"
-              element={<Navigate to="/attendance/shifts" replace />}
+              element={<Navigate to="/attendance?tab=shifts" replace />}
             />
 
             {/* ATTENDANCE PERIODS (KỲ TÍNH LƯƠNG - REDIRECT TO SALARY CONFIG) */}
@@ -328,27 +322,18 @@ export function AppRoutingSetup() {
               element={<Navigate to="/salaries/config" replace />}
             />
 
-            {/* VIOLATIONS (VI PHẠM & TIỀN PHẠT) */}
+            {/* VIOLATIONS (VI PHẠM & TIỀN PHẠT - REDIRECT TO ATTENDANCE TAB) */}
             <Route
               path="/violations"
-              element={
-                <RequirePermission
-                  anyOf={[
-                    PERMISSIONS.ATTENDANCE_CLOCK_OWN,
-                    PERMISSIONS.VIOLATION_READ,
-                  ]}
-                >
-                  <ViolationsPage />
-                </RequirePermission>
-              }
+              element={<Navigate to="/attendance?tab=violations" replace />}
             />
             <Route
               path="/violations/me"
-              element={<Navigate to="/violations?tab=me" replace />}
+              element={<Navigate to="/attendance?tab=violations" replace />}
             />
             <Route
               path="/attendance/violations"
-              element={<Navigate to="/violations" replace />}
+              element={<Navigate to="/attendance?tab=violations" replace />}
             />
 
             {/* SALARIES CONFIG (CẤU HÌNH LƯƠNG) */}

@@ -118,22 +118,27 @@ export const MENU_SIDEBAR: MenuConfig = [
     heading: 'Chấm công',
   },
   {
-    key: 'attendance_shifts',
-    title: 'Ca làm việc',
-    icon: 'lucide:calendar-cog',
-    path: '/attendance/shifts',
-  },
-  {
     key: 'attendance_all',
     title: 'Bảng chấm công',
     icon: 'lucide:calendar-days',
     path: '/attendance',
-  },
-  {
-    key: 'violations',
-    title: 'Vi phạm',
-    icon: 'lucide:alert-triangle',
-    path: '/violations',
+    children: [
+      {
+        key: 'attendance_board',
+        title: 'Bảng chấm công',
+        path: '/attendance',
+      },
+      {
+        key: 'attendance_shifts',
+        title: 'Ca làm việc',
+        path: '/attendance?tab=shifts',
+      },
+      {
+        key: 'violations',
+        title: 'Vi phạm',
+        path: '/attendance?tab=violations',
+      },
+    ],
   },
   {
     key: 'technician_schedule',

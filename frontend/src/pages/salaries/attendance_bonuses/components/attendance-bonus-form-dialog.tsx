@@ -137,7 +137,7 @@ export function AttendanceBonusFormDialog({
         note: '',
       });
     }
-  }, [open, mode, editingItem, targetUser, initialEffectiveDate, suggestedPeriodStart]);
+  }, [open, mode, editingItem, targetUser, initialEffectiveDate, suggestedPeriodStart, createForm, editForm]);
 
   const isSubmitting =
     mode === 'edit' ? editForm.formState.isSubmitting : createForm.formState.isSubmitting;
@@ -187,7 +187,7 @@ export function AttendanceBonusFormDialog({
         toast.success(`Đã cập nhật mức thưởng riêng của ${editingItem.user.fullName}`);
         onSuccess?.();
         onOpenChange(false);
-      } catch (err: any) {
+      } catch (err: unknown) {
         handleApiError(err, values.effectiveDate || editingItem.effectiveDate);
       }
     } else {
@@ -213,15 +213,26 @@ export function AttendanceBonusFormDialog({
         );
         onSuccess?.();
         onOpenChange(false);
-      } catch (err: any) {
+      } catch (err: unknown) {
         handleApiError(err, values.effectiveDate);
       }
     }
   };
 
-  const handleApiError = (err: any, effDate?: string) => {
-    const status = err?.response?.status;
-    const respData = err?.response?.data;
+  const handleApiError = (err: unknown, effDate?: string) => {
+    const errorObj = err as {
+      response?: {
+        status?: number;
+        data?: {
+          code?: string;
+          errorCode?: string;
+          message?: string;
+          errors?: Array<{ field?: string; message?: string }>;
+        };
+      };
+    };
+    const status = errorObj?.response?.status;
+    const respData = errorObj?.response?.data;
     const errCode = respData?.code || respData?.errorCode;
     const message = respData?.message || '';
 
@@ -233,10 +244,16 @@ export function AttendanceBonusFormDialog({
       return;
     }
 
-    if (status === 409) {
-      toast.error(
-        'Nhân viên này đã có mức thưởng riêng vào đúng ngày hiệu lực đã chọn. Vui lòng đổi ngày khác hoặc sửa dòng đã tồn tại.',
-      );
+    if (status === 409 || errCode === 'ATTENDANCE_BONUS_EXISTS') {
+      const errMsg =
+        respData?.errors?.[0]?.message ||
+        'Nhân viên này đã có mức thưởng riêng vào đúng ngày hiệu lực đã chọn. Vui lòng đổi ngày khác hoặc sửa dòng đã tồn tại.';
+      toast.error(errMsg);
+      if (mode === 'edit') {
+        editForm.setError('effectiveDate', { message: errMsg });
+      } else {
+        createForm.setError('effectiveDate', { message: errMsg });
+      }
       return;
     }
 
@@ -370,25 +387,39 @@ export function AttendanceBonusFormDialog({
                 )}
               </div>
 
-              <Controller
-                control={(mode === 'edit' ? editForm.control : createForm.control) as any}
-                name="bonusAmount"
-                render={({ field }) => (
-                  <QuickMoneyInput
-                    id="bonus-amount-input"
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    placeholder="VD: 500 (hoặc 500.000, 0 là không thưởng)"
-                    allowZero={true}
-                    error={
-                      mode === 'edit'
-                        ? editForm.formState.errors.bonusAmount?.message
-                        : createForm.formState.errors.bonusAmount?.message
-                    }
-                  />
-                )}
-              />
+              {mode === 'edit' ? (
+                <Controller
+                  control={editForm.control}
+                  name="bonusAmount"
+                  render={({ field }) => (
+                    <QuickMoneyInput
+                      id="bonus-amount-input"
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      placeholder="VD: 500 (hoặc 500.000, 0 là không thưởng)"
+                      allowZero={true}
+                      error={editForm.formState.errors.bonusAmount?.message}
+                    />
+                  )}
+                />
+              ) : (
+                <Controller
+                  control={createForm.control}
+                  name="bonusAmount"
+                  render={({ field }) => (
+                    <QuickMoneyInput
+                      id="bonus-amount-input"
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      placeholder="VD: 500 (hoặc 500.000, 0 là không thưởng)"
+                      allowZero={true}
+                      error={createForm.formState.errors.bonusAmount?.message}
+                    />
+                  )}
+                />
+              )}
 
               {/* Explanations for 0 VND vs normal amount */}
               {currentBonusAmount === 0 ? (

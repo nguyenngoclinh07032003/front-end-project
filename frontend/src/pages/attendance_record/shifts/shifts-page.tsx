@@ -6,13 +6,16 @@ import {
   ToolbarDescription,
 } from '@/partials/common/toolbar';
 import { useAuth } from '@/auth/context/auth-context';
-import { Info, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { ShiftTable } from './components/shift-table';
+import { ShiftsTab } from './components/shifts-tab';
 
 export function ShiftsPage() {
   const { can } = useAuth();
-  const canViewShifts = can('attendance.config.manage');
+  const canViewShifts =
+    can('attendance.config.manage') ||
+    can('attendance.read.all') ||
+    can('request.read.all');
 
   if (!canViewShifts) {
     return (
@@ -21,7 +24,7 @@ export function ShiftsPage() {
           <ToolbarHeading>
             <ToolbarPageTitle text="Ca làm việc" />
             <ToolbarDescription>
-              Quản lý danh mục ca làm việc, khung giờ và quy định chấm công.
+              Quản lý danh mục ca làm việc, lịch ca thợ và quy định chấm công.
             </ToolbarDescription>
           </ToolbarHeading>
         </Toolbar>
@@ -35,7 +38,7 @@ export function ShiftsPage() {
               Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Bạn không có quyền (<code>attendance.config.manage</code>) để xem danh mục ca làm việc.
+              Bạn không có quyền để xem ca làm việc.
             </p>
           </CardContent>
         </Card>
@@ -49,18 +52,12 @@ export function ShiftsPage() {
         <ToolbarHeading>
           <ToolbarPageTitle text="Quản lý Ca làm việc" />
           <ToolbarDescription>
-            Khai báo danh mục ca làm việc nền tảng, thiết lập khung giờ và theo dõi lịch sử chấm công theo ca.
+            Theo dõi, xếp ca làm việc cho kỹ thuật viên theo ngày và quản lý danh mục ca mẫu nền tảng.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>
 
-      {/* Note about technician shifts */}
-      <div className="p-3 rounded-lg border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs flex items-center gap-2">
-        <Info className="size-4 shrink-0" />
-        <span>Ca của thợ do điều phối xếp tại Điều phối & Lịch hẹn, không tạo ở đây.</span>
-      </div>
-
-      <ShiftTable />
+      <ShiftsTab />
     </Container>
   );
 }

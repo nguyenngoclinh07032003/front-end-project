@@ -1,5 +1,6 @@
 export { ViolationsPage } from './violations-page';
 export { MyViolationsPage } from './my-violations-page';
+export { ViolationsTab } from './components/violations-tab';
 export * from './types';
 export * from './schemas';
 export * from './components/violations-table';

@@ -40,7 +40,7 @@ const getTodayVnDate = () => {
 };
 
 // Chuyển đổi giờ ISO sang % trên trục 24 giờ (0 - 1440 phút)
-function getTimePosition(isoString: string, _targetDate: string) {
+function getTimePosition(isoString: string) {
   const d = new Date(isoString);
   const hours = d.getHours();
   const minutes = d.getMinutes();
@@ -49,10 +49,20 @@ function getTimePosition(isoString: string, _targetDate: string) {
   return percent;
 }
 
-export function TeamSchedulePage() {
+interface TeamSchedulePageProps {
+  standalone?: boolean;
+}
+
+export function TeamSchedulePage({ standalone = true }: TeamSchedulePageProps) {
   const { can } = useAuth();
-  const canManage = can(PERMISSIONS.REQUEST_MANAGE);
-  const canReadAll = can(PERMISSIONS.REQUEST_READ_ALL);
+  const canManage =
+    can(PERMISSIONS.REQUEST_MANAGE) ||
+    can('attendance.config.manage') ||
+    can('attendance.manage');
+  const canReadAll =
+    can(PERMISSIONS.REQUEST_READ_ALL) ||
+    can('attendance.read.all') ||
+    can('attendance.config.manage');
   const canView = canManage || canReadAll;
 
   const [selectedDate, setSelectedDate] = useState<string>(getTodayVnDate);
@@ -65,7 +75,7 @@ export function TeamSchedulePage() {
     { enabled: canView },
   );
 
-  const technicians = data?.technicians || [];
+  const technicians = useMemo(() => data?.technicians || [], [data?.technicians]);
 
   // Thống kê nhanh
   const stats = useMemo(() => {
@@ -115,6 +125,19 @@ export function TeamSchedulePage() {
   };
 
   if (!canView) {
+    if (!standalone) {
+      return (
+        <Card className="border border-border">
+          <CardContent className="flex flex-col items-center justify-center p-8 text-center">
+            <ShieldAlert className="size-10 text-destructive mb-2" />
+            <h3 className="text-sm font-semibold">Từ chối truy cập</h3>
+            <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+              Bạn không có quyền xem lịch đội ngũ kỹ thuật viên.
+            </p>
+          </CardContent>
+        </Card>
+      );
+    }
     return (
       <Container width="fluid" className="py-8">
         <Card>
@@ -133,30 +156,53 @@ export function TeamSchedulePage() {
   // Danh sách mốc giờ trên trục 24h (mỗi 2 tiếng: 0h, 2h, ... 24h)
   const hourMarkers = Array.from({ length: 13 }, (_, i) => i * 2);
 
-  return (
-    <Container width="fluid" className="flex flex-col gap-5 py-5">
+  const content = (
+    <div className="flex flex-col gap-4">
       {/* 1. Page Header */}
-      <Toolbar>
-        <ToolbarHeading>
-          <ToolbarPageTitle text="Lịch Đội Thợ & Ca Làm Việc" />
-          <ToolbarDescription>
-            Theo dõi ca trực, lịch nghỉ phép và công việc thực tế trong ngày của toàn bộ đội ngũ kỹ thuật viên (SUC-038).
-          </ToolbarDescription>
-        </ToolbarHeading>
-
-        <div className="flex items-center gap-2">
+      {!standalone ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">
+              Lịch ca làm việc của kỹ thuật viên theo ngày
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Theo dõi và xếp ca trực thực tế, khung giờ và trạng thái làm việc cho từng thợ.
+            </p>
+          </div>
           {canManage && (
             <Button
               size="sm"
-              className="h-9 text-xs gap-1.5 font-medium bg-primary text-primary-foreground shadow-xs"
+              className="h-8 text-xs gap-1.5 font-medium bg-primary text-primary-foreground shadow-xs shrink-0"
               onClick={() => handleOpenCreateShift()}
             >
               <Plus className="size-3.5" />
-              Thêm ca trực mới
+              Xếp ca mới cho thợ
             </Button>
           )}
         </div>
-      </Toolbar>
+      ) : (
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarPageTitle text="Lịch Đội Thợ & Ca Làm Việc" />
+            <ToolbarDescription>
+              Theo dõi ca trực, lịch nghỉ phép và công việc thực tế trong ngày của toàn bộ đội ngũ kỹ thuật viên (SUC-038).
+            </ToolbarDescription>
+          </ToolbarHeading>
+
+          <div className="flex items-center gap-2">
+            {canManage && (
+              <Button
+                size="sm"
+                className="h-9 text-xs gap-1.5 font-medium bg-primary text-primary-foreground shadow-xs"
+                onClick={() => handleOpenCreateShift()}
+              >
+                <Plus className="size-3.5" />
+                Thêm ca trực mới
+              </Button>
+            )}
+          </div>
+        </Toolbar>
+      )}
 
       {/* 2. Controls & Date Navigation */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-card p-3 rounded-xl border border-border/80 shadow-2xs">
@@ -375,8 +421,8 @@ export function TeamSchedulePage() {
 
                         {/* Shifts Bars */}
                         {t.shifts?.map((shift) => {
-                          const left = getTimePosition(shift.starts_at, selectedDate);
-                          const right = getTimePosition(shift.ends_at, selectedDate);
+                          const left = getTimePosition(shift.starts_at);
+                          const right = getTimePosition(shift.ends_at);
                           const width = Math.max(3, right - left);
 
                           const isAvailable = shift.shift_status === 'AVAILABLE';
@@ -421,8 +467,8 @@ export function TeamSchedulePage() {
 
                         {/* Jobs Bars */}
                         {t.jobs?.map((job) => {
-                          const left = getTimePosition(job.scheduled_start, selectedDate);
-                          const right = getTimePosition(job.scheduled_end, selectedDate);
+                          const left = getTimePosition(job.scheduled_start);
+                          const right = getTimePosition(job.scheduled_end);
                           const width = Math.max(2.5, right - left);
 
                           const startText = new Date(job.scheduled_start).toLocaleTimeString('vi-VN', {
@@ -464,6 +510,16 @@ export function TeamSchedulePage() {
         editingShift={editingShift}
         defaultTechnicianId={defaultTechId}
       />
+    </div>
+  );
+
+  if (!standalone) {
+    return content;
+  }
+
+  return (
+    <Container width="fluid" className="flex flex-col gap-5 py-5">
+      {content}
     </Container>
   );
 }

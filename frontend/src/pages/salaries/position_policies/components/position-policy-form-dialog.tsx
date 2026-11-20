@@ -19,6 +19,7 @@ import { Briefcase, Loader2, Plus } from 'lucide-react';
 import { positionPolicyFormSchema } from '../schemas';
 import { useCreatePositionPolicy, useUpdatePositionPolicy } from '../api';
 import type { PositionCurrentPolicyRow, PositionPolicy } from '../types';
+import { parseApiError } from '@/lib/api-error';
 
 interface Props {
   open: boolean;
@@ -124,17 +125,22 @@ export function PositionPolicyFormDialog({
       }
       onOpenChange(false);
       onSuccess?.();
-    } catch (err: any) {
-      const code = err?.response?.data?.code;
-      const msg = err?.response?.data?.message;
+    } catch (err: unknown) {
+      const apiErr = parseApiError(err);
+      const code = apiErr.code;
 
-      if (code === 'POSITION_POLICY_DUPLICATE') {
-        setErrors({ effectiveDate: 'Đã có chính sách khác cùng ngày hiệu lực cho chức vụ này.' });
-      } else if (code === 'POSITION_POLICY_LOCKED_BY_PAYROLL') {
-        const earliest = err?.response?.data?.details?.earliestAllowedAfter;
-        toast.error(`Kỳ lương chứa ngày hiệu lực đã bị chốt. Chỉ có thể tạo sau ngày: ${earliest || 'kỳ đã chốt'}.`);
+      if (code === 'POSITION_POLICY_EXISTS' || code === 'POSITION_POLICY_DUPLICATE') {
+        setErrors((prev) => ({
+          ...prev,
+          effectiveDate:
+            apiErr.errors?.effectiveDate ||
+            'Đã có chính sách khác cùng ngày hiệu lực cho chức vụ này.',
+        }));
+      } else if (apiErr.errors && Object.keys(apiErr.errors).length > 0) {
+        setErrors((prev) => ({ ...prev, ...apiErr.errors }));
+        toast.error(apiErr.message || 'Dữ liệu không hợp lệ.');
       } else {
-        toast.error(msg || 'Có lỗi xảy ra khi lưu chính sách chức vụ.');
+        toast.error(apiErr.message || 'Có lỗi xảy ra khi lưu chính sách chức vụ.');
       }
     }
   };
@@ -155,7 +161,9 @@ export function PositionPolicyFormDialog({
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                 <span>Chức vụ: <strong>{positionRow.position.name}</strong></span>
-                <Badge variant="outline" size="xs">{positionRow.position.roleCode}</Badge>
+                {positionRow.position.roleCode && (
+                  <Badge variant="outline" size="xs">{positionRow.position.roleCode}</Badge>
+                )}
               </DialogDescription>
             </div>
           </div>

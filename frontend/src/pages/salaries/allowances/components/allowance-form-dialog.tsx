@@ -71,7 +71,7 @@ export function AllowanceFormDialog({
 
   // Form for create / stop
   const createForm = useForm<CreateAllowanceFormData>({
-    resolver: zodResolver(createAllowanceSchema) as any,
+    resolver: zodResolver(createAllowanceSchema),
     defaultValues: {
       userId: targetUser?.id || 0,
       amount: mode === 'stop' ? 0 : 0,
@@ -82,7 +82,7 @@ export function AllowanceFormDialog({
 
   // Form for edit
   const editForm = useForm<UpdateAllowanceFormData>({
-    resolver: zodResolver(updateAllowanceSchema) as any,
+    resolver: zodResolver(updateAllowanceSchema),
     defaultValues: {
       amount: editingItem ? Number(editingItem.amount) : 0,
       effectiveDate: editingItem?.effectiveDate || '',
@@ -100,7 +100,7 @@ export function AllowanceFormDialog({
     if (mode === 'create') {
       createForm.reset({
         userId: targetUser?.id || 0,
-        amount: undefined as any,
+        amount: 0,
         effectiveDate: initialEffectiveDate || getDefaultNextMonthEffectiveDate(),
         note: '',
       });
@@ -123,10 +123,10 @@ export function AllowanceFormDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Handle 422 payroll locked error
-  const handlePayrollLockError = (err: any) => {
-    const data = err?.response?.data;
-    if (data?.code === 'ALLOWANCE_LOCKED_BY_PAYROLL' && data?.details) {
-      setPayrollLockDetails(data.details);
+  const handlePayrollLockError = (err: unknown) => {
+    const errorData = (err as { response?: { data?: { code?: string; details?: PayrollLockDetails } } })?.response?.data;
+    if (errorData?.code === 'ALLOWANCE_LOCKED_BY_PAYROLL' && errorData?.details) {
+      setPayrollLockDetails(errorData.details);
       return true;
     }
     return false;
@@ -150,16 +150,18 @@ export function AllowanceFormDialog({
       );
       onOpenChange(false);
       onSuccess?.();
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (handlePayrollLockError(err)) {
         return;
       }
 
-      const resData = err?.response?.data;
-      if (resData?.code === 'DUPLICATE_RESOURCE') {
-        toast.error(
-          `Đã tồn tại mức phụ cấp cho ngày ${formatSalaryDate(data.effectiveDate)}. Vui lòng chọn ngày khác hoặc sửa bản ghi hiện có.`,
-        );
+      const resData = (err as { response?: { data?: { code?: string; message?: string; errors?: Array<{ field?: string; message?: string }> } } })?.response?.data;
+      if (resData?.code === 'DUPLICATE_RESOURCE' || resData?.code === 'ALLOWANCE_EXISTS') {
+        const errMsg =
+          resData?.errors?.[0]?.message ||
+          `Đã tồn tại mức phụ cấp cho ngày ${formatSalaryDate(data.effectiveDate)}. Vui lòng chọn ngày khác hoặc sửa bản ghi hiện có.`;
+        toast.error(errMsg);
+        createForm.setError('effectiveDate', { message: errMsg });
         return;
       }
 
@@ -192,20 +194,22 @@ export function AllowanceFormDialog({
       toast.success('Đã cập nhật sửa lỗi mức phụ cấp thành công!');
       onOpenChange(false);
       onSuccess?.();
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (handlePayrollLockError(err)) {
         return;
       }
 
-      const resData = err?.response?.data;
+      const resData = (err as { response?: { data?: { code?: string; message?: string; errors?: Array<{ field?: string; message?: string }> } } })?.response?.data;
       if (resData?.code === 'ALLOWANCE_NOTHING_TO_UPDATE') {
         toast.info('Không có dữ liệu thay đổi để cập nhật.');
         return;
       }
-      if (resData?.code === 'DUPLICATE_RESOURCE') {
-        toast.error(
-          `Đã tồn tại mức phụ cấp khác cho ngày ${formatSalaryDate(data.effectiveDate)}.`,
-        );
+      if (resData?.code === 'DUPLICATE_RESOURCE' || resData?.code === 'ALLOWANCE_EXISTS') {
+        const errMsg =
+          resData?.errors?.[0]?.message ||
+          `Đã tồn tại mức phụ cấp khác cho ngày ${formatSalaryDate(data.effectiveDate)}.`;
+        toast.error(errMsg);
+        editForm.setError('effectiveDate', { message: errMsg });
         return;
       }
 

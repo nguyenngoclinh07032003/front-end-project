@@ -73,7 +73,7 @@ export function ShiftRateFormDialog({
 
   // 2. Form state for Create Mode
   const createForm = useForm<CreateShiftRatesFormData>({
-    resolver: zodResolver(createShiftRatesSchema) as any,
+    resolver: zodResolver(createShiftRatesSchema),
     defaultValues: {
       userId: targetUser?.id || 0,
       effectiveDate: initialEffectiveDate || getDefaultNextMonthEffectiveDate(),
@@ -87,7 +87,7 @@ export function ShiftRateFormDialog({
 
   // 3. Form state for Edit Mode
   const editForm = useForm<UpdateShiftRateFormData>({
-    resolver: zodResolver(updateShiftRateSchema) as any,
+    resolver: zodResolver(updateShiftRateSchema),
     defaultValues: {
       ratePerCa: editingItem ? Number(editingItem.ratePerCa) : 0,
       effectiveDate: editingItem?.effectiveDate || '',
@@ -124,10 +124,10 @@ export function ShiftRateFormDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Handle 422 payroll locked error
-  const handlePayrollLockError = (err: any) => {
-    const data = err?.response?.data;
-    if (data?.code === 'SHIFT_RATE_LOCKED_BY_PAYROLL' && data?.details) {
-      setPayrollLockDetails(data.details);
+  const handlePayrollLockError = (err: unknown) => {
+    const errorData = (err as { response?: { data?: { code?: string; details?: PayrollLockDetails } } })?.response?.data;
+    if (errorData?.code === 'SHIFT_RATE_LOCKED_BY_PAYROLL' && errorData?.details) {
+      setPayrollLockDetails(errorData.details);
       return true;
     }
     return false;
@@ -172,9 +172,20 @@ export function ShiftRateFormDialog({
       );
       onOpenChange(false);
       onSuccess?.();
-    } catch (err: any) {
-      successCount = err?.createdCount ?? 0;
-      if (err?.failedDto?.dayType === 'sunday') {
+    } catch (err: unknown) {
+      const errorObj = err as {
+        createdCount?: number;
+        failedDto?: { dayType?: string };
+        response?: {
+          data?: {
+            code?: string;
+            message?: string;
+            errors?: Array<{ field?: string; message?: string }>;
+          };
+        };
+      };
+      successCount = errorObj?.createdCount ?? 0;
+      if (errorObj?.failedDto?.dayType === 'sunday') {
         failedDayType = 'Chủ nhật';
       }
 
@@ -182,11 +193,13 @@ export function ShiftRateFormDialog({
         return;
       }
 
-      const resData = err?.response?.data;
-      if (resData?.code === 'DUPLICATE_RESOURCE') {
-        toast.error(
-          `Đã tồn tại đơn giá ca cho ngày ${formatSalaryDate(data.effectiveDate)}. Vui lòng chọn ngày hiệu lực khác hoặc sửa bản ghi hiện có.`,
-        );
+      const resData = errorObj?.response?.data;
+      if (resData?.code === 'DUPLICATE_RESOURCE' || resData?.code === 'SHIFT_RATE_EXISTS') {
+        const errMsg =
+          resData?.errors?.[0]?.message ||
+          `Đã tồn tại đơn giá ca cho ngày ${formatSalaryDate(data.effectiveDate)}. Vui lòng chọn ngày hiệu lực khác hoặc sửa bản ghi hiện có.`;
+        toast.error(errMsg);
+        createForm.setError('effectiveDate', { message: errMsg });
         return;
       }
 
@@ -228,20 +241,22 @@ export function ShiftRateFormDialog({
       toast.success('Đã cập nhật sửa lỗi đơn giá ca thành công!');
       onOpenChange(false);
       onSuccess?.();
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (handlePayrollLockError(err)) {
         return;
       }
 
-      const resData = err?.response?.data;
+      const resData = (err as { response?: { data?: { code?: string; message?: string; errors?: Array<{ field?: string; message?: string }> } } })?.response?.data;
       if (resData?.code === 'SHIFT_RATE_NOTHING_TO_UPDATE') {
         toast.info('Không có dữ liệu thay đổi để cập nhật.');
         return;
       }
-      if (resData?.code === 'DUPLICATE_RESOURCE') {
-        toast.error(
-          `Đã có đơn giá ca khác cùng loại ngày hiệu lực từ ${formatSalaryDate(data.effectiveDate)}.`,
-        );
+      if (resData?.code === 'DUPLICATE_RESOURCE' || resData?.code === 'SHIFT_RATE_EXISTS') {
+        const errMsg =
+          resData?.errors?.[0]?.message ||
+          `Đã có đơn giá ca khác cùng loại ngày hiệu lực từ ${formatSalaryDate(data.effectiveDate)}.`;
+        toast.error(errMsg);
+        editForm.setError('effectiveDate', { message: errMsg });
         return;
       }
 

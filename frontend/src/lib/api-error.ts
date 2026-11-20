@@ -50,6 +50,16 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   PAYMENT_REQUIRED: 'Đơn hàng chưa thanh toán đủ tiền, chưa thể nghiệm thu.',
   RECEIPT_REQUIRED: 'Thiếu hóa đơn/biên lai linh kiện mua ngoài.',
   DUPLICATE_REQUEST: 'Yêu cầu bị trùng lặp, vui lòng không thao tác quá nhanh.',
+  SHIFT_RATE_EXISTS: 'Đã tồn tại đơn giá ca cho ngày hiệu lực này.',
+  ALLOWANCE_EXISTS: 'Đã tồn tại mức phụ cấp cho ngày hiệu lực này.',
+  ATTENDANCE_BONUS_EXISTS: 'Đã tồn tại mức thưởng chuyên cần cho ngày hiệu lực này.',
+  POSITION_POLICY_EXISTS: 'Đã tồn tại chính sách chức vụ cho ngày hiệu lực này.',
+  EMPLOYEE_NOT_FOUND: 'Không tìm thấy nhân viên chấm công.',
+  POSITION_NOT_FOUND: 'Không tìm thấy chức vụ.',
+  SHIFT_RATE_NOT_FOUND: 'Không tìm thấy bản ghi đơn giá ca.',
+  ALLOWANCE_NOT_FOUND: 'Không tìm thấy bản ghi phụ cấp.',
+  ATTENDANCE_BONUS_NOT_FOUND: 'Không tìm thấy bản ghi thưởng chuyên cần.',
+  POSITION_POLICY_NOT_FOUND: 'Không tìm thấy chính sách chức vụ.',
 };
 
 function toFieldErrors(raw: unknown): Record<string, string> | undefined {

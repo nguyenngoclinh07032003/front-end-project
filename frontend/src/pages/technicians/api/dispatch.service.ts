@@ -7,11 +7,16 @@ import { servicesApi } from '@/pages/services/api/services.api';
 import type { OfficeRequestItem } from '@/pages/orders/types/order.types';
 import { isTechnicianRoleName } from '@/pages/users/components/user-create-dialog';
 import { findMatchingCategory } from '@/pages/users/utils/specialty-category-mapper';
+import type { CategoryListItem } from '@/schemas/service-category.schemas';
+import { shiftsApi } from '@/pages/attendance_record/shifts/api';
+import { formatShiftTime, type Shift } from '@/pages/attendance_record/shifts/types';
+import { shiftsApi as scheduleShiftsApi } from '@/pages/schedule/api/shifts.api';
 import {
   Appointment,
   AppointmentPriority,
   AppointmentStatus,
   DispatchLog,
+  ShiftInfo,
   Technician,
 } from '../types/dispatch.types';
 
@@ -42,7 +47,7 @@ function saveToStorage<T>(key: string, val: T): void {
  */
 function mapOfficeRequestToAppointment(
   req: OfficeRequestItem,
-  categories: Array<{ category_name: string }> = [],
+  categories: CategoryListItem[] = [],
 ): Appointment {
   const preferredDate = req.preferred_time
     ? req.preferred_time.split('T')[0]
@@ -76,7 +81,7 @@ function mapOfficeRequestToAppointment(
   let categoryIcon: string | null = 'air-vent';
   let categoryColor: string | null = '#2563eb';
   if (req.problem_description && categories.length > 0) {
-    const matched = findMatchingCategory(req.problem_description, categories as any);
+    const matched = findMatchingCategory(req.problem_description, categories);
     if (matched) {
       categoryName = matched.category_name;
       categoryIcon = matched.icon || matched.type_icon || 'wrench';
@@ -160,17 +165,167 @@ function mapOfficeRequestToAppointment(
 }
 
 /**
+ * Lấy danh sách ca làm việc từ catalog /attendance/shifts (GET /shifts hoặc /attendance/shifts)
+ */
+async function fetchShiftCatalog(signal?: AbortSignal): Promise<Shift[]> {
+  try {
+    const res = await shiftsApi.list(signal);
+    if (Array.isArray(res) && res.length > 0) {
+      return res;
+    }
+  } catch (err) {
+    if (axios.isCancel(err) || (err as { name?: string })?.name === 'CanceledError') {
+      throw err;
+    }
+  }
+
+  try {
+    const res = await hrmss.get<Shift[]>('/attendance/shifts', { signal });
+    if (Array.isArray(res) && res.length > 0) {
+      return res;
+    }
+  } catch (err) {
+    if (axios.isCancel(err) || (err as { name?: string })?.name === 'CanceledError') {
+      throw err;
+    }
+  }
+
+  return [];
+}
+
+/**
+ * Trích xuất giờ HH:mm an toàn từ chuỗi ISO 8601
+ */
+function extractHHmmFromIso(isoStr?: string | null): string {
+  if (!isoStr) return '--:--';
+  try {
+    const d = new Date(isoStr);
+    if (!isNaN(d.getTime())) {
+      const h = String(d.getHours()).padStart(2, '0');
+      const m = String(d.getMinutes()).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+  } catch {
+    // fallback
+  }
+  if (isoStr.includes(':')) {
+    const parts = isoStr.split(':');
+    return `${parts[0].padStart(2, '0')}:${parts[1].slice(0, 2).padStart(2, '0')}`;
+  }
+  return '--:--';
+}
+
+/**
  * Service Điều phối Kỹ thuật viên & Lịch hẹn kết nối API thật của hệ thống
  */
 export const dispatchService = {
-  // --- 1. LẤY DANH SÁCH KỸ THUẬT VIÊN THẬT (GET /users?type=staff) ---
+  // --- 1. LẤY DANH SÁCH KỸ THUẬT VIÊN THẬT (GET /users?type=staff) & CA TỪ /attendance/shifts ---
   getTechnicians: async (signal?: AbortSignal): Promise<Technician[]> => {
     try {
-      const raw = await hrmss.get<unknown>('/users', {
-        params: { type: 'staff', limit: 100 },
-        signal,
-      });
-      const parsed = StaffListSchema.parse(raw);
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+      const [rawUsers, shifts, dailyScheduleRes] = await Promise.all([
+        hrmss.get<unknown>('/users', {
+          params: { type: 'staff', limit: 100 },
+          signal,
+        }),
+        fetchShiftCatalog(signal),
+        scheduleShiftsApi
+          .getDailySchedule({ date: todayStr }, signal)
+          .catch((err) => {
+            if (axios.isCancel(err) || (err as { name?: string })?.name === 'CanceledError') {
+              throw err;
+            }
+            return null;
+          }),
+      ]);
+      const parsed = StaffListSchema.parse(rawUsers);
+
+      // Xác định ca làm việc từ catalog /attendance/shifts
+      const activeShifts = shifts.filter((s) => s.isActive);
+      const primaryShift = activeShifts.length > 0 ? activeShifts[0] : shifts[0];
+      const defaultShift: ShiftInfo = primaryShift
+        ? {
+            name: primaryShift.name,
+            startTime: formatShiftTime(primaryShift.startTime),
+            endTime: formatShiftTime(primaryShift.endTime),
+          }
+        : {
+            name: 'Ca hành chính',
+            startTime: '08:00',
+            endTime: '17:30',
+          };
+
+      const resolveTechShift = (
+        u: unknown,
+      ): { shift: ShiftInfo; isUnavailable: boolean } => {
+        const uId =
+          typeof (u as { id: unknown }).id === 'number'
+            ? (u as { id: number }).id
+            : Number((u as { id: unknown }).id) || null;
+
+        // 1. Ưu tiên cao nhất: Lịch ca thật của thợ được xếp theo ngày hôm nay
+        if (uId && dailyScheduleRes?.technicians) {
+          const techDaily = dailyScheduleRes.technicians.find(
+            (t) => t.technician?.technician_id === uId,
+          );
+          if (techDaily && Array.isArray(techDaily.shifts) && techDaily.shifts.length > 0) {
+            const activeTodayShift =
+              techDaily.shifts.find((s) => s.shift_status === 'AVAILABLE') ||
+              techDaily.shifts[0];
+            if (activeTodayShift) {
+              const start = extractHHmmFromIso(activeTodayShift.starts_at);
+              const end = extractHHmmFromIso(activeTodayShift.ends_at);
+              if (start !== '--:--' && end !== '--:--') {
+                return {
+                  shift: {
+                    name: activeTodayShift.status_reason || 'Ca trực thợ',
+                    startTime: start,
+                    endTime: end,
+                  },
+                  isUnavailable: activeTodayShift.shift_status === 'UNAVAILABLE',
+                };
+              }
+            }
+          }
+        }
+
+        // 2. Kiểm tra nếu user có cấu hình shift/shiftId riêng
+        const custom = u as {
+          shiftId?: number;
+          shift_id?: number;
+          shift?: { name?: string; startTime?: string; endTime?: string };
+        };
+
+        if (custom.shift?.startTime && custom.shift?.endTime) {
+          return {
+            shift: {
+              name: custom.shift.name || defaultShift.name,
+              startTime: formatShiftTime(custom.shift.startTime),
+              endTime: formatShiftTime(custom.shift.endTime),
+            },
+            isUnavailable: false,
+          };
+        }
+
+        const shiftId = custom.shiftId ?? custom.shift_id;
+        if (shiftId) {
+          const found = shifts.find((s) => s.id === shiftId);
+          if (found) {
+            return {
+              shift: {
+                name: found.name,
+                startTime: formatShiftTime(found.startTime),
+                endTime: formatShiftTime(found.endTime),
+              },
+              isUnavailable: false,
+            };
+          }
+        }
+
+        return { shift: defaultShift, isUnavailable: false };
+      };
 
       // Lọc nhân viên có vai trò Kỹ thuật viên
       const techUsers = parsed.items.filter(
@@ -186,6 +341,7 @@ export const dispatchService = {
           const specialties = Array.isArray((u as { specialties?: string[] }).specialties)
             ? (u as { specialties?: string[] }).specialties!
             : [];
+          const { shift, isUnavailable } = resolveTechShift(u);
           return {
             id: String(u.id),
             userId: typeof u.id === 'number' ? u.id : Number(u.id) || null,
@@ -195,7 +351,7 @@ export const dispatchService = {
             avatar: 'media/avatars/300-1.png',
             phone: u.phone || '—',
             email: u.email || '',
-            status: u.isActive ? 'AVAILABLE' : 'ON_LEAVE',
+            status: !u.isActive || isUnavailable ? 'ON_LEAVE' : 'AVAILABLE',
             specialties,
             rating: 5.0,
             completedJobs: 0,
@@ -205,11 +361,7 @@ export const dispatchService = {
               lat: 21.0285,
               lng: 105.8542,
             },
-            shift: {
-              name: 'Ca hành chính',
-              startTime: '08:00',
-              endTime: '17:30',
-            },
+            shift,
             maxDailyCapacity: 4,
             assignedJobsCount: 0,
             assignedAppointments: [],
@@ -219,38 +371,37 @@ export const dispatchService = {
 
       // Trường hợp chưa có user nào mang role TECHNICIAN:
       // Map toàn bộ danh sách nhân viên hoạt động thành ứng viên điều phối để không bị rỗng
-      return parsed.items.map((u) => ({
-        id: String(u.id),
-        userId: typeof u.id === 'number' ? u.id : Number(u.id) || null,
-        name: u.fullName || u.username,
-        username: u.username || '',
-        employeeCode: u.employeeCode || `NV-${u.id}`,
-        avatar: 'media/avatars/300-1.png',
-        phone: u.phone || '—',
-        email: u.email || '',
-        status: u.isActive ? 'AVAILABLE' : 'ON_LEAVE',
-        specialties: Array.isArray((u as { specialties?: string[] }).specialties)
-          ? (u as { specialties?: string[] }).specialties!
-          : [],
-        rating: 5.0,
-        completedJobs: 0,
-        currentLocation: {
-          district: 'Quận Cầu Giấy',
-          address: 'Hà Nội',
-          lat: 21.0285,
-          lng: 105.8542,
-        },
-        shift: {
-          name: 'Ca hành chính',
-          startTime: '08:00',
-          endTime: '17:30',
-        },
-        maxDailyCapacity: 4,
-        assignedJobsCount: 0,
-        assignedAppointments: [],
-      }));
+      return parsed.items.map((u) => {
+        const { shift, isUnavailable } = resolveTechShift(u);
+        return {
+          id: String(u.id),
+          userId: typeof u.id === 'number' ? u.id : Number(u.id) || null,
+          name: u.fullName || u.username,
+          username: u.username || '',
+          employeeCode: u.employeeCode || `NV-${u.id}`,
+          avatar: 'media/avatars/300-1.png',
+          phone: u.phone || '—',
+          email: u.email || '',
+          status: !u.isActive || isUnavailable ? 'ON_LEAVE' : 'AVAILABLE',
+          specialties: Array.isArray((u as { specialties?: string[] }).specialties)
+            ? (u as { specialties?: string[] }).specialties!
+            : [],
+          rating: 5.0,
+          completedJobs: 0,
+          currentLocation: {
+            district: 'Quận Cầu Giấy',
+            address: 'Hà Nội',
+            lat: 21.0285,
+            lng: 105.8542,
+          },
+          shift,
+          maxDailyCapacity: 4,
+          assignedJobsCount: 0,
+          assignedAppointments: [],
+        };
+      });
     } catch (err) {
-      if (axios.isCancel(err) || (err as any)?.name === 'CanceledError') {
+      if (axios.isCancel(err) || (err as { name?: string })?.name === 'CanceledError') {
         throw err;
       }
       console.warn('Lỗi khi tải kỹ thuật viên thật từ /users:', err);
@@ -273,7 +424,7 @@ export const dispatchService = {
         mapOfficeRequestToAppointment(order, categories),
       );
     } catch (err) {
-      if (axios.isCancel(err) || (err as any)?.name === 'CanceledError') {
+      if (axios.isCancel(err) || (err as { name?: string })?.name === 'CanceledError') {
         throw err;
       }
       console.warn('Lỗi khi tải đơn hàng thật cho lịch hẹn:', err);
