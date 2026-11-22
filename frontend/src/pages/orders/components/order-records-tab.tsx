@@ -112,7 +112,11 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
   const handleOpenEditAcc = (acc: AcceptanceRecordItem) => {
     setEditingAcc(acc);
     setAccOutcome(acc.acceptance_outcome);
-    setAccMethod(acc.customer_confirmation_method);
+    setAccMethod(
+      acc.customer_confirmation_method === 'PAYOS_AUTO'
+        ? 'APP_SIGNATURE'
+        : acc.customer_confirmation_method,
+    );
     setAccDate(
       acc.acceptance_date ? new Date(acc.acceptance_date).toISOString().slice(0, 16) : '',
     );
@@ -134,23 +138,34 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
 
     try {
       if (editingAcc) {
-        await updateAccMutation.mutateAsync({
+        const res = await updateAccMutation.mutateAsync({
           id: orderId,
           recordId: editingAcc.acceptance_id,
           payload,
         });
-        toast.success('Đã cập nhật biên bản nghiệm thu thành công.');
+        const wStarted = (res as unknown as Record<string, unknown>)?.warranty_started;
+        if (wStarted && typeof wStarted === 'string') {
+          toast.success(`Đã kích hoạt bảo hành đến ${new Date(wStarted).toLocaleDateString('vi-VN')}`);
+        } else {
+          toast.success('Đã cập nhật biên bản nghiệm thu thành công.');
+        }
       } else {
-        await createAccMutation.mutateAsync({
+        const res = await createAccMutation.mutateAsync({
           id: orderId,
           payload,
         });
-        toast.success('Đã lập biên bản nghiệm thu mới thành công.');
+        const wStarted = (res as unknown as Record<string, unknown>)?.warranty_started;
+        if (wStarted && typeof wStarted === 'string') {
+          toast.success(`Đã kích hoạt bảo hành đến ${new Date(wStarted).toLocaleDateString('vi-VN')}`);
+        } else {
+          toast.success('Đã lập biên bản nghiệm thu mới thành công.');
+        }
       }
       setAccDialogOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       const parsed = parseApiError(err);
-      if (parsed.status === 409 || err?.response?.data?.code === 'REQUEST_NOT_FINISHED') {
+      const apiCode = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+      if (parsed.status === 409 || apiCode === 'REQUEST_NOT_FINISHED') {
         setAccError('Đơn hàng chưa hoàn thành sửa chữa, không thể lưu biên bản.');
       } else {
         setAccError(parsed.message || 'Lỗi khi lưu biên bản.');
@@ -327,7 +342,9 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
                       </td>
                       <td className="py-2 px-3">
                         <span className="font-medium text-foreground">
-                          {acc.customer_confirmation_method === 'PAPER'
+                          {acc.customer_confirmation_method === 'PAYOS_AUTO'
+                            ? 'Tự động (payOS)'
+                            : acc.customer_confirmation_method === 'PAPER'
                             ? 'Ký giấy xác nhận'
                             : acc.customer_confirmation_method === 'OTP'
                             ? 'Xác thực mã OTP'
@@ -343,15 +360,17 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
                         {acc.notes || '—'}
                       </td>
                       <td className="py-2 px-3 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleOpenEditAcc(acc)}
-                          className="h-6 text-[11px] px-2 gap-1 text-primary hover:text-primary hover:bg-primary/10"
-                        >
-                          <Edit2 className="size-2.5" />
-                          Sửa
-                        </Button>
+                        {acc.customer_confirmation_method !== 'PAYOS_AUTO' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenEditAcc(acc)}
+                            className="h-6 text-[11px] px-2 gap-1 text-primary hover:text-primary hover:bg-primary/10"
+                          >
+                            <Edit2 className="size-2.5" />
+                            Sửa
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}

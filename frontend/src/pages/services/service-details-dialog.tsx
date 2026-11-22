@@ -231,6 +231,16 @@ export function ServiceDetailsDialog({
                     </dd>
                   </div>
                   <div>
+                    <dt className="text-muted-foreground">Bảo hành</dt>
+                    <dd className="mt-1 font-medium">
+                      {item.warranty_days ? (
+                        <span className="text-emerald-600 font-semibold">{item.warranty_days} ngày</span>
+                      ) : (
+                        <span className="text-muted-foreground">Không bảo hành</span>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
                     <dt className="text-muted-foreground">Trạng thái</dt>
                     <dd className="mt-1">
                       <Badge

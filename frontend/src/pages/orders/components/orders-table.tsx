@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/select';
 import {
   OfficeRequestItem,
+  PaymentSummary,
   RequestSortField,
   RequestSource,
   RequestStatus,
@@ -102,6 +103,86 @@ function getSourceBadge(source: RequestSource) {
         className: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
       };
   }
+}
+
+function getPaymentSummaryBadge(summary?: PaymentSummary | null) {
+  if (!summary || !summary.channel) return null;
+  const { channel, paid_in_full, cash_handover_status, cash_held_by_technician } = summary;
+  const isMixed = channel === 'MIXED';
+  const prefix = isMixed ? 'Hỗn hợp · ' : '';
+
+  if (channel === 'PAYOS') {
+    if (paid_in_full) {
+      return (
+        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+          PayOS - Đã thanh toán 100%
+        </span>
+      );
+    }
+    return (
+      <span className="text-[10px] font-medium text-teal-600 dark:text-teal-400 bg-teal-500/10 border border-teal-500/20 px-1.5 py-0.5 rounded">
+        PayOS - Đã nhận một phần
+      </span>
+    );
+  }
+
+  if (cash_handover_status === 'NOT_SUBMITTED') {
+    return (
+      <span className="text-[10px] font-medium text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 rounded">
+        {prefix}Tiền mặt - Thợ đang giữ {cash_held_by_technician > 0 ? formatVnd(cash_held_by_technician) : ''}
+      </span>
+    );
+  }
+
+  if (cash_handover_status === 'SUBMITTED') {
+    return (
+      <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-1.5 py-0.5 rounded">
+        {prefix}Tiền mặt - Đã nộp, chờ duyệt
+      </span>
+    );
+  }
+
+  if (cash_handover_status === 'CONFIRMED') {
+    return (
+      <span className="text-[10px] font-medium text-blue-700 dark:text-blue-300 bg-blue-600/10 border border-blue-600/20 px-1.5 py-0.5 rounded">
+        {prefix}Tiền mặt - Đã nộp quỹ
+      </span>
+    );
+  }
+
+  if (cash_handover_status === 'REJECTED') {
+    return (
+      <span className="text-[10px] font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 px-1.5 py-0.5 rounded">
+        {prefix}Tiền mặt - Phiếu nộp bị từ chối
+      </span>
+    );
+  }
+
+  if (channel === 'CASH' && cash_handover_status === null) {
+    return (
+      <span className="text-[10px] font-medium text-muted-foreground bg-muted border border-border px-1.5 py-0.5 rounded">
+        Tiền mặt - Thu tại quầy
+      </span>
+    );
+  }
+
+  if (channel === 'BANK_MANUAL') {
+    return (
+      <span className="text-[10px] font-medium text-muted-foreground bg-muted border border-border px-1.5 py-0.5 rounded">
+        Chuyển khoản - VP xác nhận
+      </span>
+    );
+  }
+
+  if (isMixed) {
+    return (
+      <span className="text-[10px] font-medium text-muted-foreground bg-muted border border-border px-1.5 py-0.5 rounded">
+        Hỗn hợp
+      </span>
+    );
+  }
+
+  return null;
 }
 
 function getStatusBadgeStyle(status: RequestStatus) {
@@ -456,6 +537,8 @@ export function OrdersTable({
                         Còn nợ: {formatVnd(order.bill?.remaining_amount)}
                       </span>
                     )}
+                    {/* Badge phương thức và đối soát thanh toán */}
+                    {getPaymentSummaryBadge(order.payment_summary)}
                     {/* Nút xem ảnh biên lai nếu có linh kiện mua ngoài */}
                     {hasReceipt && (
                       <Button
@@ -495,29 +578,39 @@ export function OrdersTable({
                         )}
 
                         {/* Đơn bảo hành chờ duyệt -> Nút Quyết định Bảo hành */}
-                        {onOpenWarrantyDecision &&
-                          (order.request_status === 'WARRANTY_PENDING' ||
-                            (order.request_type === 'WARRANTY' &&
-                              ['RECEIVED', 'WARRANTY_PENDING'].includes(order.request_status))) && (
-                            <Button
-                              size="sm"
-                              className="h-7 text-xs gap-1 bg-purple-600 hover:bg-purple-700 text-white font-medium"
-                              onClick={() => onOpenWarrantyDecision(order)}
-                            >
-                              <ShieldAlert className="size-3" />
-                              Duyệt BH
-                            </Button>
-                          )}
+                        {onOpenWarrantyDecision && order.request_status === 'WARRANTY_PENDING' && (
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs gap-1 bg-purple-600 hover:bg-purple-700 text-white font-medium"
+                            onClick={() => onOpenWarrantyDecision(order)}
+                          >
+                            <ShieldAlert className="size-3" />
+                            Duyệt BH
+                          </Button>
+                        )}
 
-                        {/* Đơn đã trả đủ -> Nút Nghiệm thu */}
+                        {/* Đơn đã hoàn thành tự động qua PayOS */}
+                        {order.request_status === 'COMPLETED' && order.payment_summary?.auto_accepted && (
+                          <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[11px] py-1 px-2 font-medium">
+                            Đã xong (tự động)
+                          </Badge>
+                        )}
+
+                        {/* Đơn chờ nghiệm thu */}
                         {order.request_status === 'READY_FOR_ACCEPTANCE' && (
                           <Button
                             size="sm"
-                            className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                            className={`h-7 text-xs gap-1 font-medium text-white ${
+                              order.payment_summary?.channel === 'CASH' || order.payment_summary?.channel === 'MIXED'
+                                ? 'bg-amber-600 hover:bg-amber-700'
+                                : 'bg-emerald-600 hover:bg-emerald-700'
+                            }`}
                             onClick={() => onOpenAcceptance(order)}
                           >
                             <CheckCircle2 className="size-3" />
-                            Nghiệm thu
+                            {order.payment_summary?.channel === 'CASH' || order.payment_summary?.channel === 'MIXED'
+                              ? 'Nghiệm thu tiền mặt'
+                              : 'Nghiệm thu'}
                           </Button>
                         )}
 

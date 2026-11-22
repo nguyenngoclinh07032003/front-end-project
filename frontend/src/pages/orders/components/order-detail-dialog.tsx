@@ -41,6 +41,7 @@ import { useOfficeOrderDetail } from '../api/orders.queries';
 import { formatVnd } from './orders-table';
 import { OrderBillingTab } from './order-billing-tab';
 import { OrderRecordsTab } from './order-records-tab';
+import { WarrantyCard } from './warranty-card';
 
 interface OrderDetailDialogProps {
   open: boolean;
@@ -362,6 +363,23 @@ export function OrderDetailDialog({
               )}
             </div>
           </div>
+
+          {/* 2.0 Thẻ bảo hành điện tử */}
+          {order.request_type === 'WARRANTY' || order.request_source === 'REWORK' ? (
+            order.original_warranty && (
+              <WarrantyCard
+                warranty={order.original_warranty}
+                title="Bảo hành của đơn gốc"
+              />
+            )
+          ) : (
+            order.warranty && (
+              <WarrantyCard
+                warranty={order.warranty}
+                title="Thẻ bảo hành điện tử"
+              />
+            )
+          )}
 
           {/* 2.1 Lượt đến nhà / Khảo sát (Visits) nếu có */}
           {Boolean(order.visits && order.visits.length > 0) && (
@@ -746,22 +764,19 @@ export function OrderDetailDialog({
                 )}
 
                 {/* Quyết định bảo hành */}
-                {onOpenWarrantyDecision &&
-                  (order.request_status === 'WARRANTY_PENDING' ||
-                    (order.request_type === 'WARRANTY' &&
-                      ['RECEIVED', 'WARRANTY_PENDING'].includes(order.request_status))) && (
-                    <Button
-                      size="sm"
-                      className="text-xs gap-1 bg-purple-600 hover:bg-purple-700 text-white font-medium"
-                      onClick={() => {
-                        onOpenChange(false);
-                        onOpenWarrantyDecision(order);
-                      }}
-                    >
-                      <ShieldAlert className="size-3.5" />
-                      Quyết định bảo hành
-                    </Button>
-                  )}
+                {onOpenWarrantyDecision && order.request_status === 'WARRANTY_PENDING' && (
+                  <Button
+                    size="sm"
+                    className="text-xs gap-1 bg-purple-600 hover:bg-purple-700 text-white font-medium"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onOpenWarrantyDecision(order);
+                    }}
+                  >
+                    <ShieldAlert className="size-3.5" />
+                    Quyết định bảo hành
+                  </Button>
+                )}
               </>
             )}
 

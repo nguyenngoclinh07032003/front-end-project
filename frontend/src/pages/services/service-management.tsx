@@ -91,10 +91,15 @@ export function ServiceEditor({
   const initialColor =
     action.kind === 'category' ? (action.item?.color_icon ?? null) : null;
   const initialActive = item?.is_active ?? true;
+  const initialWarrantyDays =
+    item && 'warranty_days' in item && item.warranty_days != null
+      ? String(item.warranty_days)
+      : '';
 
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription);
   const [price, setPrice] = useState(initialPrice);
+  const [warrantyDays, setWarrantyDays] = useState(initialWarrantyDays);
   const [categoryId, setCategoryId] = useState(initialCategoryId);
   const [selectedIcon, setSelectedIcon] = useState(initialIcon);
   const [iconColor, setIconColor] = useState<string | null>(initialColor);
@@ -222,19 +227,50 @@ export function ServiceEditor({
       const serviceIdParam =
         item && 'service_id' in item ? item.service_id : undefined;
 
+      let parsedWarrantyDays: number | null | undefined = undefined;
+      const trimmedWarranty = warrantyDays.trim();
+      if (!serviceIdParam) {
+        // Tạo mới: để trống thì KHÔNG gửi key warranty_days; có số thì gửi number
+        if (trimmedWarranty !== '') {
+          const num = Number(trimmedWarranty);
+          if (!Number.isInteger(num) || num < 1 || num > 3650) {
+            setFieldErrors({ warranty_days: 'Số ngày bảo hành phải từ 1 đến 3650' });
+            return;
+          }
+          parsedWarrantyDays = num;
+        }
+      } else {
+        // Sửa: chỉ gửi warranty_days khi người dùng đổi; xóa trống ô thì gửi null
+        if (trimmedWarranty !== initialWarrantyDays) {
+          if (trimmedWarranty === '') {
+            parsedWarrantyDays = null;
+          } else {
+            const num = Number(trimmedWarranty);
+            if (!Number.isInteger(num) || num < 1 || num > 3650) {
+              setFieldErrors({ warranty_days: 'Số ngày bảo hành phải từ 1 đến 3650' });
+              return;
+            }
+            parsedWarrantyDays = num;
+          }
+        }
+      }
+
       // Partial values when editing, full values when creating
-      const values = {
+      const values: Record<string, unknown> = {
         category_id: categoryId,
         service_name: name.trim(),
         description: description.trim() || null,
         base_price: price.trim(),
         is_active: active,
       };
+      if (parsedWarrantyDays !== undefined) {
+        values.warranty_days = parsedWarrantyDays;
+      }
 
       saveServiceMutation.mutate(
         {
           id: serviceIdParam,
-          values,
+          values: values as any,
           files: newFiles,
         },
         {
@@ -463,6 +499,32 @@ export function ServiceEditor({
                     </p>
                   )}
                 </label>
+
+                {/* Thời gian bảo hành */}
+                <div className="space-y-1.5 text-sm">
+                  <label htmlFor="service-warranty-days" className="font-medium">
+                    Thời gian bảo hành (ngày)
+                  </label>
+                  <Input
+                    id="service-warranty-days"
+                    type="number"
+                    min="1"
+                    max="3650"
+                    step="1"
+                    placeholder="Ví dụ: 30, 60, 90..."
+                    value={warrantyDays}
+                    onChange={(e) => setWarrantyDays(e.target.value)}
+                    className={fieldErrors.warranty_days ? 'border-destructive' : ''}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Để trống nếu dịch vụ không có bảo hành (ví dụ: vệ sinh, bơm ga)
+                  </p>
+                  {fieldErrors.warranty_days && (
+                    <p className="text-xs text-destructive">
+                      {fieldErrors.warranty_days}
+                    </p>
+                  )}
+                </div>
 
                 {/* Chọn ảnh tải kèm */}
                 <div className="space-y-2 border-t pt-3">

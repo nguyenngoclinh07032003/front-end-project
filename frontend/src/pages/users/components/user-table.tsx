@@ -261,6 +261,15 @@ export function UserTable() {
                       {user.employeeCode}
                     </Badge>
                   )}
+                  {user.username === 'system' && (
+                    <Badge
+                      variant="outline"
+                      size="xs"
+                      className="text-[10px] bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30"
+                    >
+                      Tài khoản hệ thống
+                    </Badge>
+                  )}
                   {isSelf && (
                     <Badge
                       variant="secondary"

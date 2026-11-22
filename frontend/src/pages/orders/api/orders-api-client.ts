@@ -4,6 +4,7 @@ import type {
   AcceptancePayload,
   AcceptanceRecordItem,
   CancelRequestPayload,
+  CheckPayosResult,
   ConfirmPaymentPayload,
   CreateAcceptanceRecordPayload,
   CreateHotlineRequestPayload,
@@ -21,6 +22,7 @@ import type {
   UpdateAcceptanceRecordPayload,
   UpdateInvoicePayload,
   WarrantyDecisionPayload,
+  WarrantyDecisionResponse,
 } from '../types/order.types';
 
 interface OrdersTransport {
@@ -95,6 +97,8 @@ export function createOfficeOrdersApi(http: OrdersTransport) {
         `/office/requests/${id}/payments/confirm`,
         payload,
       ),
+    checkPayos: (id: number | string) =>
+      http.post<CheckPayosResult>(`/office/requests/${id}/payments/check-payos`),
     acceptance: (id: number | string, payload: AcceptancePayload) =>
       http.post<{ request_status: string }>(
         `/office/requests/${id}/acceptance`,
@@ -106,7 +110,7 @@ export function createOfficeOrdersApi(http: OrdersTransport) {
         payload,
       ),
     warrantyDecision: (id: number | string, payload: WarrantyDecisionPayload) =>
-      http.post<{ request_status: string }>(
+      http.post<WarrantyDecisionResponse>(
         `/office/requests/${id}/warranty-decision`,
         payload,
       ),

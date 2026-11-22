@@ -29,7 +29,7 @@ import { useOfficeHandovers } from './api/handovers.api';
 import { HandoverDetailDialog } from './components/handover-detail-dialog';
 import type { HandoverStatus } from './types/handover.types';
 
-export function HandoversPage() {
+export function HandoversPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { can } = useAuth();
   const canManage = can(PERMISSIONS.REQUEST_MANAGE);
 
@@ -50,7 +50,7 @@ export function HandoversPage() {
     limit,
   });
 
-  const handovers = query.data?.items || [];
+  const handovers = useMemo(() => query.data?.items || [], [query.data?.items]);
   const pagination = query.data?.pagination || {
     page: 1,
     limit: 20,
@@ -78,54 +78,77 @@ export function HandoversPage() {
   };
 
   if (!canManage) {
+    const deniedCard = (
+      <Card className="border border-border">
+        <CardContent className="flex flex-col items-center justify-center p-12 text-center">
+          <div className="size-16 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-4">
+            <ShieldAlert className="size-8" />
+          </div>
+          <h3 className="text-lg font-semibold text-foreground mb-1">
+            Truy cập bị từ chối
+          </h3>
+          <p className="text-sm text-muted-foreground max-w-md">
+            Bạn không có quyền quản lý bàn giao tiền mặt (<code>request.manage</code>). Vui lòng liên hệ quản trị viên để được cấp quyền.
+          </p>
+        </CardContent>
+      </Card>
+    );
+
+    if (embedded) return deniedCard;
     return (
       <Container width="fluid" className="flex flex-col gap-5 py-5">
-        <Card className="border border-border">
-          <CardContent className="flex flex-col items-center justify-center p-12 text-center">
-            <div className="size-16 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-4">
-              <ShieldAlert className="size-8" />
-            </div>
-            <h3 className="text-lg font-semibold text-foreground mb-1">
-              Truy cập bị từ chối
-            </h3>
-            <p className="text-sm text-muted-foreground max-w-md">
-              Bạn không có quyền quản lý bàn giao tiền mặt (<code>request.manage</code>). Vui lòng liên hệ quản trị viên để được cấp quyền.
-            </p>
-          </CardContent>
-        </Card>
+        {deniedCard}
       </Container>
     );
   }
 
-  return (
-    <Container width="fluid" className="flex flex-col gap-5 py-5">
-      {/* 1. Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-border/60">
-        <div>
-          <div className="flex items-center gap-2">
-            <HandCoins className="size-5 text-primary" />
-            <h1 className="text-xl font-bold text-foreground">
-              Bàn Giao Tiền Mặt Thợ Thu (Cash Handovers)
-            </h1>
+  const mainContent = (
+    <div className="flex flex-col gap-4">
+      {/* 1. Page Header (only when standalone) */}
+      {!embedded ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-border/60">
+          <div>
+            <div className="flex items-center gap-2">
+              <HandCoins className="size-5 text-primary" />
+              <h1 className="text-xl font-bold text-foreground">
+                Bàn Giao Tiền Mặt Thợ Thu (Cash Handovers)
+              </h1>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Tiếp nhận, kiểm đếm và phê duyệt các đợt nộp tiền mặt từ kỹ thuật viên sau khi hoàn thành dịch vụ
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Tiếp nhận, kiểm đếm và phê duyệt các đợt nộp tiền mặt từ kỹ thuật viên sau khi hoàn thành dịch vụ
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void query.refetch()}
+              disabled={query.isFetching}
+              className="h-8 text-xs gap-1.5"
+            >
+              <RefreshCw className={`size-3.5 ${query.isFetching ? 'animate-spin' : ''}`} />
+              Làm mới
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between pb-1">
+          <span className="text-xs text-muted-foreground">
+            Tiếp nhận, kiểm đếm và phê duyệt các đợt nộp tiền mặt từ kỹ thuật viên sau khi hoàn thành dịch vụ
+          </span>
           <Button
             variant="outline"
             size="sm"
             onClick={() => void query.refetch()}
             disabled={query.isFetching}
-            className="h-8 text-xs gap-1.5"
+            className="h-7 text-xs gap-1.5"
           >
-            <RefreshCw className={`size-3.5 ${query.isFetching ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`size-3 ${query.isFetching ? 'animate-spin' : ''}`} />
             Làm mới
           </Button>
         </div>
-      </div>
+      )}
 
       {/* 2. Quick KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -364,6 +387,14 @@ export function HandoversPage() {
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
       />
+    </div>
+  );
+
+  if (embedded) return mainContent;
+
+  return (
+    <Container width="fluid" className="flex flex-col gap-5 py-5">
+      {mainContent}
     </Container>
   );
 }

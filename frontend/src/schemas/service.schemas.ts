@@ -39,6 +39,7 @@ export const AdminServiceListItemSchema = z
     category_id: IdSchema.optional(),
     category_name: z.string().optional(),
     category_is_active: z.boolean().optional(),
+    warranty_days: z.number().int().min(1).max(3650).nullable().optional(),
     updated_at: DateTimeSchema.optional().nullable(),
   })
   .transform((item) => ({
@@ -51,6 +52,7 @@ export const AdminServiceListItemSchema = z
       category_name: item.category_name ?? 'Chưa phân loại',
       is_active: item.category_is_active ?? true,
     },
+    warranty_days: item.warranty_days ?? null,
     updated_at: item.updated_at ?? new Date().toISOString(),
   }));
 export type AdminServiceListItem = z.infer<typeof AdminServiceListItemSchema>;
@@ -80,6 +82,7 @@ export const AdminServiceSchema = z.object({
   base_price: MoneySchema,
   is_active: z.boolean().optional().default(true),
   category: CategoryRefSchema.nullable().optional(),
+  warranty_days: z.number().int().min(1).max(3650).nullable().optional(),
   created_at: DateTimeSchema.optional().nullable(),
   updated_at: DateTimeSchema.optional().nullable(),
 });
@@ -122,6 +125,7 @@ export const ServiceFormSchema = z
         'Số ≥ 0, tối đa 13 chữ số nguyên và 2 chữ số thập phân',
       ),
     is_active: z.boolean().default(true),
+    warranty_days: z.number().int().min(1).max(3650).nullable().optional(),
   })
   .strict();
 export type ServiceFormValues = z.infer<typeof ServiceFormSchema>;

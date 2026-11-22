@@ -31,7 +31,7 @@ import { OrdersPage } from '@/pages/orders/orders-page';
 import { WarrantiesPage } from '@/pages/warranties/warranties-page';
 import { ReportsPage } from '@/pages/reports';
 import { ActivityLogsPage } from '@/pages/activity-logs';
-import { HandoversPage } from '@/pages/handovers';
+import { PaymentsPage } from '@/pages/payments';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
 import { Navigate, Route, Routes } from 'react-router';
@@ -245,17 +245,40 @@ export function AppRoutingSetup() {
             <Route path="/reports" element={<Navigate to="/admin/reports" replace />} />
             <Route path="/admin/reports/summary" element={<Navigate to="/admin/reports" replace />} />
 
-            {/* CASH HANDOVERS (BÀN GIAO TIỀN MẶT THỢ THU - RP3 UC-10 - CHỈ DÀNH CHO OFFICE STAFF) */}
+            {/* PAYMENTS MANAGEMENT (QUẢN LÝ THANH TOÁN: BÀN GIAO TIỀN MẶT & CÔNG NỢ) */}
             <Route
-              path="/admin/handovers"
+              path="/admin/payments"
               element={
-                <RequirePermission code={PERMISSIONS.REQUEST_READ_ALL}>
-                  <HandoversPage />
+                <RequirePermission
+                  anyOf={[
+                    PERMISSIONS.REQUEST_READ_ALL,
+                    PERMISSIONS.REQUEST_MANAGE,
+                  ]}
+                >
+                  <PaymentsPage />
                 </RequirePermission>
               }
             />
-            <Route path="/handovers" element={<Navigate to="/admin/handovers" replace />} />
-            <Route path="/admin/cash-handovers" element={<Navigate to="/admin/handovers" replace />} />
+            <Route path="/payments" element={<Navigate to="/admin/payments" replace />} />
+            <Route path="/thanh-toan" element={<Navigate to="/admin/payments" replace />} />
+            <Route path="/admin/thanh-toan" element={<Navigate to="/admin/payments" replace />} />
+
+            {/* CASH HANDOVERS (BÀN GIAO TIỀN MẶT THỢ THU - ĐIỀU HƯỚNG SANG TAB QUẢN LÝ THANH TOÁN) */}
+            <Route
+              path="/admin/handovers"
+              element={<Navigate to="/admin/payments?tab=handovers" replace />}
+            />
+            <Route path="/handovers" element={<Navigate to="/admin/payments?tab=handovers" replace />} />
+            <Route path="/admin/cash-handovers" element={<Navigate to="/admin/payments?tab=handovers" replace />} />
+
+            {/* RECEIVABLES MANAGEMENT (QUẢN LÝ CÔNG NỢ - ĐIỀU HƯỚNG SANG TAB QUẢN LÝ THANH TOÁN) */}
+            <Route
+              path="/admin/receivables"
+              element={<Navigate to="/admin/payments?tab=receivables" replace />}
+            />
+            <Route path="/receivables" element={<Navigate to="/admin/payments?tab=receivables" replace />} />
+            <Route path="/cong-no" element={<Navigate to="/admin/payments?tab=receivables" replace />} />
+            <Route path="/admin/cong-no" element={<Navigate to="/admin/payments?tab=receivables" replace />} />
 
             {/* SHOP CUSTOMERS (KHÁCH HÀNG CỬA HÀNG) */}
             <Route path="/customers" element={<ShopCustomersPage />} />

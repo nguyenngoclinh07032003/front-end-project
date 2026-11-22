@@ -1,15 +1,18 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/context/auth-context';
 import { tokenStore } from '@/auth/services/token-store';
 import { socketService } from '@/services/socket.service';
 import { notificationsApi } from '@/services/notifications.api';
+import { queryKeys } from '@/pages/orders/api/orders.queries';
 import type {
   NotificationItem,
   RealtimeNotificationEvent,
 } from '@/types/notification.types';
 
 export function useNotifications() {
+  const queryClient = useQueryClient();
   const { isAuthenticated, refreshProfile } = useAuth();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -116,14 +119,30 @@ export function useNotifications() {
         void refreshProfile();
         toast.info('Quyền hạn tài khoản của bạn đã được cập nhật. Bạn nên tải lại trang nếu cần.');
       }
+
+      // Special handling for ORDER_AUTO_COMPLETED
+      if (n.type === 'ORDER_AUTO_COMPLETED') {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.officeOrders.all });
+        if (n.request_id) {
+          void queryClient.invalidateQueries({
+            queryKey: ['officeOrders', 'bill', n.request_id],
+          });
+        }
+      }
+    };
+
+    const handleRequestStatus = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.officeOrders.all });
     };
 
     socket.on('notification:new', handleNewNotification);
+    socket.on('request:status', handleRequestStatus);
 
     return () => {
       socket.off('notification:new', handleNewNotification);
+      socket.off('request:status', handleRequestStatus);
     };
-  }, [isAuthenticated, refreshProfile]);
+  }, [isAuthenticated, refreshProfile, queryClient]);
 
   // Load more (Infinite scroll)
   const loadMore = useCallback(() => {

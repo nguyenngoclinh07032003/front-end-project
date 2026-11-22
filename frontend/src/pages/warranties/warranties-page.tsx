@@ -50,7 +50,6 @@ import {
 import { useOfficeOrders, useWarrantyDecision } from '../orders/api/orders.queries';
 import { WarrantyDecisionDialog } from '../orders/components/warranty-decision-dialog';
 import { OrderDetailDialog } from '../orders/components/order-detail-dialog';
-import { calculateOrderWarranty } from '../orders/utils/warranty.utils';
 import type { OfficeRequestItem } from '../orders/types/order.types';
 
 export function WarrantiesPage() {
@@ -95,9 +94,9 @@ export function WarrantiesPage() {
       .filter((item) => item.request_status === 'COMPLETED')
       .map((item) => ({
         order: item,
-        warranty: calculateOrderWarranty(item),
+        warranty: item.warranty || null,
       }))
-      .filter((entry) => entry.warranty !== null);
+      .filter((entry) => entry.warranty !== null && entry.warranty.status !== 'NO_WARRANTY');
   }, [allItems]);
 
   // 2. Lọc theo từ khóa tìm kiếm
@@ -133,10 +132,10 @@ export function WarrantiesPage() {
       }
       if (!q) return true;
       return (
-        warranty?.warranty_code.toLowerCase().includes(q) ||
+        Boolean(warranty?.warranty_code?.toLowerCase().includes(q)) ||
         order.request_code.toLowerCase().includes(q) ||
-        order.contact_name?.toLowerCase().includes(q) ||
-        order.contact_phone?.includes(q)
+        Boolean(order.contact_name?.toLowerCase().includes(q)) ||
+        Boolean(order.contact_phone?.includes(q))
       );
     });
   }, [registryItems, searchTerm, warrantyFilter]);
@@ -566,7 +565,7 @@ export function WarrantiesPage() {
                             {warranty?.warranty_code}
                           </span>
                           <button
-                            onClick={() => handleCopy(warranty!.warranty_code)}
+                            onClick={() => warranty?.warranty_code && handleCopy(warranty.warranty_code)}
                             className="text-muted-foreground hover:text-foreground inline-flex"
                             title="Sao chép mã bảo hành"
                           >
@@ -609,7 +608,7 @@ export function WarrantiesPage() {
                         )}
                         {warranty?.status === 'OUT_OF_WARRANTY' && (
                           <Badge className="bg-rose-500/10 text-rose-600 border-rose-500/30 text-[10px]">
-                            Hết hạn ({Math.abs(warranty.remaining_days)} ngày)
+                            Hết hạn ({warranty.remaining_days != null ? Math.abs(warranty.remaining_days) : 0} ngày)
                           </Badge>
                         )}
                       </TableCell>

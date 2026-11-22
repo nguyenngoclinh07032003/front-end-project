@@ -90,10 +90,22 @@ export const MENU_SIDEBAR: MenuConfig = [
     path: '/admin/reports',
   },
   {
-    key: 'handovers',
-    title: 'Bàn giao tiền mặt',
-    icon: 'lucide:hand-coins',
-    path: '/admin/handovers',
+    key: 'payments',
+    title: 'Quản lý thanh toán',
+    icon: 'lucide:badge-dollar-sign',
+    path: '/admin/payments',
+    children: [
+      {
+        key: 'cash_handovers',
+        title: 'Bàn giao tiền mặt',
+        path: '/admin/payments?tab=handovers',
+      },
+      {
+        key: 'receivables',
+        title: 'Quản lý công nợ',
+        path: '/admin/payments?tab=receivables',
+      },
+    ],
   },
   {
     key: 'services',

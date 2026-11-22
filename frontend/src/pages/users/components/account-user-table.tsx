@@ -218,6 +218,15 @@ export function AccountUserTable() {
                       {user.employeeCode}
                     </Badge>
                   )}
+                  {user.username === 'system' && (
+                    <Badge
+                      variant="outline"
+                      size="xs"
+                      className="text-[10px] bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30"
+                    >
+                      Tài khoản hệ thống
+                    </Badge>
+                  )}
                   {isSelf && (
                     <Badge
                       variant="secondary"
@@ -370,6 +379,7 @@ export function AccountUserTable() {
         cell: ({ row }) => {
           const user = row.original;
           const isSelf = currentUserId != null && String(user.id) === currentUserId;
+          const isSystem = user.username === 'system';
 
           return (
             <div className="flex justify-center">
@@ -385,18 +395,20 @@ export function AccountUserTable() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuItem
-                    onClick={() => navigate(`/users/${user.id}/profile`)}
-                  >
-                    <UserCircle className="size-4 mr-2 text-primary" /> Trang hồ
-                    sơ
-                  </DropdownMenuItem>
+                  {!isSystem && (
+                    <DropdownMenuItem
+                      onClick={() => navigate(`/users/${user.id}/profile`)}
+                    >
+                      <UserCircle className="size-4 mr-2 text-primary" /> Trang hồ
+                      sơ
+                    </DropdownMenuItem>
+                  )}
 
                   <DropdownMenuItem onClick={() => setDetailsUser(user)}>
                     <Eye className="size-4 mr-2" /> Xem chi tiết tài khoản
                   </DropdownMenuItem>
 
-                  {canChangeStatus && (
+                  {canChangeStatus && !isSystem && (
                     <DropdownMenuItem
                       onClick={() => !isSelf && setStatusUser(user)}
                       disabled={isSelf}
@@ -415,7 +427,7 @@ export function AccountUserTable() {
                     </DropdownMenuItem>
                   )}
 
-                  {canCreate && !isSelf && (
+                  {canCreate && !isSelf && !isSystem && (
                     <DropdownMenuItem
                       onClick={() => setResetPasswordUser(user)}
                     >
@@ -423,7 +435,7 @@ export function AccountUserTable() {
                     </DropdownMenuItem>
                   )}
 
-                  {canDelete && !isSelf && (
+                  {canDelete && !isSelf && !isSystem && (
                     <>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem

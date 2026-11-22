@@ -27,6 +27,32 @@ export type StatusGroup =
 export type RequestSource = 'APP' | 'HOTLINE' | 'REWORK';
 export type RequestType = 'STANDARD' | 'WARRANTY';
 export type PaymentMethod = 'CASH' | 'BANK_TRANSFER';
+export type PaymentChannel = 'PAYOS' | 'CASH' | 'BANK_MANUAL' | 'MIXED';
+export type CashHandoverStatus = 'NOT_SUBMITTED' | 'SUBMITTED' | 'CONFIRMED' | 'REJECTED';
+
+export interface PaymentSummary {
+  channel: PaymentChannel | null; // null = chưa có khoản nào được xác nhận
+  paid_amount: number; // đã nhận (đã xác nhận)
+  remaining_amount: number; // còn phải thu
+  paid_in_full: boolean; // phải trả > 0 và đã đủ
+  cash_handover_status: CashHandoverStatus | null; // null = không có tiền mặt do THỢ thu
+  cash_held_by_technician: number; // tiền mặt thợ thu mà phiếu nộp CHƯA được duyệt (VND)
+  handover_ids: number[]; // các phiếu nộp tiền chứa tiền của đơn này
+  auto_accepted: boolean; // đơn đã được hệ thống tự nghiệm thu qua payOS
+}
+
+export interface CheckPayosResult {
+  checked_links: number; // số link payOS đã hỏi (0 = đơn chưa tạo mã QR payOS nào)
+  credited_transactions: number; // số giao dịch MỚI được ghi tiền lần này
+  links: Array<{
+    payment_id: number;
+    link_status: string | null;
+    results: string[];
+    error?: string;
+  }>;
+  bill: OfficeBillDetailResponse;
+}
+
 export type PaymentStatus =
   | 'UNPAID'
   | 'PENDING'
@@ -116,6 +142,7 @@ export interface OfficeBillDetailResponse {
   cash_claim_pending?: boolean;
   overpaid_amount?: number;
   payments: OfficeBillPaymentItem[];
+  payment_summary?: PaymentSummary | null;
 }
 
 // --- Acceptance Records (SUC-089 -> 091) ---
@@ -123,7 +150,7 @@ export interface AcceptanceRecordItem {
   acceptance_id: number;
   request_id: number;
   acceptance_outcome: 'PASSED' | 'FAILED';
-  customer_confirmation_method: 'APP_SIGNATURE' | 'OTP' | 'PAPER';
+  customer_confirmation_method: 'APP_SIGNATURE' | 'OTP' | 'PAPER' | 'PAYOS_AUTO';
   acceptance_date?: string;
   notes?: string | null;
   recorded_by?: number | null;
@@ -218,6 +245,7 @@ export interface OfficeRequestItem {
   assigned_technician?: AssignedTechnicianSummary | null;
   technician?: RequestTechnicianSummary | null;
   bill?: BillSummary;
+  payment_summary?: PaymentSummary | null;
   quotations?: QuotationSummary[];
   timeline?: TimelineEntry[];
   address?: {
@@ -241,6 +269,8 @@ export interface OfficeRequestItem {
     comment?: string;
     created_at?: string;
   } | null;
+  warranty?: EWarrantyInfo | null;
+  original_warranty?: EWarrantyInfo | null;
   created_at: string;
   updated_at: string;
 }
@@ -321,9 +351,26 @@ export interface ReworkPayload {
 }
 
 // Payload for POST /office/requests/:id/warranty-decision
+export type WarrantyStatus = 'NO_WARRANTY' | 'NONE' | 'VALID' | 'EXPIRING_SOON' | 'OUT_OF_WARRANTY';
+
+export interface EWarrantyInfo {
+  warranty_code: string | null;
+  warranty_days: number | null;
+  starts_at: string | null;
+  expires_at: string | null;
+  remaining_days: number | null;
+  status: WarrantyStatus;
+  terms: string | null;
+}
+
 export interface WarrantyDecisionPayload {
   decision: 'APPROVED' | 'REJECTED';
   note?: string; // required min 5 chars when REJECTED
+}
+
+export interface WarrantyDecisionResponse {
+  request_status: string;
+  warning?: 'APPROVED_OUT_OF_WARRANTY' | string;
 }
 
 // Candidate for assignment

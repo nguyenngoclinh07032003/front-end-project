@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+export { queryKeys };
 import {
   AcceptancePayload,
   CancelRequestPayload,
@@ -148,10 +149,11 @@ export function useConfirmCounterPayment() {
       id: number | string;
       payload: ConfirmPaymentPayload;
     }) => officeOrdersApi.confirmPayment(id, payload),
-    onSuccess: async () => {
+    onSuccess: async (_data, { id }) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+        qc.invalidateQueries({ queryKey: ['officeOrders', 'bill', id] }),
       ]);
     },
   });
@@ -168,7 +170,23 @@ export function useAcceptanceOrder() {
       id: number | string;
       payload: AcceptancePayload;
     }) => officeOrdersApi.acceptance(id, payload),
-    onSuccess: async () => {
+    onSuccess: async (_data, { id }) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+        qc.invalidateQueries({ queryKey: ['officeOrders', 'bill', id] }),
+      ]);
+    },
+  });
+}
+
+export function useCheckPayos() {
+  const qc = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: (id: number | string) => officeOrdersApi.checkPayos(id),
+    onSuccess: async (data, id) => {
+      qc.setQueryData(['officeOrders', 'bill', id], data.bill);
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),

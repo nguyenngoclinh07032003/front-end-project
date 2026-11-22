@@ -13,10 +13,13 @@ import {
   Calendar,
   Trash2,
   CalendarClock,
+  RefreshCw,
+  Loader2,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +27,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatVnd } from './orders-table';
-import { useOfficeOrderBill } from '../api/orders.queries';
+import { useOfficeOrderBill, useCheckPayos } from '../api/orders.queries';
 import type { OfficeRequestItem } from '../types/order.types';
 
 interface ReceivableFollowUpItem {
@@ -45,6 +48,7 @@ export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) 
   const { data: billData, isLoading, isError, refetch } = useOfficeOrderBill(
     order.request_id,
   );
+  const checkPayosMutation = useCheckPayos();
   const [copiedRef, setCopiedRef] = useState<string | null>(null);
 
   // Follow-up state
@@ -156,6 +160,53 @@ export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) 
     ? Math.abs(Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)))
     : 0;
 
+  const canCheckPayos =
+    order.request_status !== 'CANCELLED_BY_CUSTOMER' &&
+    order.request_status !== 'CANCELLED_BY_STAFF' &&
+    billData.payment_status !== 'PAID' &&
+    billData.payment_status !== 'NOTHING_TO_PAY' &&
+    payments.some((p) => p.status === 'PENDING' && p.method !== 'CASH');
+
+  const handleCheckPayos = async () => {
+    try {
+      const res = await checkPayosMutation.mutateAsync(order.request_id);
+      if (res.credited_transactions > 0) {
+        const autoDone =
+          res.bill?.request_status === 'COMPLETED' &&
+          res.bill?.payment_summary?.auto_accepted;
+        toast.success(
+          `Đã ghi nhận ${res.credited_transactions} giao dịch payOS.${autoDone ? ' Đơn đã tự động nghiệm thu và hoàn thành.' : ''}`,
+        );
+      } else if (res.links?.some((l) => l.results?.includes('DESCRIPTION_MISMATCH'))) {
+        toast.warning(
+          'Có giao dịch sai nội dung chuyển khoản, cần đối soát sao kê rồi Xác nhận Thu tiền.',
+        );
+      } else if (res.checked_links === 0) {
+        toast.info('Đơn chưa tạo mã thanh toán payOS nào.');
+      } else {
+        const firstLink = res.links?.[0];
+        if (firstLink?.link_status === 'EXPIRED') {
+          toast.info('payOS chưa nhận được tiền cho đơn này (mã QR đã hết hạn).');
+        } else if (firstLink?.link_status === 'CANCELLED') {
+          toast.info('payOS chưa nhận được tiền cho đơn này (mã QR đã bị hủy).');
+        } else {
+          toast.info('payOS chưa nhận được tiền cho đơn này.');
+        }
+      }
+    } catch (err: unknown) {
+      const parsed = parseApiError(err);
+      if (parsed.status === 502) {
+        toast.error('Không kết nối được payOS, thử lại sau');
+      } else if (parsed.status === 503) {
+        toast.error('Máy chủ chưa cấu hình payOS');
+      } else if (parsed.status === 404) {
+        toast.error('Không tìm thấy đơn');
+      } else {
+        toast.error(parsed.message || 'Lỗi khi kiểm tra giao dịch payOS');
+      }
+    }
+  };
+
   const getPaymentStatusBadge = (status: string) => {
     switch (status) {
       case 'PAID':
@@ -193,6 +244,16 @@ export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) 
 
   return (
     <div className="space-y-4 text-xs">
+      {/* 0. PayOS Auto-Accepted Notice */}
+      {billData.payment_summary?.auto_accepted && (
+        <div className="p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 flex items-center gap-2.5">
+          <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <span className="font-medium text-xs">
+            Đơn đã được hệ thống tự động nghiệm thu khi nhận đủ tiền payOS.
+          </span>
+        </div>
+      )}
+
       {/* 1. Overpaid Warning Banner (if overpaid_amount > 0) */}
       {overpaid > 0 && (
         <div className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
@@ -319,6 +380,23 @@ export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) 
             <Receipt className="size-3.5 text-primary" />
             Lịch sử & Đối soát các đợt thanh toán ({payments.length})
           </span>
+          {canCheckPayos && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={checkPayosMutation.isPending}
+              onClick={handleCheckPayos}
+              className="h-7 text-xs gap-1 border-primary/30 text-primary hover:bg-primary/10"
+            >
+              {checkPayosMutation.isPending ? (
+                <Loader2 className="size-3 animate-spin" />
+              ) : (
+                <RefreshCw className="size-3" />
+              )}
+              Kiểm tra giao dịch PayOS
+            </Button>
+          )}
         </div>
 
         <div className="rounded-xl border border-border/80 overflow-hidden bg-card">

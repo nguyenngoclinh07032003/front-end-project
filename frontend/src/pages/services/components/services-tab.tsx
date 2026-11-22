@@ -470,6 +470,7 @@ export function ServicesTab() {
                     'Dịch vụ',
                     'Loại dịch vụ',
                     'Giá cơ bản',
+                    'Bảo hành',
                     'Trạng thái',
                     'Cập nhật lúc',
                   ].map((label) => (
@@ -486,7 +487,7 @@ export function ServicesTab() {
                 {services.isPending ? (
                   <TableRow>
                     <TableCell
-                      colSpan={managementAllowed && showSelection ? 6 : 5}
+                      colSpan={managementAllowed && showSelection ? 7 : 6}
                       className="py-12 text-center"
                     >
                       Đang tải dịch vụ…
@@ -495,7 +496,7 @@ export function ServicesTab() {
                 ) : items.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={managementAllowed && showSelection ? 6 : 5}
+                      colSpan={managementAllowed && showSelection ? 7 : 6}
                       className="py-12 text-center text-muted-foreground"
                     >
                       Không tìm thấy dịch vụ nào.
@@ -546,6 +547,17 @@ export function ServicesTab() {
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-medium">
                         {currency.format(Number(item.base_price))}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">
+                        {item.warranty_days ? (
+                          <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 font-medium">
+                            {item.warranty_days} ngày
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="bg-muted text-muted-foreground border-border">
+                            Không bảo hành
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell>
                         <Badge

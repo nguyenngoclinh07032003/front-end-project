@@ -12,13 +12,14 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { OfficeRequestItem, WarrantyDecisionPayload } from '../types/order.types';
+import { WarrantyCard } from './warranty-card';
+import type { OfficeRequestItem, WarrantyDecisionPayload, WarrantyDecisionResponse } from '../types/order.types';
 
 interface WarrantyDecisionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order: OfficeRequestItem | null;
-  onConfirmDecision: (id: number | string, payload: WarrantyDecisionPayload) => Promise<void>;
+  onConfirmDecision: (id: number | string, payload: WarrantyDecisionPayload) => Promise<WarrantyDecisionResponse | void>;
   isLoading?: boolean;
 }
 
@@ -31,40 +32,90 @@ export function WarrantyDecisionDialog({
 }: WarrantyDecisionDialogProps) {
   const [decision, setDecision] = useState<'APPROVED' | 'REJECTED'>('APPROVED');
   const [note, setNote] = useState('');
+  const [fieldError, setFieldError] = useState<string | null>(null);
+
+  const isOriginalExpired = order?.original_warranty?.status === 'OUT_OF_WARRANTY';
+  const expiresAtFormatted = order?.original_warranty?.expires_at
+    ? new Date(order.original_warranty.expires_at).toLocaleDateString('vi-VN')
+    : '';
 
   useEffect(() => {
-    if (open) {
-      setDecision('APPROVED');
-      setNote('');
+    if (open && order) {
+      setFieldError(null);
+      if (order.original_warranty?.status === 'OUT_OF_WARRANTY') {
+        // Đơn gốc đã hết hạn: mặc định chọn Từ chối và điền sẵn lý do
+        setDecision('REJECTED');
+        setNote(
+          expiresAtFormatted
+            ? `Từ chối bảo hành: đơn gốc đã hết hạn bảo hành từ ngày ${expiresAtFormatted}`
+            : 'Từ chối bảo hành: đơn gốc đã hết hạn bảo hành',
+        );
+      } else {
+        setDecision('APPROVED');
+        setNote('');
+      }
     }
-  }, [open]);
+  }, [open, order, expiresAtFormatted]);
 
   if (!order) return null;
 
+  const trimmedNote = note.trim();
+  const isApprovedAndExpired = decision === 'APPROVED' && isOriginalExpired;
+  const isRejected = decision === 'REJECTED';
+
+  // Validation: REJECTED requires note >= 5; APPROVED on expired order requires note >= 5
+  const isFormValid =
+    (!isRejected && !isApprovedAndExpired) || trimmedNote.length >= 5;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFieldError(null);
 
-    const trimmedNote = note.trim();
-    if (decision === 'REJECTED' && trimmedNote.length < 5) {
-      toast.error('Lý do từ chối bảo hành bắt buộc phải có ít nhất 5 ký tự!');
+    if (isRejected && trimmedNote.length < 5) {
+      setFieldError('Lý do từ chối bắt buộc tối thiểu 5 ký tự');
+      return;
+    }
+
+    if (isApprovedAndExpired && trimmedNote.length < 5) {
+      setFieldError('Duyệt đơn gốc hết hạn bắt buộc nhập lý do ngoại lệ tối thiểu 5 ký tự');
       return;
     }
 
     try {
-      await onConfirmDecision(order.request_id, {
+      const res = await onConfirmDecision(order.request_id, {
         decision,
         note: trimmedNote || undefined,
       });
-      toast.success(
-        decision === 'APPROVED'
-          ? `Đã phê duyệt bảo hành cho đơn ${order.request_code} thành công!`
-          : `Đã từ chối bảo hành cho đơn ${order.request_code}.`,
-      );
+
+      if (res && typeof res === 'object' && 'warning' in res && res.warning === 'APPROVED_OUT_OF_WARRANTY') {
+        toast.warning('Đã duyệt ngoại lệ (đơn gốc đã hết hạn bảo hành)');
+      } else {
+        toast.success(
+          decision === 'APPROVED'
+            ? `Đã phê duyệt bảo hành cho đơn ${order.request_code} thành công!`
+            : `Đã từ chối bảo hành cho đơn ${order.request_code}.`,
+        );
+      }
       onOpenChange(false);
       setNote('');
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(msg || 'Có lỗi xảy ra khi xử lý quyết định bảo hành.');
+      const errorData = (err as { response?: { status?: number; data?: { code?: string; message?: string; errors?: Array<{ field?: string; message?: string }> } } })?.response;
+      if (errorData?.status === 409 || errorData?.data?.code === 'NOT_WARRANTY_PENDING') {
+        toast.error('Đơn đã được xử lý từ trước');
+        onOpenChange(false);
+        return;
+      }
+
+      if (errorData?.status === 400 && errorData?.data?.errors?.length) {
+        const noteErr = errorData.data.errors.find((x) => x.field === 'note');
+        if (noteErr?.message) {
+          setFieldError(noteErr.message);
+          return;
+        }
+      }
+
+      const msg = errorData?.data?.message;
+      setFieldError(msg || 'Có lỗi xảy ra khi xử lý quyết định bảo hành.');
     }
   };
 
@@ -89,7 +140,34 @@ export function WarrantyDecisionDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-4 space-y-4 text-xs">
+          <div className="p-4 space-y-3.5 text-xs">
+            {/* Đối soát thẻ bảo hành đơn gốc */}
+            {order.original_warranty && (
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                  Thông tin bảo hành đơn gốc
+                </span>
+                <WarrantyCard
+                  warranty={order.original_warranty}
+                  title="Đơn gốc"
+                  isCompact
+                />
+              </div>
+            )}
+
+            {/* Cảnh báo đơn gốc đã hết hạn */}
+            {isOriginalExpired && (
+              <div className="p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-900 dark:text-rose-200 text-xs space-y-1">
+                <div className="font-semibold flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
+                  <AlertCircle className="size-4 shrink-0" />
+                  <span>Đơn gốc đã hết hạn bảo hành từ ngày {expiresAtFormatted}</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Hệ thống khuyến nghị <strong>Từ chối bảo hành</strong>. Nếu duyệt đặc cách, bạn bắt buộc nhập lý do ngoại lệ (&ge; 5 ký tự).
+                </p>
+              </div>
+            )}
+
             {/* Vấn đề khách báo */}
             {order.problem_description && (
               <div className="p-2.5 rounded-lg border border-border/80 bg-muted/30 space-y-1">
@@ -104,101 +182,104 @@ export function WarrantyDecisionDialog({
             )}
 
             {/* Chọn Quyết định */}
-            <div className="space-y-2">
-              <Label className="text-xs font-semibold text-foreground">
-                Quyết định của Quản lý *
-              </Label>
-              <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Quyết định của Quản lý *</Label>
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setDecision('APPROVED')}
-                  className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
+                  onClick={() => {
+                    setDecision('APPROVED');
+                    setFieldError(null);
+                  }}
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                     decision === 'APPROVED'
-                      ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/20'
-                      : 'border-border/80 bg-card hover:bg-muted/40 text-muted-foreground'
+                      ? 'border-emerald-600 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/20'
+                      : 'border-border bg-card text-muted-foreground hover:bg-muted/30'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 font-semibold text-xs text-foreground">
-                    <ShieldCheck className="size-4 text-emerald-600" />
-                    Phê duyệt bảo hành
-                  </div>
-                  <span className="text-[11px] text-muted-foreground">
-                    Chấp nhận bảo hành miễn phí theo chính sách.
-                  </span>
+                  <ShieldCheck className="size-4 text-emerald-600" />
+                  Phê duyệt bảo hành
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setDecision('REJECTED')}
-                  className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
+                  onClick={() => {
+                    setDecision('REJECTED');
+                    setFieldError(null);
+                  }}
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                     decision === 'REJECTED'
-                      ? 'border-rose-500 bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/20'
-                      : 'border-border/80 bg-card hover:bg-muted/40 text-muted-foreground'
+                      ? 'border-rose-600 bg-rose-500/15 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/20'
+                      : 'border-border bg-card text-muted-foreground hover:bg-muted/30'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 font-semibold text-xs text-foreground">
-                    <XCircle className="size-4 text-rose-600" />
-                    Từ chối bảo hành
-                  </div>
-                  <span className="text-[11px] text-muted-foreground">
-                    Hết hạn, rách tem hoặc lỗi phát sinh do người dùng.
-                  </span>
+                  <XCircle className="size-4 text-rose-600" />
+                  Từ chối bảo hành
                 </button>
               </div>
             </div>
 
-            {/* Ghi chú / Phạm vi bảo hành */}
+            {/* Ô nhập lý do / ghi chú */}
             <div className="space-y-1.5">
-              <Label htmlFor="warranty-note" className="text-xs font-semibold">
-                {decision === 'REJECTED' ? (
-                  <>
-                    Lý do từ chối bảo hành <span className="text-destructive">* (Tối thiểu 5 ký tự)</span>
-                  </>
-                ) : (
-                  'Ghi chú phạm vi bảo hành (Tùy chọn)'
+              <div className="flex items-center justify-between">
+                <Label htmlFor="warranty-note" className="text-xs font-semibold">
+                  {isRejected
+                    ? 'Lý do từ chối *'
+                    : isApprovedAndExpired
+                      ? 'Lý do duyệt ngoại lệ (đơn gốc hết hạn) *'
+                      : 'Ghi chú / Phạm vi bảo hành (Tùy chọn)'}
+                </Label>
+                {(isRejected || isApprovedAndExpired) && (
+                  <span className={`text-[10px] font-mono ${trimmedNote.length >= 5 ? 'text-emerald-600' : 'text-rose-500'}`}>
+                    {trimmedNote.length}/1000 (tối thiểu 5 ký tự)
+                  </span>
                 )}
-              </Label>
+              </div>
               <Textarea
                 id="warranty-note"
+                maxLength={1000}
                 placeholder={
-                  decision === 'REJECTED'
-                    ? 'Ví dụ: Thiết bị đã quá hạn bảo hành 30 ngày, tem niêm phong bị rách...'
-                    : 'Ví dụ: Chấp thuận hỗ trợ bảo hành linh kiện nguồn theo biên chế cam kết...'
+                  isRejected
+                    ? 'Nhập lý do từ chối bảo hành gửi tới khách hàng (tối thiểu 5 ký tự)...'
+                    : isApprovedAndExpired
+                      ? 'Nhập lý do duyệt ngoại lệ có bảo trợ quản lý (tối thiểu 5 ký tự)...'
+                      : 'Nhập ghi chú hoặc phạm vi bảo hành hỗ trợ kỹ thuật...'
                 }
                 value={note}
-                onChange={(e) => setNote(e.target.value)}
-                rows={3}
-                className="text-xs resize-none"
-                required={decision === 'REJECTED'}
+                onChange={(e) => {
+                  setNote(e.target.value);
+                  setFieldError(null);
+                }}
+                className={`text-xs min-h-[75px] ${fieldError ? 'border-destructive' : ''}`}
               />
-              <span className="text-[10px] text-muted-foreground block text-right">
-                {note.trim().length} ký tự
-              </span>
+              {fieldError && (
+                <p className="text-xs text-destructive font-medium">{fieldError}</p>
+              )}
             </div>
           </div>
 
-          <DialogFooter className="p-4 border-t border-border bg-muted/20 gap-2">
+          <DialogFooter className="p-3 border-t border-border bg-muted/20 gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="text-xs"
-              onClick={() => onOpenChange(false)}
               disabled={isLoading}
+              onClick={() => onOpenChange(false)}
+              className="h-8 text-xs"
             >
-              Hủy bỏ
+              Hủy
             </Button>
             <Button
               type="submit"
               size="sm"
-              disabled={isLoading || (decision === 'REJECTED' && note.trim().length < 5)}
-              className={`text-xs gap-1.5 font-medium ${
+              disabled={isLoading || !isFormValid}
+              className={`h-8 text-xs gap-1.5 text-white font-medium ${
                 decision === 'APPROVED'
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-rose-600 hover:bg-rose-700 text-white'
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : 'bg-rose-600 hover:bg-rose-700'
               }`}
             >
-              {isLoading && <Loader2 className="size-3 animate-spin" />}
+              {isLoading && <Loader2 className="size-3.5 animate-spin" />}
               {decision === 'APPROVED' ? 'Xác nhận Phê duyệt' : 'Xác nhận Từ chối'}
             </Button>
           </DialogFooter>
