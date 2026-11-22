@@ -52,6 +52,8 @@ export function createOfficeOrdersApi(http: OrdersTransport) {
         cleanParams.request_type = params.request_type;
       if (params.customer_id)
         cleanParams.customer_id = Number(params.customer_id);
+      if (params.customer_user_id)
+        cleanParams.customer_user_id = Number(params.customer_user_id);
       if (params.page && params.page >= 1) cleanParams.page = params.page;
       if (params.limit && params.limit >= 1) cleanParams.limit = params.limit;
       if (params.sort && ['created_at', 'updated_at', 'preferred_time', 'request_code'].includes(params.sort)) {

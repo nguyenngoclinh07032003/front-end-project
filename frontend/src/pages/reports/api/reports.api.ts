@@ -2,7 +2,7 @@ import { hrmss } from '@/lib/axios.config';
 import { useQuery } from '@tanstack/react-query';
 import type {
   ReportsSummary,
-  TechnicianReportItem,
+  ReportsTechniciansResponse,
   ReportsJobsResponse,
 } from '../types/reports.types';
 
@@ -22,7 +22,7 @@ export const reportsApi = {
     }),
 
   getTechnicians: (from: string, to: string, signal?: AbortSignal) =>
-    hrmss.get<TechnicianReportItem[]>('/reports/technicians', {
+    hrmss.get<ReportsTechniciansResponse>('/reports/technicians', {
       params: { from, to },
       signal,
     }),

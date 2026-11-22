@@ -3,6 +3,7 @@ import {
   useMutation,
   useQuery,
 } from '@tanstack/react-query';
+// eslint-disable-next-line no-restricted-imports
 import { api } from '@/lib/axios.config';
 import { DEFAULT_QUERY_OPTIONS } from '@/hooks/use-api-query';
 import { LOCAL_ERROR_META, useInvalidate } from '@/hooks/use-invalidate';

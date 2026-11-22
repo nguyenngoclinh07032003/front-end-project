@@ -264,6 +264,7 @@ export interface OfficeListFilterParams {
   request_type?: RequestType;
   search?: string;
   customer_id?: number | string;
+  customer_user_id?: number | string;
   page?: number;
   limit?: number;
   sort?: RequestSortField;

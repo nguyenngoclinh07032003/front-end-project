@@ -5,7 +5,6 @@ import { ChatSheet } from '@/partials/topbar/chat-sheet';
 import { NotificationsSheet } from '@/partials/topbar/notifications-sheet';
 import { UserDropdownMenu } from '@/partials/topbar/user-dropdown-menu';
 import {
-  Bell,
   ChevronRight,
   FolderTree,
   LayoutDashboard,
@@ -255,21 +254,8 @@ export function Header() {
             }
           />
 
-          {/* 4. Notifications Sheet */}
-          <NotificationsSheet
-            trigger={
-              <Button
-                variant="ghost"
-                mode="icon"
-                size="icon"
-                className="size-9 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted relative"
-                title="Notifications"
-              >
-                <Bell className="size-4.5" />
-                <span className="absolute top-1.5 end-1.5 size-2 rounded-full bg-destructive ring-2 ring-background animate-pulse" />
-              </Button>
-            }
-          />
+          {/* 4. Notifications Sheet (Realtime & Dynamic Badge) */}
+          <NotificationsSheet />
 
           {/* 5. Theme Toggle (Sun / Moon) */}
           <Button

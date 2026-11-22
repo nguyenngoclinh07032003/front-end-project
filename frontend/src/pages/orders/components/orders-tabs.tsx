@@ -78,7 +78,7 @@ export function OrdersTabs({
           </TabsTrigger>
 
           <TabsTrigger value="AWAITING_PAYMENT" className="text-xs gap-1.5 px-3">
-            Chờ trả tiền
+            Chờ trả tiền & Công nợ
             {counts.AWAITING_PAYMENT > 0 && (
               <Badge className="bg-sky-500 text-white text-[10px] py-0 px-1.5 h-4">
                 {counts.AWAITING_PAYMENT}

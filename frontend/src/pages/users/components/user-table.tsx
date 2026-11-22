@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { StaffListItem } from '@/schemas/resource.schemas';
 import { useAuth } from '@/auth/context/auth-context';
 import { usePermission } from '@/hooks/use-permission';
 import { useMinDelay } from '@/hooks/use-min-delay';
@@ -221,7 +222,7 @@ export function UserTable() {
     'font-normal text-accent-foreground text-xs uppercase tracking-wider select-none';
 
   // Define Columns
-  const baseColumns = useMemo<ColumnDef<any>[]>(
+  const baseColumns = useMemo<ColumnDef<StaffListItem>[]>(
     () => [
       {
         id: 'full_name',
@@ -245,7 +246,7 @@ export function UserTable() {
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span
-                    onClick={() => setDetailsUser(user)}
+                    onClick={() => setDetailsUser(user as unknown as UserListItem)}
                     className="font-semibold text-xs text-foreground hover:text-primary transition-colors cursor-pointer truncate"
                     title="Click to view details"
                   >
@@ -287,12 +288,12 @@ export function UserTable() {
       },
       {
         id: 'phone',
-        accessorFn: (row) => row.phone ?? row.profile?.phone,
+        accessorFn: (row) => row.phone,
         header: () => <span className={headerClass}>Số điện thoại</span>,
         cell: ({ row }) => (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs">
             <Phone className="size-3 text-muted-foreground" />
-            {row.original.phone || row.original.profile?.phone || '—'}
+            {row.original.phone || '—'}
           </span>
         ),
         enableSorting: false,
@@ -345,32 +346,16 @@ export function UserTable() {
 
           if (roles.length === 0) {
             return (
-              <button
-                type="button"
-                onClick={() => canAssignRoles && setRolesUser(user)}
-                disabled={!canAssignRoles}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 ${
-                  canAssignRoles ? 'hover:bg-amber-500/20 cursor-pointer' : ''
-                }`}
-                title={
-                  canAssignRoles ? 'Bấm để gán vai trò' : 'Chưa gán vai trò'
-                }
-              >
-                <AlertTriangle className="size-3 text-amber-500 shrink-0" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-muted/60 text-muted-foreground border border-border/60">
+                <AlertTriangle className="size-3 text-muted-foreground shrink-0" />
                 Chưa gán vai trò
-              </button>
+              </span>
             );
           }
 
           return (
-            <div
-              className={`flex flex-wrap gap-1 py-1 ${
-                canAssignRoles ? 'cursor-pointer' : ''
-              }`}
-              onClick={() => canAssignRoles && setRolesUser(user)}
-              title={canAssignRoles ? 'Bấm để quản lý vai trò' : undefined}
-            >
-              {roles.map((r: any) => (
+            <div className="flex flex-wrap gap-1 py-1">
+              {roles.map((r) => (
                 <Badge
                   key={r.id}
                   variant="secondary"
@@ -410,7 +395,7 @@ export function UserTable() {
                   Đã khóa
                 </span>
               )}
-              {user.mustChangePassword && (
+              {(user as { mustChangePassword?: boolean }).mustChangePassword && (
                 <span
                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap w-fit"
                   title="Tài khoản chưa đổi mật khẩu lần đầu"
@@ -481,7 +466,7 @@ export function UserTable() {
   const handleToggleSelectAll = () => {
     if (!showSelection) {
       setShowSelection(true);
-      const selectableRows = items.filter(bulkSelection.selectable);
+      const selectableRows = items.filter(bulkSelection.selectable) as unknown as UserListItem[];
       bulkSelection.replace(selectableRows);
     } else {
       bulkSelection.replace([]);
@@ -491,9 +476,9 @@ export function UserTable() {
 
   const columns =
     canUpdate && showSelection
-      ? [bulkSelection.column, ...baseColumns]
+      ? [bulkSelection.column as unknown as ColumnDef<StaffListItem>, ...baseColumns]
       : baseColumns;
-  const table = useReactTable<any>({
+  const table = useReactTable<StaffListItem>({
     columns,
     data: items,
     pageCount: meta?.totalPages || -1,
@@ -531,7 +516,7 @@ export function UserTable() {
       table={table}
       recordCount={meta?.total || 0}
       isLoading={isTableLoading}
-      onRowClick={(row) => setDetailsUser(row)}
+      onRowClick={(row) => setDetailsUser(row as unknown as UserListItem)}
       emptyMessage="No employees found"
       tableLayout={{
         cellBorder: true,

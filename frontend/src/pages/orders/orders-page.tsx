@@ -22,6 +22,7 @@ import {
   useCreateHotlineOrder,
   useCreateReworkOrder,
   useOfficeOrders,
+  useWarrantyDecision,
 } from './api/orders.queries';
 import { AcceptanceDialog } from './components/acceptance-dialog';
 import { CancelOrderDialog } from './components/cancel-order-dialog';
@@ -33,8 +34,7 @@ import { OrdersTabs } from './components/orders-tabs';
 import { OrdersToolbar } from './components/orders-toolbar';
 import { ReceiptViewerDialog } from './components/receipt-viewer-dialog';
 import { ReworkDialog } from './components/rework-dialog';
-import { ExtensionsDialog } from './components/extensions-dialog';
-import { usePendingExtensionsCount } from './api/extensions.queries';
+import { WarrantyDecisionDialog } from './components/warranty-decision-dialog';
 import {
   OfficeListFilterParams,
   OfficeRequestItem,
@@ -57,6 +57,7 @@ export function OrdersPage() {
   const selectedSource = (searchParams.get('source') as RequestSource | 'ALL') || 'ALL';
   const selectedRequestType = (searchParams.get('request_type') as RequestType | 'ALL') || 'ALL';
   const customerIdParam = searchParams.get('customer_id') || '';
+  const customerUserIdParam = searchParams.get('customer_user_id') || '';
   const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
   const currentLimit = Math.max(1, Number(searchParams.get('limit')) || 20);
   const searchParam = searchParams.get('search') || '';
@@ -124,6 +125,9 @@ export function OrdersPage() {
     if (customerIdParam && !isNaN(Number(customerIdParam))) {
       p.customer_id = Number(customerIdParam);
     }
+    if (customerUserIdParam && !isNaN(Number(customerUserIdParam))) {
+      p.customer_user_id = Number(customerUserIdParam);
+    }
     p.page = currentPage;
     p.limit = currentLimit;
     // Tương thích ngược với Backend VPS: Chỉ gửi sort/order khi khác mặc định
@@ -140,6 +144,7 @@ export function OrdersPage() {
     selectedSource,
     selectedRequestType,
     customerIdParam,
+    customerUserIdParam,
     currentPage,
     currentLimit,
     sortParam,
@@ -182,8 +187,8 @@ export function OrdersPage() {
   const [isReworkOpen, setIsReworkOpen] = useState(false);
   const [receiptAttachmentId, setReceiptAttachmentId] = useState<number | null>(null);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
-  const [isExtensionsOpen, setIsExtensionsOpen] = useState(false);
-  const { data: pendingExtensionsCount = 0 } = usePendingExtensionsCount({ enabled: canReadAll });
+  const [warrantyOrder, setWarrantyOrder] = useState<OfficeRequestItem | null>(null);
+  const [isWarrantyOpen, setIsWarrantyOpen] = useState(false);
 
   // Mutations
   const createHotlineMutation = useCreateHotlineOrder();
@@ -191,6 +196,7 @@ export function OrdersPage() {
   const paymentMutation = useConfirmCounterPayment();
   const acceptanceMutation = useAcceptanceOrder();
   const reworkMutation = useCreateReworkOrder();
+  const warrantyMutation = useWarrantyDecision();
 
   // Handlers
   const handleRefresh = async () => {
@@ -202,6 +208,15 @@ export function OrdersPage() {
     }, 300);
   };
 
+  useEffect(() => {
+    if (isError) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 403) {
+        toast.error('Bạn không có quyền xem lịch sử dịch vụ');
+      }
+    }
+  }, [isError, error]);
+
   const handleResetFilters = () => {
     setSearchInput('');
     setSearchParams(new URLSearchParams(), { replace: true });
@@ -212,7 +227,8 @@ export function OrdersPage() {
     selectedSource !== 'ALL' ||
     selectedRequestType !== 'ALL' ||
     Boolean(searchParam.trim()) ||
-    Boolean(customerIdParam);
+    Boolean(customerIdParam) ||
+    Boolean(customerUserIdParam);
 
   if (!canReadAll) {
     return (
@@ -264,20 +280,32 @@ export function OrdersPage() {
         selectedRequestType={selectedRequestType}
         onRequestTypeChange={(type) => updateFilter({ request_type: type === 'ALL' ? null : type, page: '1' })}
         onOpenCreateHotline={() => setIsCreateHotlineOpen(true)}
-        onOpenExtensions={() => setIsExtensionsOpen(true)}
-        pendingExtensionsCount={pendingExtensionsCount}
         onRefresh={handleRefresh}
         isRefreshing={isRefreshing}
         canCreate={canOperate}
       />
 
-      {/* 2.1 Active Customer ID Filter Badge */}
+      {/* 2.1 Active Customer Filter Badges */}
       {customerIdParam && (
         <div className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 px-3 py-1.5 rounded-xl text-xs font-medium w-fit">
           <User className="size-3.5" />
-          <span>Đang lọc theo Khách hàng #{customerIdParam}</span>
+          <span>Đang lọc theo Hồ sơ khách #{customerIdParam}</span>
           <button
             onClick={() => updateFilter({ customer_id: null, page: '1' })}
+            className="hover:text-destructive transition-colors ml-1 p-0.5 rounded-full hover:bg-destructive/10"
+            title="Bỏ lọc khách hàng"
+          >
+            <X className="size-3" />
+          </button>
+        </div>
+      )}
+
+      {customerUserIdParam && (
+        <div className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 px-3 py-1.5 rounded-xl text-xs font-medium w-fit">
+          <User className="size-3.5" />
+          <span>Đang lọc theo Khách hàng #{customerUserIdParam}</span>
+          <button
+            onClick={() => updateFilter({ customer_user_id: null, page: '1' })}
             className="hover:text-destructive transition-colors ml-1 p-0.5 rounded-full hover:bg-destructive/10"
             title="Bỏ lọc khách hàng"
           >
@@ -303,7 +331,7 @@ export function OrdersPage() {
                 Không thể tải danh sách đơn dịch vụ từ máy chủ
               </p>
               <p className="text-destructive/90 text-xs mt-1">
-                {(error as any)?.response?.status === 403
+                {(error as { response?: { status?: number } })?.response?.status === 403
                   ? 'Máy chủ phản hồi 403 Forbidden: Tài khoản hiện tại không có quyền request.manage hoặc vai trò bị hạn chế trên server.hrmss.cyou.'
                   : parseApiError(error).message || 'Vui lòng kiểm tra lại kết nối mạng hoặc phân quyền tài khoản.'}
               </p>
@@ -368,6 +396,10 @@ export function OrdersPage() {
             setReceiptAttachmentId(attId);
             setIsReceiptOpen(true);
           }}
+          onOpenWarrantyDecision={(order) => {
+            setWarrantyOrder(order);
+            setIsWarrantyOpen(true);
+          }}
         />
       )}
 
@@ -398,6 +430,10 @@ export function OrdersPage() {
         onOpenReceiptViewer={(attId) => {
           setReceiptAttachmentId(attId);
           setIsReceiptOpen(true);
+        }}
+        onOpenWarrantyDecision={(o) => {
+          setWarrantyOrder(o);
+          setIsWarrantyOpen(true);
         }}
       />
 
@@ -465,16 +501,14 @@ export function OrdersPage() {
         attachmentId={receiptAttachmentId}
       />
 
-      {/* Extensions Dialog (RP3 5.1.4) */}
-      <ExtensionsDialog
-        open={isExtensionsOpen}
-        onOpenChange={setIsExtensionsOpen}
-        onOpenOrderDetail={(orderId) => {
-          const matched = orders.find((o) => o.request_id === orderId);
-          if (matched) {
-            setDetailOrder(matched);
-            setIsDetailOpen(true);
-          }
+      {/* Warranty Decision Dialog */}
+      <WarrantyDecisionDialog
+        open={isWarrantyOpen}
+        onOpenChange={setIsWarrantyOpen}
+        order={warrantyOrder}
+        isLoading={warrantyMutation.isPending}
+        onConfirmDecision={async (id, payload) => {
+          await warrantyMutation.mutateAsync({ id, payload });
         }}
       />
     </Container>

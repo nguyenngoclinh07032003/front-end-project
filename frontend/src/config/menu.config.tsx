@@ -114,6 +114,16 @@ export const MENU_SIDEBAR: MenuConfig = [
     path: '/admin/service-categories',
   },
   {
+    key: 'hd_warranty',
+    heading: 'Bảo hành',
+  },
+  {
+    key: 'warranty_management',
+    title: 'Quản lý bảo hành',
+    icon: 'lucide:shield-check',
+    path: '/warranties',
+  },
+  {
     key: 'hd_attendance',
     heading: 'Chấm công',
   },

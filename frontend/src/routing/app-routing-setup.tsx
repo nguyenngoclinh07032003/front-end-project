@@ -28,6 +28,7 @@ import { ServicesPage } from '@/pages/services/services-page';
 import { TechniciansDispatchPage } from '@/pages/technicians';
 import { TeamSchedulePage } from '@/pages/schedule';
 import { OrdersPage } from '@/pages/orders/orders-page';
+import { WarrantiesPage } from '@/pages/warranties/warranties-page';
 import { ReportsPage } from '@/pages/reports';
 import { ActivityLogsPage } from '@/pages/activity-logs';
 import { HandoversPage } from '@/pages/handovers';
@@ -225,6 +226,12 @@ export function AppRoutingSetup() {
             <Route path="/yeu-cau-dich-vu" element={<Navigate to="/admin/orders" replace />} />
             <Route path="/admin/don-hang" element={<Navigate to="/admin/orders" replace />} />
             <Route path="/don-hang" element={<Navigate to="/admin/orders" replace />} />
+
+            {/* WARRANTY MANAGEMENT (QUẢN LÝ BẢO HÀNH) */}
+            <Route path="/admin/warranties" element={<WarrantiesPage />} />
+            <Route path="/warranties" element={<WarrantiesPage />} />
+            <Route path="/bao-hanh" element={<Navigate to="/warranties" replace />} />
+            <Route path="/admin/bao-hanh" element={<Navigate to="/admin/warranties" replace />} />
 
             {/* REPORTS (BÁO CÁO VẬN HÀNH MANAGER) */}
             <Route

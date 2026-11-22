@@ -1,5 +1,4 @@
 import {
-  Hourglass,
   PhoneCall,
   RefreshCw,
   Search,
@@ -27,8 +26,6 @@ interface OrdersToolbarProps {
   onRefresh: () => Promise<void>;
   isRefreshing?: boolean;
   canCreate?: boolean;
-  onOpenExtensions?: () => void;
-  pendingExtensionsCount?: number;
 }
 
 export function OrdersToolbar({
@@ -42,8 +39,6 @@ export function OrdersToolbar({
   onRefresh,
   isRefreshing = false,
   canCreate = true,
-  onOpenExtensions,
-  pendingExtensionsCount = 0,
 }: OrdersToolbarProps) {
   return (
     <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-card p-3 rounded-xl border border-border/70 shadow-2xs">
@@ -74,7 +69,7 @@ export function OrdersToolbar({
 
         {/* Source Filter */}
         <div className="min-w-[160px]">
-          <Select value={selectedSource} onValueChange={(v) => onSourceChange(v as any)}>
+          <Select value={selectedSource} onValueChange={(v) => onSourceChange(v as RequestSource | 'ALL')}>
             <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="Nguồn đơn hàng" />
             </SelectTrigger>
@@ -97,7 +92,7 @@ export function OrdersToolbar({
 
         {/* Request Type Filter */}
         <div className="min-w-[150px]">
-          <Select value={selectedRequestType} onValueChange={(v) => onRequestTypeChange(v as any)}>
+          <Select value={selectedRequestType} onValueChange={(v) => onRequestTypeChange(v as RequestType | 'ALL')}>
             <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="Loại yêu cầu" />
             </SelectTrigger>
@@ -118,24 +113,6 @@ export function OrdersToolbar({
 
       {/* Right: Actions */}
       <div className="flex items-center gap-2 justify-end shrink-0">
-        {onOpenExtensions && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 text-xs gap-1.5 relative border-amber-500/30 text-amber-600 hover:bg-amber-500/10"
-            onClick={onOpenExtensions}
-            title="Xem danh sách đề nghị xin gia hạn từ kỹ thuật viên"
-          >
-            <Hourglass className="size-3.5" />
-            Gia hạn
-            {Boolean(pendingExtensionsCount && pendingExtensionsCount > 0) && (
-              <span className="size-4 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center -mr-1 shadow-xs">
-                {pendingExtensionsCount}
-              </span>
-            )}
-          </Button>
-        )}
-
         <Button
           variant="outline"
           size="sm"

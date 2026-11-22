@@ -19,6 +19,7 @@ import { tokenStore } from '@/auth/services/token-store';
 import { hasCustomerRole } from '@/auth/lib/helpers';
 import { apiClient, setAuthCallbacks } from '@/lib/axios.config';
 import { queryClient } from '@/providers/query-client';
+import { socketService } from '@/services/socket.service';
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
@@ -40,6 +41,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setProfile(null);
     setRoles([]);
     setPermissions([]);
+    socketService.disconnect();
     try {
       localStorage.removeItem('accessToken');
     } catch {}
@@ -100,7 +102,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         roles: me.roles,
         permissions: me.permissions,
         is_admin: me.roles?.includes('ADMIN'),
-        avatar: (me as any).avatar,
+        avatar: (me as { avatar?: string }).avatar,
       };
 
       // Also try fetching profile in background to get fullName & email
@@ -112,8 +114,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
         userModel.fullname = userProfile.fullName || me.username;
         userModel.avatar =
           userProfile.avatar ||
-          (userProfile as any)?.avatarUrl ||
-          (me as any).avatar ||
+          (userProfile as { avatarUrl?: string })?.avatarUrl ||
+          (me as { avatar?: string }).avatar ||
           userModel.avatar;
       } catch {
         // Ignore profile fetch failure if minimal permissions
@@ -152,9 +154,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setProfile(null);
         setRoles([]);
         setPermissions([]);
+        socketService.disconnect();
       },
-      onRefreshSuccess: (_newAccessToken, expiresIn) => {
+      onRefreshSuccess: (newAccessToken, expiresIn) => {
         scheduleRefresh(expiresIn);
+        socketService.reconnectWithToken(newAccessToken);
       },
     });
 
@@ -209,8 +213,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       userModel.fullname = userModel.fullName;
       userModel.avatar =
         userProfile.avatar ||
-        (userProfile as any)?.avatarUrl ||
-        (me as any).avatar ||
+        (userProfile as { avatarUrl?: string })?.avatarUrl ||
+        (me as { avatar?: string }).avatar ||
         userModel.avatar;
       setUser({ ...userModel });
     } catch {
@@ -298,7 +302,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const p = me.profile ?? (await authService.getProfile());
       setProfile(p);
       const newAvatar =
-        p?.avatar || (p as any)?.avatarUrl || (me as any)?.avatar;
+        p?.avatar ||
+        (p as { avatarUrl?: string })?.avatarUrl ||
+        (me as { avatar?: string })?.avatar;
       setUser((prev) =>
         prev
           ? {

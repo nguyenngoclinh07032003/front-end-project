@@ -44,6 +44,8 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   '/admin/customers': { title: 'Quản lý khách hàng', category: 'Quản lý' },
   '/admin/services': { title: 'Quản lý dịch vụ', category: 'Quản lý' },
   '/admin/orders': { title: 'Yêu cầu dịch vụ', category: 'Quản lý' },
+  '/admin/warranties': { title: 'Quản lý bảo hành', category: 'Bảo hành' },
+  '/warranties': { title: 'Quản lý bảo hành', category: 'Bảo hành' },
   '/admin/technicians': { title: 'Điều phối & Lịch hẹn', category: 'Quản lý' },
   '/admin/service-categories': {
     title: 'Loại dịch vụ',

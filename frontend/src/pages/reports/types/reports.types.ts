@@ -2,56 +2,85 @@ export interface ReportsSummary {
   period: {
     from: string;
     to: string;
+    days?: number;
   };
-  overview: {
-    total_created: number;
-    total_completed: number;
-    total_cancelled: number;
-    total_revenue?: number;
-    completion_rate?: number;
+  requests: {
+    created: number;
+    completed: number;
+    cancelled: number;
+    by_type?: Record<string, number>;
+    by_source?: Record<string, number>;
   };
-  by_type?: Record<string, number>;
-  by_source?: Record<string, number>;
+  status_breakdown?: Array<{
+    status: string;
+    count: number;
+  }>;
+  open_now?: Record<string, number | string>;
   daily: Array<{
     date: string;
     created: number;
     completed: number;
     cancelled?: number;
-    revenue?: number;
   }>;
 }
 
 export interface TechnicianReportItem {
   technician_id: number | string;
   full_name: string;
-  technician_code?: string;
-  phone?: string;
-  completed_jobs: number;
+  employee_code?: string;
+  is_accepting_jobs?: boolean;
   active_jobs: number;
-  avg_rating?: number;
-  on_time_rate?: number;
+  assigned?: number;
+  completed: number;
+  ended_early?: number;
+  late_arrivals?: number;
+  rating_average: number | null;
+  review_count?: number;
+}
+
+export interface ReportsTechniciansResponse {
+  period?: {
+    from: string;
+    to: string;
+    days?: number;
+  };
+  items: TechnicianReportItem[];
 }
 
 export interface ReportJobItem {
   request_id: number;
   request_code: string;
-  request_type: string;
   request_status: string;
-  customer_name: string;
-  customer_phone?: string;
-  service_name?: string;
-  technician_name?: string;
+  request_type: string;
+  request_source: string;
+  contact_name: string;
+  address_text?: string;
   preferred_time?: string;
-  overdue_minutes?: number;
+  preferred_time_end?: string;
+  appointment_start?: string;
+  overdue_minutes: number | null;
+  late_tier?: string | null;
+  visit_status?: string | null;
+  follow_up_reason?: string | null;
+  remaining_work?: string | null;
+  technician: {
+    technician_id: number;
+    full_name: string;
+    employee_code?: string;
+  } | null;
+  travel_started_at?: string | null;
+  arrived_at?: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface ReportsJobsResponse {
+  view: string;
   items: ReportJobItem[];
   pagination: {
     page: number;
     limit: number;
     total: number;
-    total_pages: number;
+    totalPages: number;
   };
 }

@@ -7,6 +7,7 @@ import {
   MapPin,
   Phone,
   RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   Star,
   User,
@@ -18,13 +19,14 @@ import { useNavigate } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import {
   Table,
   TableBody,
@@ -49,6 +51,7 @@ interface OrderDetailDialogProps {
   onOpenAcceptance: (order: OfficeRequestItem) => void;
   onOpenRework: (order: OfficeRequestItem) => void;
   onOpenReceiptViewer: (attachmentId: number) => void;
+  onOpenWarrantyDecision?: (order: OfficeRequestItem) => void;
   canManage?: boolean;
   canAssign?: boolean;
 }
@@ -116,6 +119,7 @@ export function OrderDetailDialog({
   onOpenAcceptance,
   onOpenRework,
   onOpenReceiptViewer,
+  onOpenWarrantyDecision,
   canManage = true,
   canAssign = false,
 }: OrderDetailDialogProps) {
@@ -134,16 +138,19 @@ export function OrderDetailDialog({
   const remaining = bill?.remaining_amount || 0;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0">
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-none sm:w-[680px] md:w-[780px] lg:w-[860px] p-0 gap-0 flex flex-col h-full inset-y-0 end-0 border-s shadow-2xl [&_[data-slot=sheet-close]]:top-4.5 [&_[data-slot=sheet-close]]:end-5"
+      >
         {/* Header */}
-        <DialogHeader className="p-5 pb-3 border-b border-border bg-muted/10">
+        <SheetHeader className="p-5 pb-3 border-b border-border bg-muted/10 shrink-0">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <DialogTitle className="text-base font-bold font-mono text-primary">
+                <SheetTitle className="text-base font-bold font-mono text-primary">
                   {order.request_code}
-                </DialogTitle>
+                </SheetTitle>
                 <Badge variant="outline" className="text-xs font-semibold">
                   {order.status_label || order.request_status}
                 </Badge>
@@ -156,16 +163,17 @@ export function OrderDetailDialog({
                   <Loader2 className="size-3.5 animate-spin text-muted-foreground ml-1" />
                 )}
               </div>
-              <DialogDescription className="text-xs mt-1">
+              <SheetDescription className="text-xs mt-1">
                 Nguồn: {order.request_source === 'HOTLINE' ? '📞 Đặt qua Tổng đài' : order.request_source === 'REWORK' ? '🔄 Đơn khắc phục 3 ngày' : '📱 App Khách hàng'} • Tạo lúc: {new Date(order.created_at).toLocaleString('vi-VN')}
-              </DialogDescription>
+              </SheetDescription>
             </div>
           </div>
-        </DialogHeader>
+        </SheetHeader>
 
-        {/* Tab Navigation */}
-        <Tabs defaultValue="general" className="flex flex-col flex-1 overflow-hidden">
-          <div className="px-5 pt-2.5 border-b border-border bg-muted/10">
+        {/* Sheet Body containing Tab Navigation */}
+        <SheetBody className="grow overflow-hidden p-0 flex flex-col">
+          <Tabs defaultValue="general" className="flex flex-col flex-1 overflow-hidden">
+            <div className="px-5 pt-2.5 border-b border-border bg-muted/10 shrink-0">
             <TabsList className="bg-muted/50 p-1">
               <TabsTrigger value="general" className="text-xs gap-1.5">
                 <FileText className="size-3.5" />
@@ -658,9 +666,10 @@ export function OrderDetailDialog({
           <OrderRecordsTab order={order} />
         </TabsContent>
       </Tabs>
+    </SheetBody>
 
-      {/* Footer Actions */}
-        <DialogFooter className="p-4 border-t border-border bg-muted/20 flex-wrap gap-2 justify-between">
+    {/* Footer Actions */}
+    <SheetFooter className="p-4 border-t border-border bg-muted/20 flex-wrap gap-2 justify-between shrink-0">
           <div className="flex items-center gap-2">
             {/* Hủy đơn (yêu cầu canManage) */}
             {canManage &&
@@ -735,6 +744,24 @@ export function OrderDetailDialog({
                     Tạo đơn khắc phục (3 ngày)
                   </Button>
                 )}
+
+                {/* Quyết định bảo hành */}
+                {onOpenWarrantyDecision &&
+                  (order.request_status === 'WARRANTY_PENDING' ||
+                    (order.request_type === 'WARRANTY' &&
+                      ['RECEIVED', 'WARRANTY_PENDING'].includes(order.request_status))) && (
+                    <Button
+                      size="sm"
+                      className="text-xs gap-1 bg-purple-600 hover:bg-purple-700 text-white font-medium"
+                      onClick={() => {
+                        onOpenChange(false);
+                        onOpenWarrantyDecision(order);
+                      }}
+                    >
+                      <ShieldAlert className="size-3.5" />
+                      Quyết định bảo hành
+                    </Button>
+                  )}
               </>
             )}
 
@@ -747,8 +774,8 @@ export function OrderDetailDialog({
               Đóng
             </Button>
           </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

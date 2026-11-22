@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
 import { useAuth } from '@/auth/context/auth-context';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import {
@@ -80,7 +79,6 @@ function formatDateVN(dateStr: string | null | undefined): string {
 }
 
 export function AdminCustomersPage() {
-  const navigate = useNavigate();
   const {
     canReadCustomers,
     canCreateCustomer,
@@ -88,7 +86,9 @@ export function AdminCustomersPage() {
     canUnlockOrEditUser,
     canDeleteAccount,
   } = usePermission();
-  const { isAdmin, hasRole } = useAuth();
+  const { isAdmin, hasRole, can } = useAuth();
+  const canViewOrderHistory =
+    can('request.read.all') || can('request.manage') || can('request.read_all');
   const isManager = hasRole('MANAGER');
   const [createOpen, setCreateOpen] = useState(false);
   const [statusAction, setStatusAction] = useState<{
@@ -96,6 +96,7 @@ export function AdminCustomersPage() {
     status: 'LOCKED' | 'ACTIVE';
   }>();
   const [detailsId, setDetailsId] = useState<string>();
+  const [detailsTab, setDetailsTab] = useState<'info' | 'orders'>('info');
   const [deleteAccount, setDeleteAccount] = useState<AccountListItem>();
   const qc = useQueryClient();
 
@@ -174,7 +175,10 @@ export function AdminCustomersPage() {
           return (
             <div className="flex flex-col">
               <span
-                onClick={() => setDetailsId(item.user_id)}
+                onClick={() => {
+                  setDetailsId(item.user_id);
+                  setDetailsTab('info');
+                }}
                 className="font-semibold text-foreground hover:text-primary transition-colors cursor-pointer"
                 title="Bấm để xem chi tiết"
               >
@@ -254,22 +258,27 @@ export function AdminCustomersPage() {
               className="flex items-center gap-1.5"
               onClick={(e) => e.stopPropagation()}
             >
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-[11px] px-2 gap-1 text-primary hover:text-primary hover:bg-primary/10"
-                onClick={() => navigate(`/admin/orders?customer_id=${item.user_id}`)}
-                title="Xem danh sách đơn dịch vụ của khách này"
-              >
-                <ClipboardList className="size-3" />
-                Lịch sử dịch vụ
-              </Button>
+              {canViewOrderHistory && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-[11px] px-2 gap-1 text-primary hover:text-primary hover:bg-primary/10"
+                  onClick={() => {
+                    setDetailsId(item.user_id);
+                    setDetailsTab('orders');
+                  }}
+                  title="Xem danh sách đơn dịch vụ của khách này"
+                >
+                  <ClipboardList className="size-3" />
+                  Lịch sử dịch vụ
+                </Button>
+              )}
             </div>
           );
         },
       },
     ],
-    [navigate],
+    [canViewOrderHistory],
   );
 
   const tableData = useMemo(() => data?.items ?? [], [data?.items]);
@@ -417,7 +426,10 @@ export function AdminCustomersPage() {
           table={table}
           recordCount={data?.pagination?.total ?? 0}
           isLoading={isLoading}
-          onRowClick={(row) => setDetailsId(row.user_id)}
+          onRowClick={(row) => {
+            setDetailsId(row.user_id);
+            setDetailsTab('info');
+          }}
           emptyMessage={
             error
               ? 'Không tải được danh sách khách hàng.'
@@ -519,7 +531,11 @@ export function AdminCustomersPage() {
       {detailsId !== undefined && (
         <CustomerDetailsDialog
           id={detailsId}
-          onClose={() => setDetailsId(undefined)}
+          initialTab={detailsTab}
+          onClose={() => {
+            setDetailsId(undefined);
+            setDetailsTab('info');
+          }}
           onToggleStatus={(account, status) => {
             setStatusAction({ account, status });
           }}

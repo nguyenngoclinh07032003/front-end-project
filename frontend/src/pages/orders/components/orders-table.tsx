@@ -17,6 +17,7 @@ import {
   Phone,
   PhoneCall,
   RotateCcw,
+  ShieldAlert,
   Smartphone,
   XCircle,
 } from 'lucide-react';
@@ -65,6 +66,7 @@ interface OrdersTableProps {
   onOpenAcceptance: (order: OfficeRequestItem) => void;
   onOpenRework: (order: OfficeRequestItem) => void;
   onOpenReceiptViewer: (receiptAttachmentId: number) => void;
+  onOpenWarrantyDecision?: (order: OfficeRequestItem) => void;
   canManage?: boolean;
   currentSort?: RequestSortField;
   currentOrder?: SortOrder;
@@ -144,6 +146,7 @@ export function OrdersTable({
   onOpenAcceptance,
   onOpenRework,
   onOpenReceiptViewer,
+  onOpenWarrantyDecision,
   canManage = true,
   currentSort = 'created_at',
   currentOrder = 'desc',
@@ -444,6 +447,15 @@ export function OrdersTable({
                         </span>
                       )}
                     </div>
+                    {/* Hiển thị số tiền nợ công nợ nếu chưa thu đủ */}
+                    {Boolean(
+                      (order.bill?.remaining_amount && order.bill.remaining_amount > 0) ||
+                        order.request_status === 'PARTIALLY_PAID_RECEIVABLE',
+                    ) && (
+                      <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 px-1.5 py-0.5 rounded">
+                        Còn nợ: {formatVnd(order.bill?.remaining_amount)}
+                      </span>
+                    )}
                     {/* Nút xem ảnh biên lai nếu có linh kiện mua ngoài */}
                     {hasReceipt && (
                       <Button
@@ -481,6 +493,21 @@ export function OrdersTable({
                             Thu tiền
                           </Button>
                         )}
+
+                        {/* Đơn bảo hành chờ duyệt -> Nút Quyết định Bảo hành */}
+                        {onOpenWarrantyDecision &&
+                          (order.request_status === 'WARRANTY_PENDING' ||
+                            (order.request_type === 'WARRANTY' &&
+                              ['RECEIVED', 'WARRANTY_PENDING'].includes(order.request_status))) && (
+                            <Button
+                              size="sm"
+                              className="h-7 text-xs gap-1 bg-purple-600 hover:bg-purple-700 text-white font-medium"
+                              onClick={() => onOpenWarrantyDecision(order)}
+                            >
+                              <ShieldAlert className="size-3" />
+                              Duyệt BH
+                            </Button>
+                          )}
 
                         {/* Đơn đã trả đủ -> Nút Nghiệm thu */}
                         {order.request_status === 'READY_FOR_ACCEPTANCE' && (
