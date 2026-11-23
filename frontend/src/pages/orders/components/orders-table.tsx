@@ -46,6 +46,12 @@ import {
   RequestStatus,
   SortOrder,
 } from '../types/order.types';
+import {
+  getOrderCustomerName,
+  getOrderCustomerPhone,
+  getOrderCustomerAddress,
+} from '../utils/order-customer.utils';
+import { getOrderTechnicianInfo } from '../utils/order-technician.utils';
 
 interface OrdersTableProps {
   items: OfficeRequestItem[];
@@ -442,15 +448,15 @@ export function OrdersTable({
                 <TableCell>
                   <div className="flex flex-col gap-0.5">
                     <span className="font-semibold text-foreground">
-                      {order.contact_name || order.customer?.customer_name || 'Khách vãng lai'}
+                      {getOrderCustomerName(order)}
                     </span>
                     <span className="text-muted-foreground flex items-center gap-1 font-mono text-[11px]">
                       <Phone className="size-3" />
-                      {order.contact_phone || '—'}
+                      {getOrderCustomerPhone(order)}
                     </span>
-                    <span className="text-muted-foreground text-[11px] truncate max-w-[220px]" title={order.address_text}>
+                    <span className="text-muted-foreground text-[11px] truncate max-w-[220px]" title={getOrderCustomerAddress(order)}>
                       <MapPin className="size-2.5 inline mr-0.5 text-primary" />
-                      {order.address_text || 'Địa chỉ linh hoạt'}
+                      {getOrderCustomerAddress(order)}
                     </span>
                   </div>
                 </TableCell>
@@ -479,14 +485,9 @@ export function OrdersTable({
                 {/* 4. Kỹ thuật viên (Đọc item.technician?.full_name hoặc item.assigned_technician) */}
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   {(() => {
-                    const techName =
-                      order.technician?.full_name ||
-                      order.assigned_technician?.technician_name;
-                    const techSub =
-                      order.technician?.employee_code ||
-                      order.assigned_technician?.phone;
+                    const tech = getOrderTechnicianInfo(order);
 
-                    if (techName) {
+                    if (tech && tech.technician_name) {
                       return (
                         <div className="flex items-center gap-2">
                           <div className="size-6 rounded-full bg-primary/10 text-primary font-bold text-[10px] flex items-center justify-center shrink-0">
@@ -494,11 +495,11 @@ export function OrdersTable({
                           </div>
                           <div className="flex flex-col text-[11px]">
                             <span className="font-semibold text-foreground">
-                              {techName}
+                              {tech.technician_name}
                             </span>
-                            {techSub && (
+                            {(tech.technician_code || tech.phone) && (
                               <span className="text-muted-foreground font-mono">
-                                {techSub}
+                                {tech.technician_code || tech.phone}
                               </span>
                             )}
                           </div>
@@ -596,21 +597,15 @@ export function OrdersTable({
                           </Badge>
                         )}
 
-                        {/* Đơn chờ nghiệm thu */}
+                        {/* Đơn chờ nghiệm thu kỹ thuật */}
                         {order.request_status === 'READY_FOR_ACCEPTANCE' && (
                           <Button
                             size="sm"
-                            className={`h-7 text-xs gap-1 font-medium text-white ${
-                              order.payment_summary?.channel === 'CASH' || order.payment_summary?.channel === 'MIXED'
-                                ? 'bg-amber-600 hover:bg-amber-700'
-                                : 'bg-emerald-600 hover:bg-emerald-700'
-                            }`}
+                            className="h-7 text-xs gap-1 font-medium text-white bg-emerald-600 hover:bg-emerald-700"
                             onClick={() => onOpenAcceptance(order)}
                           >
                             <CheckCircle2 className="size-3" />
-                            {order.payment_summary?.channel === 'CASH' || order.payment_summary?.channel === 'MIXED'
-                              ? 'Nghiệm thu tiền mặt'
-                              : 'Nghiệm thu'}
+                            Nghiệm thu dịch vụ
                           </Button>
                         )}
 

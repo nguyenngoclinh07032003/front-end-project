@@ -214,10 +214,13 @@ export interface TimelineEntry {
 
 export interface VisitSummary {
   visit_id?: number;
+  visit_number?: number;
   visit_status?: string;
   scheduled_start?: string;
-  scheduled_end?: string;
+  scheduled_end?: string | null;
   work_performed?: string | null;
+  customer_signature?: string | null;
+  follow_up_reason?: string | null;
 }
 
 export interface ServiceItemSummary {
@@ -235,10 +238,12 @@ export interface OfficeRequestItem {
   request_status: RequestStatus;
   status_label: string;
   original_request_id?: number | null;
-  customer: CustomerSummary | null;
-  contact_name: string;
-  contact_phone: string;
-  address_text: string;
+  customer?: CustomerSummary | null;
+  contact_name?: string;
+  contact_phone?: string;
+  address_text?: string;
+  customer_tier_code?: string | null;
+  customer_tier_name?: string | null;
   preferred_time: string;
   preferred_time_end?: string | null;
   problem_description?: string;

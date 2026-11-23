@@ -13,6 +13,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { WarrantyCard } from './warranty-card';
+import { getOrderCustomerName } from '../utils/order-customer.utils';
 import type { OfficeRequestItem, WarrantyDecisionPayload, WarrantyDecisionResponse } from '../types/order.types';
 
 interface WarrantyDecisionDialogProps {
@@ -135,7 +136,7 @@ export function WarrantyDecisionDialog({
               </span>{' '}
               • Khách hàng:{' '}
               <span className="font-semibold text-foreground">
-                {order.contact_name || order.customer?.customer_name || 'Khách vãng lai'}
+                {getOrderCustomerName(order)}
               </span>
             </DialogDescription>
           </DialogHeader>

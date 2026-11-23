@@ -27,7 +27,7 @@ import { PERMISSIONS } from '@/config/permissions';
 import { formatVnd } from '@/pages/orders/components/orders-table';
 import { useOfficeHandovers } from './api/handovers.api';
 import { HandoverDetailDialog } from './components/handover-detail-dialog';
-import type { HandoverStatus } from './types/handover.types';
+import type { HandoverItem, HandoverStatus } from './types/handover.types';
 
 export function HandoversPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { can } = useAuth();
@@ -50,13 +50,25 @@ export function HandoversPage({ embedded = false }: { embedded?: boolean } = {})
     limit,
   });
 
-  const handovers = useMemo(() => query.data?.items || [], [query.data?.items]);
-  const pagination = query.data?.pagination || {
-    page: 1,
-    limit: 20,
-    total: 0,
-    totalPages: 1,
-  };
+  const handovers: HandoverItem[] = useMemo(() => {
+    const d = query.data as any;
+    if (!d) return [];
+    if (Array.isArray(d)) return d as HandoverItem[];
+    if (Array.isArray(d.items)) return d.items as HandoverItem[];
+    if (Array.isArray(d.handovers)) return d.handovers as HandoverItem[];
+    return [];
+  }, [query.data]);
+
+  const pagination = useMemo(() => {
+    const d = query.data as any;
+    if (!d) return { page: 1, limit: 20, total: 0, totalPages: 1 };
+    if (d.pagination) return d.pagination;
+    if (Array.isArray(d)) {
+      return { page: 1, limit: d.length, total: d.length, totalPages: 1 };
+    }
+    return { page: 1, limit: 20, total: handovers.length, totalPages: 1 };
+  }, [query.data, handovers.length]);
+
   const totalPages = pagination.totalPages || pagination.total_pages || 1;
 
   // Calculate local quick metrics
@@ -115,7 +127,7 @@ export function HandoversPage({ embedded = false }: { embedded?: boolean } = {})
               </h1>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Tiếp nhận, kiểm đếm và phê duyệt các đợt nộp tiền mặt từ kỹ thuật viên sau khi hoàn thành dịch vụ
+              Nghiệp vụ Thủ quỹ / Kế toán: Tiếp nhận, kiểm đếm và xác nhận cọc tiền mặt kỹ thuật viên nộp về quỹ công ty sau mỗi ca làm việc
             </p>
           </div>
 
@@ -135,7 +147,7 @@ export function HandoversPage({ embedded = false }: { embedded?: boolean } = {})
       ) : (
         <div className="flex items-center justify-between pb-1">
           <span className="text-xs text-muted-foreground">
-            Tiếp nhận, kiểm đếm và phê duyệt các đợt nộp tiền mặt từ kỹ thuật viên sau khi hoàn thành dịch vụ
+            Nghiệp vụ Thủ quỹ / Kế toán: Tiếp nhận, kiểm đếm và xác nhận cọc tiền mặt kỹ thuật viên nộp về quỹ công ty
           </span>
           <Button
             variant="outline"

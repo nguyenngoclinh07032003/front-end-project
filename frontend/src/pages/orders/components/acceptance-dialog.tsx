@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import {
   AlertCircle,
-  AlertTriangle,
   CheckCircle2,
+  DollarSign,
   ExternalLink,
   Loader2,
   ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -86,10 +87,11 @@ export function AcceptanceDialog({
         <DialogHeader className="p-4 pb-2 border-b border-border bg-emerald-500/10">
           <DialogTitle className="text-sm font-semibold flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
             <ShieldCheck className="size-4" />
-            Nghiệm thu & Hoàn thành Đơn dịch vụ
+            Nghiệm thu Dịch vụ & Kích hoạt Bảo hành
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Xác nhận nghiệm thu chất lượng sửa chữa cho đơn <span className="font-mono font-bold text-foreground">{order.request_code}</span>.
+            Xác nhận chất lượng sửa chữa đạt chuẩn kỹ thuật (PASSED) cho đơn{' '}
+            <span className="font-mono font-bold text-foreground">{order.request_code}</span>.
           </DialogDescription>
         </DialogHeader>
 
@@ -109,7 +111,7 @@ export function AcceptanceDialog({
                     Khách hàng đã thanh toán đủ 100%
                   </div>
                   <p className="text-[11px] text-muted-foreground pl-5">
-                    {totalAmount > 0 ? `Tổng thanh toán: ${formatVnd(totalAmount)} • ` : ''}Đơn đã đủ điều kiện nghiệm thu đóng hồ sơ.
+                    {totalAmount > 0 ? `Tổng thanh toán: ${formatVnd(totalAmount)} • ` : ''}Đơn đã đủ điều kiện nghiệm thu đóng hồ sơ và kích hoạt bảo hành.
                   </p>
                 </div>
               ) : (
@@ -124,72 +126,31 @@ export function AcceptanceDialog({
                 </div>
               )}
 
-              {/* Cash Handover Status Check (Chỉ hiện khi có tiền mặt do thợ thu) */}
-              {paymentSummary?.cash_handover_status && (
-                <>
-                  {paymentSummary.cash_handover_status === 'CONFIRMED' && (
-                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 space-y-1 text-emerald-800 dark:text-emerald-300">
-                      <div className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
-                        <CheckCircle2 className="size-4 text-emerald-600" />
-                        Kỹ thuật viên đã nộp đủ tiền mặt về quỹ {paymentSummary.handover_ids.length > 0 ? `(Phiếu #${paymentSummary.handover_ids.join(', #')})` : ''}
-                      </div>
-                      <p className="text-[11px] text-muted-foreground pl-5">
-                        Tiền mặt đã được kế toán xác nhận vào quỹ an toàn.
-                      </p>
-                    </div>
-                  )}
-
-                  {paymentSummary.cash_handover_status === 'SUBMITTED' && (
-                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1 text-amber-900 dark:text-amber-200">
-                      <div className="flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-400">
-                        <AlertTriangle className="size-4 shrink-0" />
-                        <span>
-                          Kỹ thuật viên đã lập phiếu nộp {paymentSummary.handover_ids.length > 0 ? `(Phiếu #${paymentSummary.handover_ids.join(', #')})` : ''}, kế toán chưa duyệt. Vẫn nghiệm thu?
-                        </span>
-                      </div>
-                      <div className="pl-5 flex items-center justify-between text-[11px] pt-1">
-                        <span className="text-muted-foreground">Văn phòng có thể xem xét nghiệm thu trước hoặc chờ kế toán duyệt.</span>
-                        <Link to="/admin/handovers" target="_blank" className="text-primary hover:underline inline-flex items-center gap-0.5 shrink-0 ml-2">
-                          Xem phiếu <ExternalLink className="size-3" />
-                        </Link>
-                      </div>
-                    </div>
-                  )}
-
-                  {paymentSummary.cash_handover_status === 'NOT_SUBMITTED' && (
-                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1 text-amber-900 dark:text-amber-200">
-                      <div className="flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-400">
-                        <AlertTriangle className="size-4 shrink-0" />
-                        <span>
-                          Kỹ thuật viên đang giữ {formatVnd(paymentSummary.cash_held_by_technician)} tiền mặt, chưa nộp về quỹ. Quản lý có xác nhận duyệt trước không?
-                        </span>
-                      </div>
-                      <div className="pl-5 flex items-center justify-between text-[11px] pt-1">
-                        <span className="text-muted-foreground">Cảnh báo: Tiền mặt chưa vào quỹ công ty.</span>
-                        <Link to="/admin/handovers" target="_blank" className="text-primary hover:underline inline-flex items-center gap-0.5 shrink-0 ml-2">
-                          Bàn giao tiền mặt <ExternalLink className="size-3" />
-                        </Link>
-                      </div>
-                    </div>
-                  )}
-
-                  {paymentSummary.cash_handover_status === 'REJECTED' && (
-                    <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 space-y-1 text-rose-900 dark:text-rose-200">
-                      <div className="flex items-center gap-1.5 font-semibold text-rose-700 dark:text-rose-400">
-                        <AlertCircle className="size-4 shrink-0" />
-                        <span>
-                          Phiếu nộp tiền mặt bị từ chối {paymentSummary.handover_ids.length > 0 ? `(Phiếu #${paymentSummary.handover_ids.join(', #')})` : ''}. Kiểm tra lại trước khi nghiệm thu.
-                        </span>
-                      </div>
-                      <div className="pl-5 flex items-center justify-between text-[11px] pt-1">
-                        <span className="text-muted-foreground">Kế toán đã từ chối phiếu nộp tiền này.</span>
-                        <Link to="/admin/handovers" target="_blank" className="text-primary hover:underline inline-flex items-center gap-0.5 shrink-0 ml-2">
-                          Chi tiết bàn giao <ExternalLink className="size-3" />
-                        </Link>
-                      </div>
-                    </div>
-                  )}
-                </>
+              {/* Cash Flow Tracking Note (Thông tin dòng tiền: KTV thu tiền mặt) */}
+              {(paymentSummary?.channel === 'CASH' || paymentSummary?.channel === 'MIXED') && (
+                <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-sky-800 dark:text-sky-300 flex items-center gap-1.5">
+                      <DollarSign className="size-3.5 text-sky-600" />
+                      Dòng tiền: Khách thanh toán tiền mặt cho KTV
+                    </span>
+                    {paymentSummary.cash_handover_status === 'CONFIRMED' ? (
+                      <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] py-0 px-1.5">
+                        Đã nộp vào quỹ
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-amber-600 border-amber-500/30 text-[10px] py-0 px-1.5">
+                        Thợ đang giữ tiền
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Khách hàng đã thanh toán cho thợ tại hiện trường. Kỹ thuật viên sẽ thực hiện bàn giao tiền mặt về két công ty cho Kế toán/Thủ quỹ tại menu{' '}
+                    <Link to="/admin/payments?tab=handovers" target="_blank" className="text-primary font-medium hover:underline inline-flex items-center gap-0.5">
+                      Quản lý thanh toán <ExternalLink className="size-2.5" />
+                    </Link>.
+                  </p>
+                </div>
               )}
             </>
           )}
@@ -228,7 +189,7 @@ export function AcceptanceDialog({
             className="text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
           >
             {(isLoading || isLoadingBill) && <Loader2 className="size-3.5 animate-spin" />}
-            Xác nhận Nghiệm thu
+            Xác nhận Nghiệm thu & Kích hoạt Bảo hành
           </Button>
         </DialogFooter>
       </DialogContent>

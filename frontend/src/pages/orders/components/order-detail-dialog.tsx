@@ -42,6 +42,13 @@ import { formatVnd } from './orders-table';
 import { OrderBillingTab } from './order-billing-tab';
 import { OrderRecordsTab } from './order-records-tab';
 import { WarrantyCard } from './warranty-card';
+import {
+  getOrderCustomerName,
+  getOrderCustomerPhone,
+  getOrderCustomerAddress,
+  getOrderCustomerBadgeType,
+} from '../utils/order-customer.utils';
+import { getOrderTechnicianInfo } from '../utils/order-technician.utils';
 
 interface OrderDetailDialogProps {
   open: boolean;
@@ -132,7 +139,20 @@ export function OrderDetailDialog({
     open && orderId ? orderId : null,
   );
 
-  const order = detailData || initialOrder;
+  const order: OfficeRequestItem | null = detailData
+    ? ({
+        ...initialOrder,
+        ...detailData,
+        assigned_technician:
+          detailData.assigned_technician ||
+          initialOrder?.assigned_technician ||
+          null,
+        technician:
+          detailData.technician ||
+          initialOrder?.technician ||
+          null,
+      } as OfficeRequestItem)
+    : initialOrder;
   if (!order) return null;
 
   const bill = order.bill;
@@ -202,26 +222,47 @@ export function OrderDetailDialog({
                 Thông tin Khách hàng
               </span>
               <div className="space-y-1">
-                <div className="font-medium text-sm text-foreground">
-                  {order.contact_name || order.customer?.customer_name || 'Khách vãng lai'}
-                  {order.customer?.has_account ? (
-                    <Badge variant="secondary" className="ml-2 text-[10px] py-0 px-1.5 font-normal">
-                      Có tài khoản App
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="ml-2 text-[10px] py-0 px-1.5 font-normal text-muted-foreground">
-                      Khách vãng lai
-                    </Badge>
-                  )}
+                <div className="font-medium text-sm text-foreground flex items-center flex-wrap gap-1.5">
+                  <span>{getOrderCustomerName(order)}</span>
+                  {(() => {
+                    const badgeType = getOrderCustomerBadgeType(order);
+                    switch (badgeType) {
+                      case 'APP_ACCOUNT':
+                        return (
+                          <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
+                            Có tài khoản App{order.customer_tier_name ? ` • ${order.customer_tier_name}` : ''}
+                          </Badge>
+                        );
+                      case 'HOTLINE':
+                        return (
+                          <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal text-sky-600 border-sky-500/30 bg-sky-500/5">
+                            Đặt qua Hotline
+                          </Badge>
+                        );
+                      case 'NO_ACCOUNT':
+                        return (
+                          <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal text-muted-foreground bg-muted/40">
+                            Chưa tạo tài khoản App
+                          </Badge>
+                        );
+                      case 'WALK_IN':
+                      default:
+                        return (
+                          <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal text-muted-foreground">
+                            Khách vãng lai
+                          </Badge>
+                        );
+                    }
+                  })()}
                 </div>
                 {/* SĐT không che với văn phòng theo SUC-026 */}
                 <div className="text-muted-foreground font-mono flex items-center gap-1 font-semibold">
                   <Phone className="size-3 text-primary" />
-                  {order.contact_phone || 'Chưa cung cấp SĐT'}
+                  {getOrderCustomerPhone(order)}
                 </div>
                 <div className="text-muted-foreground flex items-start gap-1">
                   <MapPin className="size-3 shrink-0 mt-0.5 text-primary" />
-                  <span>{order.address_text || order.address?.address_text || 'Địa chỉ linh hoạt'}</span>
+                  <span>{getOrderCustomerAddress(order)}</span>
                 </div>
               </div>
             </div>
@@ -233,20 +274,14 @@ export function OrderDetailDialog({
                 Kỹ thuật viên Phụ trách
               </span>
               {(() => {
-                const techName =
-                  order.technician?.full_name ||
-                  order.assigned_technician?.technician_name;
-                const techCode =
-                  order.technician?.employee_code ||
-                  order.assigned_technician?.technician_code;
-                const techPhone = order.assigned_technician?.phone;
+                const tech = getOrderTechnicianInfo(order);
 
-                if (techName) {
+                if (tech && tech.technician_name) {
                   return (
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="font-medium text-sm text-foreground">
-                          {techName}
+                          {tech.technician_name}
                         </div>
                         {canAssign && (
                           <Button
@@ -263,15 +298,15 @@ export function OrderDetailDialog({
                           </Button>
                         )}
                       </div>
-                      {techCode && (
+                      {tech.technician_code && (
                         <div className="text-muted-foreground font-mono text-[11px]">
-                          Mã nhân viên: {techCode}
+                          Mã nhân viên: {tech.technician_code}
                         </div>
                       )}
-                      {techPhone && (
+                      {tech.phone && (
                         <div className="text-muted-foreground font-mono flex items-center gap-1 text-[11px]">
                           <Phone className="size-3 text-primary" />
-                          {techPhone}
+                          {tech.phone}
                         </div>
                       )}
                     </div>

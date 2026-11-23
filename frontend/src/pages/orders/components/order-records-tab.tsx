@@ -272,7 +272,7 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
           <div>
             <h3 className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
               <FileSignature className="size-3.5 text-primary" />
-              Biên bản Nghiệm thu Kỹ thuật (SUC-089 → SUC-091)
+              Biên bản Nghiệm thu Kỹ thuật
             </h3>
             <p className="text-[11px] text-muted-foreground">
               Hồ sơ chứng từ xác nhận chất lượng dịch vụ và phương thức ký nhận của khách hàng
@@ -387,7 +387,7 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
           <div>
             <h3 className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
               <Receipt className="size-3.5 text-primary" />
-              Hóa đơn & Chứng từ Kế toán (SUC-092 → SUC-093)
+              Hóa đơn & Chứng từ Kế toán
             </h3>
             <p className="text-[11px] text-muted-foreground">
               Theo dõi việc xuất hóa đơn VAT, chứng từ thu tiền liên kết với đơn dịch vụ
