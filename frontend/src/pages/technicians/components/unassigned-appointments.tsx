@@ -70,6 +70,14 @@ function getNotificationBadge(status: NotificationStatus | null, notified: boole
   };
 }
 
+const getTodayDateString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export function UnassignedAppointments({
   appointments,
   selectedDate,
@@ -83,9 +91,15 @@ export function UnassignedAppointments({
   const [showAllDatesUnassigned, setShowAllDatesUnassigned] = useState(false);
   const [showAllDatesAssigned, setShowAllDatesAssigned] = useState(false);
 
-  const dateAppointments = appointments.filter(
-    (a) => a.appointmentDate === selectedDate && a.status !== 'CANCELLED',
-  );
+  const todayStr = getTodayDateString();
+  const dateAppointments = appointments.filter((a) => {
+    if (a.status === 'CANCELLED') return false;
+    if (a.appointmentDate === selectedDate) return true;
+    if (selectedDate === todayStr && (a.status === 'IN_PROGRESS' || a.status === 'ASSIGNED')) {
+      return true;
+    }
+    return false;
+  });
 
   const allUnassignedList = appointments.filter((a) => a.status === 'UNASSIGNED');
   const dateUnassignedList = dateAppointments.filter((a) => a.status === 'UNASSIGNED');

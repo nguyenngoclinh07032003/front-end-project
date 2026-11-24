@@ -488,19 +488,49 @@ export function OrdersTable({
                     const tech = getOrderTechnicianInfo(order);
 
                     if (tech && tech.technician_name) {
+                      const hasSupport =
+                        Boolean(order.support_technicians && order.support_technicians.length > 0);
                       return (
                         <div className="flex items-center gap-2">
-                          <div className="size-6 rounded-full bg-primary/10 text-primary font-bold text-[10px] flex items-center justify-center shrink-0">
-                            KTV
+                          <div
+                            className={`size-6 rounded-full ${
+                              hasSupport
+                                ? 'bg-amber-500/10 text-amber-600'
+                                : 'bg-primary/10 text-primary'
+                            } font-bold text-[9px] flex items-center justify-center shrink-0`}
+                          >
+                            {hasSupport ? 'ĐỘI' : 'KTV'}
                           </div>
                           <div className="flex flex-col text-[11px]">
-                            <span className="font-semibold text-foreground">
-                              {tech.technician_name}
+                            <span className="font-semibold text-foreground flex items-center gap-1">
+                              {hasSupport && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[9px] py-0 px-1 bg-amber-500/10 text-amber-600 border-amber-500/30"
+                                >
+                                  LEAD
+                                </Badge>
+                              )}
+                              <span>{tech.technician_name}</span>
                             </span>
-                            {(tech.technician_code || tech.phone) && (
-                              <span className="text-muted-foreground font-mono">
-                                {tech.technician_code || tech.phone}
+                            {hasSupport ? (
+                              <span
+                                className="text-primary font-medium text-[10px] cursor-help"
+                                title={order.support_technicians!
+                                  .map(
+                                    (s) =>
+                                      `${s.technician_name || s.full_name || `KTV #${s.technician_id}`} (${s.technician_code || s.employee_code || ''})`,
+                                  )
+                                  .join(', ')}
+                              >
+                                + {order.support_technicians!.length} thợ phụ
                               </span>
+                            ) : (
+                              (tech.technician_code || tech.phone) && (
+                                <span className="text-muted-foreground font-mono">
+                                  {tech.technician_code || tech.phone}
+                                </span>
+                              )
                             )}
                           </div>
                         </div>

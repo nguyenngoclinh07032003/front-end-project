@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Loader2,
   MapPin,
   Phone,
@@ -7,6 +8,7 @@ import {
   User,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,6 +18,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -26,7 +38,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useServicesQuery } from '@/pages/services/api/services.queries';
 import { CreateHotlineRequestPayload, PaymentMethod } from '../types/order.types';
+import { formatVnd } from './orders-table';
 
 interface HotlineOrderDialogProps {
   open: boolean;
@@ -35,14 +49,25 @@ interface HotlineOrderDialogProps {
   isLoading?: boolean;
 }
 
-const DEMO_SERVICES = [
-  { id: 101, name: 'Bảo dưỡng & nạp gas điều hòa Daikin Inverter' },
-  { id: 102, name: 'Sửa tủ lạnh không đông đá / kêu to' },
-  { id: 103, name: 'Sửa máy giặt báo lỗi không xả nước / rung lắc' },
-  { id: 104, name: 'Bảo dưỡng bình nóng lạnh & thay thanh magie' },
-  { id: 105, name: 'Sửa hệ thống điện chập cháy / nhảy aptomat tổng' },
-  { id: 106, name: 'Dò tìm rò rỉ và thông tắc đường ống nước' },
-];
+const getTodayDateString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+function toIsoDateTime(dateStr: string, timeStr: string): string {
+  try {
+    const d = new Date(`${dateStr}T${timeStr}:00`);
+    if (!isNaN(d.getTime())) {
+      return d.toISOString();
+    }
+  } catch {}
+  return `${dateStr}T${timeStr}:00.000Z`;
+}
+
+const EMPTY_SERVICES: never[] = [];
 
 export function HotlineOrderDialog({
   open,
@@ -50,15 +75,42 @@ export function HotlineOrderDialog({
   onSubmit,
   isLoading = false,
 }: HotlineOrderDialogProps) {
+  const { data: servicesData, isLoading: isLoadingServices } = useServicesQuery(
+    { limit: 100, is_active: true },
+    open,
+  );
+  const services = servicesData?.items || EMPTY_SERVICES;
+
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
-  const [selectedServiceId, setSelectedServiceId] = useState<string>('101');
-  const [preferredDate, setPreferredDate] = useState('2026-11-14');
+  const [selectedServiceId, setSelectedServiceId] = useState<string>('');
+  const [preferredDate, setPreferredDate] = useState(getTodayDateString);
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('11:00');
   const [problem, setProblem] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [holidayWarning, setHolidayWarning] = useState<{
+    open: boolean;
+    message: string;
+    pendingPayload: CreateHotlineRequestPayload | null;
+  }>({
+    open: false,
+    message: '',
+    pendingPayload: null,
+  });
+
+  useEffect(() => {
+    if (open) {
+      if (services.length > 0 && !selectedServiceId) {
+        setSelectedServiceId(String(services[0].service_id));
+      }
+      setPreferredDate(getTodayDateString());
+    }
+  }, [open, services.length, selectedServiceId]);
+
+  const activeServiceId =
+    selectedServiceId || (services.length > 0 ? String(services[0].service_id) : '');
 
   const handleSubmit = async () => {
     if (!phone.trim()) {
@@ -73,6 +125,10 @@ export function HotlineOrderDialog({
       toast.error('Vui lòng nhập địa chỉ sửa chữa.');
       return;
     }
+    if (!activeServiceId) {
+      toast.error('Vui lòng chọn dịch vụ cho khách hàng.');
+      return;
+    }
 
     const payload: CreateHotlineRequestPayload = {
       customer: {
@@ -84,11 +140,11 @@ export function HotlineOrderDialog({
         contact_name: name.trim(),
         contact_phone: phone.trim(),
       },
-      preferred_time: `${preferredDate}T${startTime}:00.000Z`,
-      preferred_time_end: `${preferredDate}T${endTime}:00.000Z`,
+      preferred_time: toIsoDateTime(preferredDate, startTime),
+      preferred_time_end: toIsoDateTime(preferredDate, endTime),
       items: [
         {
-          service_id: Number(selectedServiceId),
+          service_id: Number(activeServiceId),
           qty: 1,
         },
       ],
@@ -105,13 +161,49 @@ export function HotlineOrderDialog({
       setName('');
       setAddress('');
       setProblem('');
-    } catch (err: any) {
-      toast.error(err?.message || 'Có lỗi xảy ra khi tạo đơn Hotline.');
+    } catch (err: unknown) {
+      const parsed = parseApiError(err);
+      if (
+        parsed.code === 'NON_WORKING_DAY' ||
+        parsed.code === 'NOT_A_WORKING_DAY'
+      ) {
+        setHolidayWarning({
+          open: true,
+          message:
+            parsed.message ||
+            'Ngày bạn chọn là ngày nghỉ (Chủ nhật hoặc Ngày lễ). Bạn có muốn tạo đơn khẩn cấp ngoài giờ không?',
+          pendingPayload: payload,
+        });
+        return;
+      }
+      toast.error(parsed.message || 'Có lỗi xảy ra khi tạo đơn Hotline.');
+    }
+  };
+
+  const handleConfirmHolidayBooking = async () => {
+    if (!holidayWarning.pendingPayload) return;
+    try {
+      await onSubmit({
+        ...holidayWarning.pendingPayload,
+        allow_non_working_day: true,
+      });
+      toast.success('Đã đặt đơn khẩn cấp ngoài giờ thành công!');
+      setHolidayWarning({ open: false, message: '', pendingPayload: null });
+      onOpenChange(false);
+      // Reset form
+      setPhone('');
+      setName('');
+      setAddress('');
+      setProblem('');
+    } catch (err: unknown) {
+      const parsed = parseApiError(err);
+      toast.error(parsed.message || 'Có lỗi xảy ra khi đặt lịch ngoài giờ.');
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl max-h-[90vh] flex flex-col p-0">
         <DialogHeader className="p-5 pb-3 border-b border-border bg-muted/10">
           <DialogTitle className="text-base font-semibold flex items-center gap-2">
@@ -181,16 +273,36 @@ export function HotlineOrderDialog({
             <Label className="text-xs font-semibold">
               Dịch vụ yêu cầu <span className="text-destructive">*</span>
             </Label>
-            <Select value={selectedServiceId} onValueChange={setSelectedServiceId}>
+            <Select
+              value={activeServiceId}
+              onValueChange={setSelectedServiceId}
+              disabled={isLoadingServices || isLoading}
+            >
               <SelectTrigger className="h-9 text-xs">
-                <SelectValue placeholder="Chọn dịch vụ" />
+                <SelectValue
+                  placeholder={
+                    isLoadingServices ? 'Đang tải danh sách dịch vụ...' : 'Chọn dịch vụ'
+                  }
+                />
               </SelectTrigger>
-              <SelectContent>
-                {DEMO_SERVICES.map((s) => (
-                  <SelectItem key={s.id} value={String(s.id)} className="text-xs">
-                    {s.name}
-                  </SelectItem>
-                ))}
+              <SelectContent className="max-h-[280px]">
+                {services.length === 0 ? (
+                  <div className="p-3 text-center text-xs text-muted-foreground">
+                    {isLoadingServices
+                      ? 'Đang tải danh sách dịch vụ...'
+                      : 'Không có dịch vụ khả dụng trong hệ thống'}
+                  </div>
+                ) : (
+                  services.map((s) => (
+                    <SelectItem
+                      key={s.service_id}
+                      value={String(s.service_id)}
+                      className="text-xs"
+                    >
+                      {s.service_name} {Number(s.base_price) > 0 ? `(${formatVnd(Number(s.base_price))})` : ''}
+                    </SelectItem>
+                  ))
+                )}
               </SelectContent>
             </Select>
           </div>
@@ -284,6 +396,38 @@ export function HotlineOrderDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <AlertDialog
+      open={holidayWarning.open}
+      onOpenChange={(openAlert) =>
+        setHolidayWarning((prev) => ({ ...prev, open: openAlert }))
+      }
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+            <AlertTriangle className="size-5" />
+            Lịch hẹn vào ngày nghỉ / ngày lễ
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-xs">
+            {holidayWarning.message ||
+              'Ngày bạn chọn là ngày nghỉ của công ty (Chủ nhật hoặc Ngày lễ). Bạn có muốn tạo đơn dịch vụ khẩn cấp ngoài giờ không?'}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={() => setHolidayWarning({ open: false, message: '', pendingPayload: null })}>
+            Hủy bỏ
+          </AlertDialogCancel>
+          <AlertDialogAction
+            onClick={handleConfirmHolidayBooking}
+            className="bg-amber-600 hover:bg-amber-700 text-white"
+          >
+            Tiếp tục đặt đơn ngoài giờ
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </>
   );
 }
 

@@ -40,6 +40,7 @@ interface DispatchToolbarProps {
   onSpecialtyChange: (specialty: string) => void;
   selectedDistrict: string;
   onDistrictChange: (district: string) => void;
+  districtOptions?: string[];
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onRefresh: () => Promise<void>;
@@ -56,13 +57,26 @@ interface DispatchToolbarProps {
   canRead?: boolean;
 }
 
-const DISTRICT_OPTIONS = [
+const DEFAULT_DISTRICT_OPTIONS = [
   'Tất cả quận/huyện',
+  'Quận Ba Đình',
+  'Quận Bắc Từ Liêm',
   'Quận Cầu Giấy',
   'Quận Đống Đa',
-  'Quận Thanh Xuân',
-  'Quận Ba Đình',
   'Quận Hà Đông',
+  'Quận Hai Bà Trưng',
+  'Quận Hoàn Kiếm',
+  'Quận Hoàng Mai',
+  'Quận Long Biên',
+  'Quận Nam Từ Liêm',
+  'Quận Tây Hồ',
+  'Quận Thanh Xuân',
+  'Huyện Gia Lâm',
+  'Huyện Đông Anh',
+  'Huyện Sóc Sơn',
+  'Huyện Thanh Trì',
+  'Huyện Hoài Đức',
+  'Huyện Đan Phượng',
 ];
 
 export function DispatchToolbar({
@@ -72,6 +86,7 @@ export function DispatchToolbar({
   onSpecialtyChange,
   selectedDistrict,
   onDistrictChange,
+  districtOptions,
   searchQuery,
   onSearchChange,
   onRefresh,
@@ -87,6 +102,15 @@ export function DispatchToolbar({
   canRead = false,
 }: DispatchToolbarProps) {
   const { data: activeCategories = [] } = useActiveCategoriesQuery();
+
+  const availableDistricts = useMemo(() => {
+    if (districtOptions && districtOptions.length > 0) {
+      // Kết hợp các quận thực tế với danh sách quận đầy đủ
+      const set = new Set([...districtOptions, ...DEFAULT_DISTRICT_OPTIONS]);
+      return ['Tất cả quận/huyện', ...Array.from(set).filter((d) => d !== 'Tất cả quận/huyện').sort((a, b) => a.localeCompare(b, 'vi'))];
+    }
+    return DEFAULT_DISTRICT_OPTIONS;
+  }, [districtOptions]);
 
   const specialtyOptions = useMemo(() => {
     const categories =
@@ -227,8 +251,8 @@ export function DispatchToolbar({
             <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="Khu vực quận huyện" />
             </SelectTrigger>
-            <SelectContent>
-              {DISTRICT_OPTIONS.map((item) => (
+            <SelectContent className="max-h-[280px]">
+              {availableDistricts.map((item) => (
                 <SelectItem key={item} value={item} className="text-xs">
                   {item}
                 </SelectItem>

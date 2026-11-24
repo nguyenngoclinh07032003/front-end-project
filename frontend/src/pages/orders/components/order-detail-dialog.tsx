@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import {
+  Ban,
   Clock,
   DollarSign,
   FileCheck,
@@ -10,12 +12,16 @@ import {
   ShieldAlert,
   ShieldCheck,
   Star,
+  Trash2,
   User,
   UserCheck,
+  Users,
   Wrench,
   XCircle,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
+import { toast } from 'sonner';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -36,12 +42,17 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { OfficeRequestItem } from '../types/order.types';
-import { useOfficeOrderDetail } from '../api/orders.queries';
+import { MaterialWarrantyItem, OfficeRequestItem } from '../types/order.types';
+import {
+  useOfficeOrderDetail,
+  useOfficeOrderBill,
+  useRemoveSupportTechnicianMutation,
+} from '../api/orders.queries';
 import { formatVnd } from './orders-table';
 import { OrderBillingTab } from './order-billing-tab';
 import { OrderRecordsTab } from './order-records-tab';
 import { WarrantyCard } from './warranty-card';
+import { MaterialWarrantyDialog } from './material-warranty-dialog';
 import {
   getOrderCustomerName,
   getOrderCustomerPhone,
@@ -49,6 +60,53 @@ import {
   getOrderCustomerBadgeType,
 } from '../utils/order-customer.utils';
 import { getOrderTechnicianInfo } from '../utils/order-technician.utils';
+
+function getMaterialWarrantyBadge(warranty?: MaterialWarrantyItem | null) {
+  if (!warranty) return null;
+  switch (warranty.status) {
+    case 'VALID':
+      return {
+        label:
+          warranty.remaining_days !== undefined
+            ? `Bảo hành: Còn ${warranty.remaining_days} ngày`
+            : 'Bảo hành còn hiệu lực',
+        className:
+          'bg-emerald-500/10 text-emerald-600 border-emerald-500/30 dark:text-emerald-400',
+      };
+    case 'EXPIRING_SOON':
+      return {
+        label:
+          warranty.remaining_days !== undefined
+            ? `Sắp hết hạn (${warranty.remaining_days} ngày)`
+            : 'Sắp hết hạn bảo hành',
+        className:
+          'bg-amber-500/10 text-amber-600 border-amber-500/30 dark:text-amber-400',
+      };
+    case 'OUT_OF_WARRANTY':
+      return {
+        label: 'Hết hạn bảo hành',
+        className: 'bg-muted text-muted-foreground border-border',
+      };
+    case 'REPLACED':
+      return {
+        label: 'Đã đổi linh kiện mới',
+        className:
+          'bg-sky-500/10 text-sky-600 border-sky-500/30 dark:text-sky-400',
+      };
+    case 'VOID':
+      return {
+        label: 'Đã hủy bảo hành',
+        className: 'bg-destructive/10 text-destructive border-destructive/30',
+      };
+    case 'PENDING':
+    default:
+      return {
+        label: 'Chờ kích hoạt',
+        className:
+          'bg-blue-500/10 text-blue-600 border-blue-500/30 dark:text-blue-400',
+      };
+  }
+}
 
 interface OrderDetailDialogProps {
   open: boolean;
@@ -134,8 +192,25 @@ export function OrderDetailDialog({
   const navigate = useNavigate();
   const orderId = initialOrder?.request_id;
 
+  const [warrantyDialogState, setWarrantyDialogState] = useState<{
+    open: boolean;
+    warranty: MaterialWarrantyItem | null;
+    mode: 'replace' | 'void';
+    itemName?: string;
+  }>({
+    open: false,
+    warranty: null,
+    mode: 'replace',
+    itemName: '',
+  });
+
+  const removeSupportTechMutation = useRemoveSupportTechnicianMutation();
+
   // Polling chi tiết đơn hàng mỗi 15s theo đặc tả SUC-026
   const { data: detailData, isLoading } = useOfficeOrderDetail(
+    open && orderId ? orderId : null,
+  );
+  const { data: billData } = useOfficeOrderBill(
     open && orderId ? orderId : null,
   );
 
@@ -155,11 +230,23 @@ export function OrderDetailDialog({
     : initialOrder;
   if (!order) return null;
 
-  const bill = order.bill;
-  const remaining = bill?.remaining_amount || 0;
+  const bill = billData?.bill ?? order.bill;
+  const paymentStatus = billData?.payment_status ?? bill?.payment_status;
+  const remaining = billData !== undefined
+    ? billData.remaining_amount
+    : (bill?.remaining_amount || 0);
+  const amountDue =
+    billData?.bill?.amount_due ??
+    bill?.amount_due ??
+    (billData ? (billData.paid_amount + billData.remaining_amount) : (order.estimated_total ?? 0));
+  const supplementalTotal =
+    bill?.supplemental_total ??
+    bill?.quotation_total ??
+    0;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
         className="w-full sm:max-w-none sm:w-[680px] md:w-[780px] lg:w-[860px] p-0 gap-0 flex flex-col h-full inset-y-0 end-0 border-s shadow-2xl [&_[data-slot=sheet-close]]:top-4.5 [&_[data-slot=sheet-close]]:end-5"
@@ -278,10 +365,18 @@ export function OrderDetailDialog({
 
                 if (tech && tech.technician_name) {
                   return (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="font-medium text-sm text-foreground">
-                          {tech.technician_name}
+                        <div className="font-medium text-sm text-foreground flex items-center gap-1.5 flex-wrap">
+                          <span>{tech.technician_name}</span>
+                          {order.support_technicians && order.support_technicians.length > 0 && (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] py-0 px-1.5 bg-amber-500/10 text-amber-600 border-amber-500/30"
+                            >
+                              Thợ chính (Lead)
+                            </Badge>
+                          )}
                         </div>
                         {canAssign && (
                           <Button
@@ -307,6 +402,90 @@ export function OrderDetailDialog({
                         <div className="text-muted-foreground font-mono flex items-center gap-1 text-[11px]">
                           <Phone className="size-3 text-primary" />
                           {tech.phone}
+                        </div>
+                      )}
+
+                      {/* Danh sách thợ phụ hỗ trợ nếu có */}
+                      {order.support_technicians && order.support_technicians.length > 0 && (
+                        <div className="pt-2 border-t border-border/60 space-y-1.5">
+                          <span className="text-[11px] font-semibold text-foreground flex items-center gap-1">
+                            <Users className="size-3 text-primary" />
+                            Thợ phụ phối hợp ({order.support_technicians.length})
+                          </span>
+                          <div className="space-y-1">
+                            {order.support_technicians.map((sup, sIdx) => {
+                              const sId = sup.support_id ?? sup.id ?? sup.technician_id ?? sIdx;
+                              const sName =
+                                sup.technician_name || sup.full_name || `Thợ phụ #${sup.technician_id}`;
+                              const sCode = sup.technician_code || sup.employee_code;
+
+                              return (
+                                <div
+                                  key={sId}
+                                  className="flex items-center justify-between p-1.5 rounded-lg bg-card/80 border border-border/60 text-xs"
+                                >
+                                  <div className="space-y-0.5">
+                                    <div className="font-medium text-foreground flex items-center gap-1.5">
+                                      <span>{sName}</span>
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[9px] py-0 px-1 bg-primary/10 text-primary border-primary/20"
+                                      >
+                                        Thợ phụ
+                                      </Badge>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-mono">
+                                      {sCode && <span>{sCode}</span>}
+                                      {sup.phone && <span>{sup.phone}</span>}
+                                    </div>
+                                    {sup.covered_categories && sup.covered_categories.length > 0 && (
+                                      <div className="flex flex-wrap gap-1 pt-0.5">
+                                        {sup.covered_categories.map((c) => (
+                                          <Badge
+                                            key={c.category_id}
+                                            variant="secondary"
+                                            className="text-[9px] py-0 px-1 text-muted-foreground"
+                                          >
+                                            {c.category_name}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                  {canAssign && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
+                                      disabled={removeSupportTechMutation.isPending}
+                                      onClick={async () => {
+                                        if (
+                                          window.confirm(
+                                            `Bạn có chắc muốn gỡ thợ phụ ${sName} khỏi đơn này?`,
+                                          )
+                                        ) {
+                                          try {
+                                            await removeSupportTechMutation.mutateAsync({
+                                              requestId: order.request_id,
+                                              supportId: sId,
+                                            });
+                                            toast.success('Đã gỡ thợ phụ khỏi đơn hàng');
+                                          } catch (err) {
+                                            toast.error('Không thể gỡ thợ phụ', {
+                                              description: extractApiErrorMessage(err),
+                                            });
+                                          }
+                                        }
+                                      }}
+                                      title="Gỡ thợ phụ"
+                                    >
+                                      <Trash2 className="size-3" />
+                                    </Button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>
@@ -520,43 +699,117 @@ export function OrderDetailDialog({
                           </TableRow>
                         </TableHeader>
                         <TableBody className="text-[11px]">
-                          {sortedItems.map((item, idx) => (
-                            <TableRow key={item.quotation_item_id || idx}>
-                              <TableCell className="font-medium">
-                                {item.description_snapshot}
-                              </TableCell>
-                              <TableCell>
-                                <Badge variant="outline" className="text-[10px] py-0 px-1">
-                                  {item.item_type}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="text-center font-mono">
-                                {item.quantity}
-                              </TableCell>
-                              <TableCell className="text-right font-mono font-medium">
-                                {formatVnd(Number(item.unit_price))}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                {item.is_external_purchase ? (
-                                  item.receipt_attachment_id ? (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-6 text-[10px] gap-1 px-1.5 text-sky-600 border-sky-500/30"
-                                      onClick={() => onOpenReceiptViewer(item.receipt_attachment_id!)}
-                                    >
-                                      <FileCheck className="size-2.5" />
-                                      Xem biên lai
-                                    </Button>
+                          {sortedItems.map((item, idx) => {
+                            const itemWarranty =
+                              item.material_warranty ||
+                              item.warranties?.[0] ||
+                              order.material_warranties?.find(
+                                (w) => w.quotation_item_id === item.quotation_item_id,
+                              );
+                            const warrantyBadge = getMaterialWarrantyBadge(itemWarranty);
+                            const canManageWarranty =
+                              itemWarranty &&
+                              (itemWarranty.status === 'VALID' || itemWarranty.status === 'EXPIRING_SOON') &&
+                              canManage;
+
+                            return (
+                              <TableRow key={item.quotation_item_id || idx}>
+                                <TableCell className="font-medium">
+                                  <div>{item.description_snapshot}</div>
+                                  {itemWarranty && warrantyBadge && (
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                      <Badge
+                                        variant="outline"
+                                        className={`text-[9px] py-0 px-1 font-normal ${warrantyBadge.className}`}
+                                      >
+                                        {warrantyBadge.label}
+                                      </Badge>
+                                      {itemWarranty.serial_number && (
+                                        <span className="text-[9px] font-mono text-muted-foreground">
+                                          SN: {itemWarranty.serial_number}
+                                        </span>
+                                      )}
+                                      {canManageWarranty && (
+                                        <div className="flex items-center gap-1">
+                                          <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-5 text-[9px] px-1 gap-0.5 text-blue-600 border-blue-500/30 hover:bg-blue-500/10"
+                                            onClick={() =>
+                                              setWarrantyDialogState({
+                                                open: true,
+                                                warranty: itemWarranty,
+                                                mode: 'replace',
+                                                itemName: item.description_snapshot,
+                                              })
+                                            }
+                                            title="Đổi linh kiện bảo hành"
+                                          >
+                                            <RotateCcw className="size-2.5" />
+                                            Đổi LK
+                                          </Button>
+                                          <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-5 text-[9px] px-1 gap-0.5 text-destructive border-destructive/30 hover:bg-destructive/10"
+                                            onClick={() =>
+                                              setWarrantyDialogState({
+                                                open: true,
+                                                warranty: itemWarranty,
+                                                mode: 'void',
+                                                itemName: item.description_snapshot,
+                                              })
+                                            }
+                                            title="Hủy bảo hành linh kiện"
+                                          >
+                                            <Ban className="size-2.5" />
+                                            Hủy BH
+                                          </Button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                  {item.item_type === 'MATERIAL' && !itemWarranty && (
+                                    <div className="text-[9px] text-muted-foreground italic mt-0.5">
+                                      (Bảo hành vật tư tự kích hoạt sau khi nghiệm thu)
+                                    </div>
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant="outline" className="text-[10px] py-0 px-1">
+                                    {item.item_type}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-center font-mono">
+                                  {item.quantity}
+                                </TableCell>
+                                <TableCell className="text-right font-mono font-medium">
+                                  {formatVnd(Number(item.unit_price))}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  {item.is_external_purchase ? (
+                                    item.receipt_attachment_id ? (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-6 text-[10px] gap-1 px-1.5 text-sky-600 border-sky-500/30"
+                                        onClick={() => onOpenReceiptViewer(item.receipt_attachment_id!)}
+                                      >
+                                        <FileCheck className="size-2.5" />
+                                        Xem biên lai
+                                      </Button>
+                                    ) : (
+                                      <span className="text-[10px] text-amber-600">Chưa nộp ảnh</span>
+                                    )
                                   ) : (
-                                    <span className="text-[10px] text-amber-600">Chưa nộp ảnh</span>
-                                  )
-                                ) : (
-                                  <span className="text-[10px] text-muted-foreground">—</span>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          ))}
+                                    <span className="text-[10px] text-muted-foreground">—</span>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
                         </TableBody>
                       </Table>
                     </div>
@@ -603,11 +856,11 @@ export function OrderDetailDialog({
                     </span>
                   </div>
                 )}
-                {Boolean(bill?.supplemental_total) && (
+                {supplementalTotal > 0 && (
                   <div>
-                    <span className="text-muted-foreground">Phát sinh ngoài:</span>
+                    <span className="text-muted-foreground">Phát sinh ngoài / Linh kiện:</span>
                     <span className="font-mono ml-2 font-medium text-amber-600">
-                      +{formatVnd(bill?.supplemental_total)}
+                      +{formatVnd(supplementalTotal)}
                     </span>
                   </div>
                 )}
@@ -624,15 +877,18 @@ export function OrderDetailDialog({
                 <div className="col-span-2 pt-1 border-t border-border flex items-center justify-between text-sm">
                   <span className="font-semibold text-foreground">Tổng tiền phải thanh toán:</span>
                   <span className="font-mono font-bold text-base text-primary">
-                    {formatVnd(bill?.amount_due ?? order.estimated_total ?? 0)}
+                    {formatVnd(amountDue)}
                   </span>
                 </div>
                 <div className="col-span-2 flex items-center justify-between text-xs pt-1">
                   <span className="text-muted-foreground">Trạng thái thanh toán:</span>
-                  <Badge variant={remaining === 0 ? 'success' : 'outline'} className="text-xs">
-                    {bill?.payment_status === 'PAID'
+                  <Badge
+                    variant={paymentStatus === 'PAID' || remaining === 0 ? 'success' : 'outline'}
+                    className="text-xs"
+                  >
+                    {paymentStatus === 'PAID' || remaining === 0
                       ? 'Đã thanh toán đủ'
-                      : bill?.payment_status === 'PARTIALLY_PAID'
+                      : paymentStatus === 'PARTIALLY_PAID'
                       ? `Còn thiếu ${formatVnd(remaining)}`
                       : 'Chưa thanh toán'}
                   </Badge>
@@ -827,5 +1083,16 @@ export function OrderDetailDialog({
         </SheetFooter>
       </SheetContent>
     </Sheet>
+
+    <MaterialWarrantyDialog
+      open={warrantyDialogState.open}
+      onOpenChange={(isOpen) =>
+        setWarrantyDialogState((prev) => ({ ...prev, open: isOpen }))
+      }
+      warranty={warrantyDialogState.warranty}
+      mode={warrantyDialogState.mode}
+      itemName={warrantyDialogState.itemName}
+    />
+  </>
   );
 }

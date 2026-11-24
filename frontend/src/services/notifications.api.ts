@@ -21,4 +21,10 @@ export const notificationsApi = {
 
   markAllAsRead: () =>
     hrmss.patch<ReadAllNotificationsResponse>('/notifications/read-all'),
+
+  delete: (id: number) =>
+    hrmss.delete<{ success: boolean; notification_id: number }>(`/notifications/${id}`),
+
+  deleteAllRead: () =>
+    hrmss.delete<{ success: boolean; deleted_count: number }>('/notifications/read'),
 };

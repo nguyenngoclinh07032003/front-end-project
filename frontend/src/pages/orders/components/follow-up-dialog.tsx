@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Loader2,
   RotateCcw,
   User,
@@ -13,6 +14,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -50,6 +61,13 @@ export function FollowUpDialog({
   const [endsAt, setEndsAt] = useState('');
   const [selectedTechId, setSelectedTechId] = useState<string>('');
   const [noteOrReason, setNoteOrReason] = useState('');
+  const [holidayWarning, setHolidayWarning] = useState<{
+    open: boolean;
+    message: string;
+  }>({
+    open: false,
+    message: '',
+  });
 
   const orderId = order?.request_id;
   const previousTech = order?.technician || order?.assigned_technician;
@@ -136,9 +154,23 @@ export function FollowUpDialog({
       const errorCode = errData?.code;
       const msg = errData?.message || errData?.errors?.[0]?.message;
 
-      if (errorCode === 'TECHNICIAN_NOT_ELIGIBLE') {
-        const reasonDetail = errData?.errors?.[0]?.message || 'Thợ không đủ điều kiện nhận việc.';
-        toast.error(`Kỹ thuật viên không đủ điều kiện: ${reasonDetail}`);
+      if (errorCode === 'NON_WORKING_DAY' || errorCode === 'NOT_A_WORKING_DAY') {
+        setHolidayWarning({
+          open: true,
+          message:
+            msg ||
+            'Ngày bạn chọn là ngày nghỉ của công ty (Chủ nhật hoặc Ngày lễ). Bạn có muốn xếp lịch tái khám ngoài giờ không?',
+        });
+        return;
+      } else if (errorCode === 'TECHNICIAN_NOT_ELIGIBLE' || errorCode === 'NO_SHIFT') {
+        const reasonDetail = errData?.errors?.[0]?.message || msg || '';
+        if (reasonDetail === 'NO_SHIFT' || msg === 'NO_SHIFT' || errorCode === 'NO_SHIFT') {
+          toast.error(
+            'Kỹ thuật viên không có ca làm vào giờ hẹn tái khám mới. Vui lòng xếp ca trực cho thợ tại mục Lịch ca trước!',
+          );
+        } else {
+          toast.error(`Kỹ thuật viên không đủ điều kiện nhận việc: ${reasonDetail || 'Lý do hệ thống'}.`);
+        }
       } else if (errorCode === 'QUOTATION_PENDING') {
         toast.error('Đơn đang chờ khách duyệt báo giá phát sinh. Vui lòng đợi khách quyết định trước!');
       } else if (errorCode === 'EXTENSION_PENDING') {
@@ -149,10 +181,46 @@ export function FollowUpDialog({
     }
   };
 
+  const handleConfirmHolidayBooking = async () => {
+    if (!orderId) return;
+    try {
+      if (isReschedule) {
+        await rescheduleMutation.mutateAsync({
+          id: orderId,
+          payload: {
+            scheduled_start: new Date(startsAt).toISOString(),
+            scheduled_end: new Date(endsAt).toISOString(),
+            technician_id: selectedTechId ? Number(selectedTechId) : undefined,
+            reason: noteOrReason.trim(),
+            allow_non_working_day: true,
+          },
+        });
+        toast.success(`Đã cập nhật lịch tái khám ngoài giờ thành công!`);
+      } else {
+        await scheduleMutation.mutateAsync({
+          id: orderId,
+          payload: {
+            scheduled_start: new Date(startsAt).toISOString(),
+            scheduled_end: new Date(endsAt).toISOString(),
+            technician_id: selectedTechId ? Number(selectedTechId) : undefined,
+            note: noteOrReason.trim() || undefined,
+            allow_non_working_day: true,
+          },
+        });
+        toast.success(`Đã xếp lịch tái khám ngoài giờ thành công!`);
+      }
+      setHolidayWarning({ open: false, message: '' });
+      onOpenChange(false);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Không thể xếp lịch tái khám ngoài giờ.');
+    }
+  };
+
   const isPending = scheduleMutation.isPending || rescheduleMutation.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
@@ -305,5 +373,39 @@ export function FollowUpDialog({
         </form>
       </DialogContent>
     </Dialog>
+
+    <AlertDialog
+      open={holidayWarning.open}
+      onOpenChange={(openAlert) =>
+        setHolidayWarning((prev) => ({ ...prev, open: openAlert }))
+      }
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+            <AlertTriangle className="size-5" />
+            Lịch tái khám vào ngày nghỉ / ngày lễ
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-xs">
+            {holidayWarning.message ||
+              'Ngày bạn chọn là ngày nghỉ của công ty (Chủ nhật hoặc Ngày lễ). Bạn có muốn xếp lịch tái khám khẩn cấp ngoài giờ không?'}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel
+            onClick={() => setHolidayWarning({ open: false, message: '' })}
+          >
+            Hủy bỏ
+          </AlertDialogCancel>
+          <AlertDialogAction
+            onClick={handleConfirmHolidayBooking}
+            className="bg-amber-600 hover:bg-amber-700 text-white"
+          >
+            Tiếp tục đặt lịch ngoài giờ
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </>
   );
 }

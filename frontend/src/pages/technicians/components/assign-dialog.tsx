@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import {
   AlertTriangle,
   Bell,
   Check,
   Clock,
+  ExternalLink,
   Loader2,
   MapPin,
   Sparkles,
   Star,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +29,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Appointment } from '../types/dispatch.types';
 import { CategoryIcon } from '@/pages/services/category-icon';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
 import { parseApiError } from '@/lib/api-error';
 import { useCandidateList } from '../api/dispatch.queries';
 import { Candidate } from '@/schemas/dispatch.schemas';
@@ -40,9 +44,12 @@ interface AssignDialogProps {
     technicianId: string;
     note?: string;
     sendNotification?: boolean;
+    supportTechnicians?: Array<{ technician_id: number; category_ids?: number[] }>;
   }) => Promise<void>;
   isLoading?: boolean;
 }
+
+const EMPTY_CANDIDATES: Candidate[] = [];
 
 export function AssignDialog({
   open,
@@ -52,29 +59,41 @@ export function AssignDialog({
   isLoading = false,
 }: AssignDialogProps) {
   const [selectedTechId, setSelectedTechId] = useState<number | null>(null);
+  const [selectedSupportIds, setSelectedSupportIds] = useState<number[]>([]);
+  const [isTeamMode, setIsTeamMode] = useState(false);
   const [note, setNote] = useState('');
   const [sendNotification, setSendNotification] = useState(false);
 
+  const { data: activeCategories = [] } = useActiveCategoriesQuery();
+
   // Lấy danh sách ứng viên đã được backend tính điểm và xếp hạng
   const {
-    data: candidates = [],
+    data: candidates = EMPTY_CANDIDATES,
     isLoading: isLoadingCandidates,
     isError: isCandidatesError,
     refetch: refetchCandidates,
   } = useCandidateList(open && appointment ? appointment.id : null);
 
-  // Tự động chọn ứng viên đủ điều kiện đầu tiên (điểm cao nhất hoặc khách chỉ định)
+  // Reset form khi đóng modal
+  useEffect(() => {
+    if (!open) {
+      setSelectedTechId(null);
+      setSelectedSupportIds((prev) => (prev.length > 0 ? [] : prev));
+      setIsTeamMode(false);
+      setNote('');
+    }
+  }, [open]);
+
+  // Tự động chọn ứng viên đủ điều kiện đầu tiên khi mở modal
   useEffect(() => {
     if (open && candidates.length > 0) {
       const firstEligible = candidates.find((c) => c.eligible);
-      if (firstEligible) {
-        setSelectedTechId(firstEligible.technician_id);
-      } else {
-        setSelectedTechId(null);
-      }
-    } else if (!open) {
-      setSelectedTechId(null);
-      setNote('');
+      setSelectedTechId((prev) => {
+        if (prev != null && candidates.some((c) => c.technician_id === prev)) {
+          return prev;
+        }
+        return firstEligible ? firstEligible.technician_id : null;
+      });
     }
   }, [open, candidates]);
 
@@ -99,21 +118,69 @@ export function AssignDialog({
     }
 
     try {
+      // Xác định category_id của đơn dịch vụ để fallback nếu thợ chính và thợ phụ cùng chung chuyên môn
+      const matchedCat = activeCategories.find((cat) =>
+        appointment?.service?.category
+          ? cat.category_name.toLowerCase().includes(appointment.service.category.toLowerCase()) ||
+            appointment.service.category.toLowerCase().includes(cat.category_name.toLowerCase())
+          : false,
+      );
+      const fallbackCategoryId = matchedCat ? Number(matchedCat.category_id) : undefined;
+
+      const supportTechniciansPayload =
+        isTeamMode && selectedSupportIds.length > 0
+          ? selectedSupportIds
+              .filter((id) => Number(id) !== Number(selectedTechId))
+              .map((id) => {
+                const cand = candidates.find((c) => c.technician_id === id);
+                let catIds: number[] | undefined =
+                  cand?.covered_category_ids && cand.covered_category_ids.length > 0
+                    ? cand.covered_category_ids
+                    : cand?.category_ids && cand.category_ids.length > 0
+                    ? cand.category_ids
+                    : undefined;
+
+                // Nếu backend báo NO_CATEGORY_TO_SUPPORT do thợ chính đã giữ danh mục,
+                // ta truyền tường minh category_ids của đơn để backend cho phép cùng hỗ trợ
+                if (!catIds || catIds.length === 0) {
+                  if (selectedCandidate?.covered_category_ids && selectedCandidate.covered_category_ids.length > 0) {
+                    catIds = selectedCandidate.covered_category_ids;
+                  } else if (selectedCandidate?.category_ids && selectedCandidate.category_ids.length > 0) {
+                    catIds = selectedCandidate.category_ids;
+                  } else if (fallbackCategoryId) {
+                    catIds = [fallbackCategoryId];
+                  }
+                }
+
+                return {
+                  technician_id: Number(id),
+                  category_ids: catIds && catIds.length > 0 ? catIds : undefined,
+                };
+              })
+          : undefined;
+
       await onConfirmAssign({
         appointmentId: appointment.id,
         technicianId: String(selectedTechId),
         note: note.trim() || undefined,
         sendNotification,
+        supportTechnicians: supportTechniciansPayload,
       });
       const techName =
         selectedCandidate?.full_name ||
         selectedCandidate?.technician_name ||
         `KTV #${selectedTechId}`;
+      const teamSuffix =
+        supportTechniciansPayload && supportTechniciansPayload.length > 0
+          ? ` cùng ${supportTechniciansPayload.length} thợ phụ`
+          : '';
       toast.success(
-        `Đã phân công đơn ${appointment.requestCode} cho KTV ${techName}!`,
+        `Đã phân công đơn ${appointment.requestCode} cho KTV ${techName}${teamSuffix}!`,
       );
       onOpenChange(false);
       setSelectedTechId(null);
+      setSelectedSupportIds([]);
+      setIsTeamMode(false);
       setNote('');
     } catch (err: unknown) {
       const apiErr = parseApiError(err);
@@ -220,6 +287,10 @@ export function AssignDialog({
                       onClick={() => {
                         if (isEligible) {
                           setSelectedTechId(cand.technician_id);
+                          // Loại bỏ thợ này khỏi danh sách thợ phụ nếu đã chọn trước đó (để không trùng thợ chính)
+                          setSelectedSupportIds((prev) =>
+                            prev.filter((id) => Number(id) !== Number(cand.technician_id)),
+                          );
                         }
                       }}
                       className={`rounded-lg border p-3 transition-all text-xs space-y-2 ${
@@ -302,9 +373,22 @@ export function AssignDialog({
                           {cand.reasons.map((r, i) => (
                             <span
                               key={i}
-                              className="text-[10px] bg-destructive/15 text-destructive px-1.5 py-0.5 rounded font-medium"
+                              className="inline-flex items-center gap-1 text-[10px] bg-destructive/15 text-destructive px-1.5 py-0.5 rounded font-medium"
                             >
-                              {formatDispatchReason(r)}
+                              <span>{formatDispatchReason(r)}</span>
+                              {r === 'NO_SHIFT' && (
+                                <Link
+                                  to="/admin/schedule"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                                  className="underline font-semibold hover:text-destructive/80 ml-0.5 inline-flex items-center gap-0.5"
+                                  title="Mở màn hình Xếp ca trực cho KTV"
+                                >
+                                  (Xếp ca)
+                                  <ExternalLink className="size-2.5 inline" />
+                                </Link>
+                              )}
                             </span>
                           ))}
                         </div>
@@ -312,6 +396,137 @@ export function AssignDialog({
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </div>
+
+          {/* Phối hợp Đội thợ (Lead + Support) */}
+          <div className="rounded-xl border border-border/80 bg-muted/20 p-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Users className="size-4 text-primary" />
+                <Label htmlFor="toggle-team" className="text-xs font-semibold cursor-pointer">
+                  Ghép đội thợ (Thêm thợ phụ hỗ trợ)
+                </Label>
+              </div>
+              <Checkbox
+                id="toggle-team"
+                checked={isTeamMode}
+                onCheckedChange={(checked) => {
+                  setIsTeamMode(Boolean(checked));
+                  if (!checked) setSelectedSupportIds([]);
+                }}
+              />
+            </div>
+
+            {isTeamMode && (
+              <div className="space-y-2 pt-1 border-t border-border/60">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>
+                    Chọn KTV hỗ trợ (chỉ chọn thợ đủ điều kiện làm việc).
+                  </span>
+                  <span className="font-mono">
+                    Đã chọn: {selectedSupportIds.length}/10
+                  </span>
+                </div>
+                <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
+                  {candidates
+                    .filter((c) => c.technician_id !== selectedTechId)
+                    .map((cand) => {
+                      const isSupportSelected = selectedSupportIds.includes(cand.technician_id);
+                      const techName =
+                        cand.full_name || cand.technician_name || `KTV #${cand.technician_id}`;
+                      const techCode = cand.employee_code || cand.technician_code || '';
+
+                      // Điều kiện thợ phụ: team_eligible = true hoặc thợ không bị các lỗi nghiêm trọng (TIME_CONFLICT, MAX_ACTIVE_JOBS...)
+                      const isTeamEligible =
+                        cand.team_eligible !== undefined
+                          ? Boolean(cand.team_eligible)
+                          : cand.eligible ||
+                            (cand.reasons.length > 0 &&
+                              cand.reasons.every((r) => r.startsWith('SPECIALTY_MISMATCH')));
+
+                      const reasonsText = cand.reasons.map((r) => formatDispatchReason(r)).join(', ');
+
+                      return (
+                        <div
+                          key={cand.technician_id}
+                          onClick={() => {
+                            if (!isTeamEligible) {
+                              toast.error(
+                                `KTV ${techName} không đủ điều kiện ghép đội: ${reasonsText || 'Lý do hệ thống'}.`,
+                              );
+                              return;
+                            }
+                            if (!isSupportSelected && selectedSupportIds.length >= 10) {
+                              toast.warning('Tối đa 10 thợ phụ trong một đội');
+                              return;
+                            }
+                            setSelectedSupportIds((prev) =>
+                              isSupportSelected
+                                ? prev.filter((id) => id !== cand.technician_id)
+                                : [...prev, cand.technician_id],
+                            );
+                          }}
+                          className={`flex items-center justify-between p-2 rounded-lg border text-xs transition-all ${
+                            !isTeamEligible
+                              ? 'border-destructive/20 bg-muted/30 opacity-60 cursor-not-allowed'
+                              : isSupportSelected
+                              ? 'border-primary bg-primary/10 font-medium cursor-pointer'
+                              : 'border-border/60 bg-card hover:border-primary/40 cursor-pointer'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              checked={isSupportSelected}
+                              disabled={!isTeamEligible}
+                              onCheckedChange={() => {}}
+                              className="pointer-events-none"
+                            />
+                            <div className="flex flex-col">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span>{techName}</span>
+                                {techCode && (
+                                  <span className="text-[10px] font-mono text-muted-foreground">
+                                    ({techCode})
+                                  </span>
+                                )}
+                                {!isTeamEligible && (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9px] py-0 px-1 border-destructive/40 text-destructive bg-destructive/5"
+                                  >
+                                    Không thể làm thợ phụ
+                                  </Badge>
+                                )}
+                              </div>
+                              {!isTeamEligible && reasonsText && (
+                                <span className="text-[10px] text-destructive flex items-center gap-1 flex-wrap">
+                                  <span>{reasonsText}</span>
+                                  {cand.reasons.includes('NO_SHIFT') && (
+                                    <Link
+                                      to="/admin/schedule"
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                                      className="underline font-semibold hover:text-destructive/80 ml-0.5 inline-flex items-center gap-0.5"
+                                      title="Mở màn hình Xếp ca trực cho KTV"
+                                    >
+                                      (Xếp ca)
+                                      <ExternalLink className="size-2.5 inline" />
+                                    </Link>
+                                  )}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <Badge variant="outline" className="text-[9px] py-0 px-1 shrink-0">
+                            {cand.active_jobs} đơn đang làm
+                          </Badge>
+                        </div>
+                      );
+                    })}
+                </div>
               </div>
             )}
           </div>

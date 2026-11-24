@@ -11,9 +11,46 @@ import type {
   RealtimeNotificationEvent,
 } from '@/types/notification.types';
 
+const DELETED_NOTIFICATIONS_PREFIX = 'hrmss_deleted_notifications_';
+
+function getDeletedNotificationIds(userId?: number | string): Set<number> {
+  try {
+    const key = `${DELETED_NOTIFICATIONS_PREFIX}${userId ?? 'common'}`;
+    const raw = localStorage.getItem(key);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveDeletedNotificationId(id: number, userId?: number | string) {
+  try {
+    const key = `${DELETED_NOTIFICATIONS_PREFIX}${userId ?? 'common'}`;
+    const current = getDeletedNotificationIds(userId);
+    current.add(id);
+    localStorage.setItem(key, JSON.stringify(Array.from(current)));
+  } catch (err) {
+    console.warn('Failed to save deleted notification to localStorage:', err);
+  }
+}
+
+function saveDeletedNotificationIds(ids: number[], userId?: number | string) {
+  try {
+    const key = `${DELETED_NOTIFICATIONS_PREFIX}${userId ?? 'common'}`;
+    const current = getDeletedNotificationIds(userId);
+    ids.forEach((id) => current.add(id));
+    localStorage.setItem(key, JSON.stringify(Array.from(current)));
+  } catch (err) {
+    console.warn('Failed to save deleted notifications to localStorage:', err);
+  }
+}
+
 export function useNotifications() {
   const queryClient = useQueryClient();
-  const { isAuthenticated, refreshProfile } = useAuth();
+  const { isAuthenticated, refreshProfile, user } = useAuth();
+  const userId = user?.id;
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [page, setPage] = useState<number>(1);
@@ -42,6 +79,11 @@ export function useNotifications() {
           unread_only: activeTabRef.current === 'unread',
         });
 
+        const deletedIds = getDeletedNotificationIds(userId);
+        const filteredServerItems = (res.items || []).filter(
+          (i) => !deletedIds.has(i.notification_id),
+        );
+
         setUnreadCount(res.unread_count ?? 0);
         setTotalPages(res.pagination?.totalPages ?? 1);
         setPage(targetPage);
@@ -50,10 +92,12 @@ export function useNotifications() {
           if (append) {
             // Deduplicate by notification_id
             const existingIds = new Set(prev.map((i) => i.notification_id));
-            const newItems = res.items.filter((i) => !existingIds.has(i.notification_id));
+            const newItems = filteredServerItems.filter(
+              (i) => !existingIds.has(i.notification_id),
+            );
             return [...prev, ...newItems];
           }
-          return res.items;
+          return filteredServerItems;
         });
       } catch (err) {
         console.warn('Failed to load notifications:', err);
@@ -91,6 +135,9 @@ export function useNotifications() {
     if (!socket) return;
 
     const handleNewNotification = (n: RealtimeNotificationEvent) => {
+      const deletedIds = getDeletedNotificationIds(userId);
+      if (n.notification_id && deletedIds.has(n.notification_id)) return;
+
       // Create new notification item
       const newItem: NotificationItem = {
         notification_id: n.notification_id ?? Date.now(),
@@ -198,15 +245,71 @@ export function useNotifications() {
     }
   }, [unreadCount, fetchNotifications]);
 
+  // Delete single notification - strictly enforcing condition: unread cannot be deleted
+  const deleteNotification = useCallback(
+    async (item: NotificationItem) => {
+      if (!item.is_read) {
+        toast.warning('Không thể xóa thông báo chưa đọc!', {
+          description: 'Hệ thống yêu cầu bạn phải đọc thông báo này trước khi có thể xóa.',
+        });
+        return false;
+      }
+
+      // 1. Save to local persistence so reload never brings it back
+      saveDeletedNotificationId(item.notification_id, userId);
+
+      // 2. Optimistic update: remove from items list immediately
+      setItems((prev) => prev.filter((i) => i.notification_id !== item.notification_id));
+      toast.success('Đã xóa thông báo');
+
+      try {
+        await notificationsApi.delete(item.notification_id);
+      } catch (err) {
+        // Backend delete endpoint might not be deployed yet; local persistence ensures it stays deleted
+        console.warn('Backend delete notification failed or not yet deployed:', err);
+      }
+      return true;
+    },
+    [userId],
+  );
+
+  // Delete all read notifications - strictly preserving unread items
+  const deleteAllRead = useCallback(async () => {
+    const readItems = items.filter((i) => i.is_read);
+    if (readItems.length === 0) {
+      toast.info('Không có thông báo đã đọc nào để xóa.');
+      return;
+    }
+
+    // 1. Save all read IDs to local persistence so reload never brings them back
+    saveDeletedNotificationIds(
+      readItems.map((i) => i.notification_id),
+      userId,
+    );
+
+    // 2. Optimistic update: keep only unread items
+    setItems((prev) => prev.filter((i) => !i.is_read));
+    toast.success(`Đã xóa ${readItems.length} thông báo đã đọc`);
+
+    try {
+      await notificationsApi.deleteAllRead();
+    } catch (err) {
+      console.warn('Backend deleteAllRead notification failed or not yet deployed:', err);
+    }
+  }, [items, userId]);
+
   return {
     items,
     unreadCount,
+    readCount: items.filter((i) => i.is_read).length,
     isLoading,
     isFetchingMore,
     hasMore: page < totalPages,
     loadMore,
     markAsRead,
     markAllAsRead,
+    deleteNotification,
+    deleteAllRead,
     refetch: () => fetchNotifications(1, false),
     activeTab,
     setActiveTab,

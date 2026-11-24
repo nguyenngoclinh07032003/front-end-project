@@ -80,6 +80,51 @@ export interface RequestTechnicianSummary {
   assignment_status?: string;
 }
 
+export type MaterialWarrantyStatus =
+  | 'PENDING'
+  | 'VALID'
+  | 'EXPIRING_SOON'
+  | 'OUT_OF_WARRANTY'
+  | 'REPLACED'
+  | 'VOID';
+
+export interface MaterialWarrantyItem {
+  warranty_id: number;
+  request_id?: number;
+  quotation_item_id?: number;
+  material_name?: string;
+  serial_number?: string | null;
+  warranty_status?: MaterialWarrantyStatus;
+  status?: MaterialWarrantyStatus;
+  warranty_months?: number;
+  warranty_days?: number;
+  remaining_days?: number;
+  starts_at?: string | null;
+  expires_at?: string | null;
+  supplier_name?: string | null;
+  notes?: string | null;
+  void_reason?: string | null;
+  replacement_notes?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface SupportTechnicianItem {
+  id?: number;
+  support_id?: number;
+  request_id?: number;
+  technician_id: number;
+  full_name?: string;
+  technician_name?: string;
+  employee_code?: string;
+  technician_code?: string;
+  phone?: string;
+  category_ids?: number[];
+  category_names?: string[];
+  covered_categories?: Array<{ category_id: number; category_name: string }>;
+  assigned_at?: string;
+}
+
 export interface QuotationItemSummary {
   quotation_item_id: number;
   item_type: 'SERVICE' | 'MATERIAL' | 'LABOR' | 'OTHER';
@@ -88,6 +133,8 @@ export interface QuotationItemSummary {
   unit_price: string | number;
   is_external_purchase: boolean;
   receipt_attachment_id: number | null;
+  warranties?: MaterialWarrantyItem[];
+  material_warranty?: MaterialWarrantyItem | null;
 }
 
 export interface QuotationSummary {
@@ -276,6 +323,8 @@ export interface OfficeRequestItem {
   } | null;
   warranty?: EWarrantyInfo | null;
   original_warranty?: EWarrantyInfo | null;
+  support_technicians?: SupportTechnicianItem[];
+  material_warranties?: MaterialWarrantyItem[];
   created_at: string;
   updated_at: string;
 }
@@ -329,6 +378,7 @@ export interface CreateHotlineRequestPayload {
   problem_description?: string;
   preferred_payment_method?: PaymentMethod;
   voucher_code?: string;
+  allow_non_working_day?: boolean;
 }
 
 // Payload for POST /office/requests/:id/cancel
@@ -353,6 +403,7 @@ export interface ReworkPayload {
   preferred_time: string;
   preferred_time_end?: string | null;
   note?: string;
+  allow_non_working_day?: boolean;
 }
 
 // Payload for POST /office/requests/:id/warranty-decision
@@ -389,6 +440,40 @@ export interface TechnicianCandidate {
   score: number;
   distance_m?: number;
   rating_average?: number;
+  team_eligible?: boolean;
+  covered_category_ids?: number[];
+}
+
+export interface ReplaceMaterialWarrantyPayload {
+  new_serial_number?: string;
+  reason: string;
+  notes?: string;
+}
+
+export interface VoidMaterialWarrantyPayload {
+  reason: string;
+}
+
+export interface AssignTeamSupportItem {
+  technician_id: number;
+  category_ids?: number[];
+  assignment_id?: number;
+}
+
+export interface AssignTeamPayload {
+  lead_technician_id: number;
+  supports?: AssignTeamSupportItem[];
+  note?: string;
+}
+
+export interface AssignTeamResponse {
+  request_id: number;
+  request_status: string;
+  assignment_id: number;
+  technician_id: number;
+  assignment_source: string;
+  supports?: AssignTeamSupportItem[];
+  missing_category_ids?: number[];
 }
 
 // Follow-up visit payloads (SUC-076 -> 078)
@@ -397,6 +482,7 @@ export interface ScheduleFollowUpPayload {
   scheduled_end: string; // ISO 8601
   technician_id?: number;
   note?: string;
+  allow_non_working_day?: boolean;
 }
 
 export interface RescheduleFollowUpPayload {
@@ -404,6 +490,7 @@ export interface RescheduleFollowUpPayload {
   scheduled_end?: string;
   technician_id?: number;
   reason: string; // required min 5 chars
+  allow_non_working_day?: boolean;
 }
 
 export interface FollowUpVisitResponse {

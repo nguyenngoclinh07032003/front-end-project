@@ -29,6 +29,14 @@ interface TechnicianWorkloadListProps {
   hasUnassignedSelected?: boolean;
 }
 
+const getTodayDateString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export function TechnicianWorkloadList({
   technicians,
   appointments,
@@ -38,19 +46,45 @@ export function TechnicianWorkloadList({
 }: TechnicianWorkloadListProps) {
   const { data: activeCategories = [] } = useActiveCategoriesQuery();
 
-  // Map appointments by technician ID
+  // Map appointments to each technician
   const apptsByTech = useMemo(() => {
     const map = new Map<string, Appointment[]>();
-    for (const appt of appointments) {
-      if (appt.assignedTechnicianId && appt.appointmentDate === selectedDate) {
-        const idKey = String(appt.assignedTechnicianId);
-        const list = map.get(idKey) || [];
-        list.push(appt);
-        map.set(idKey, list);
-      }
+    const todayStr = getTodayDateString();
+
+    for (const tech of technicians) {
+      const techKey = String(tech.id);
+      const matched = appointments.filter((appt) => {
+        // Chỉ tính các đơn không bị hủy
+        if (appt.status === 'CANCELLED') return false;
+
+        // 1. Kiểm tra xem đơn có thuộc về KTV này không
+        const isMatchedTech =
+          (appt.assignedTechnicianId != null &&
+            (String(appt.assignedTechnicianId) === String(tech.id) ||
+             (tech.userId != null && String(appt.assignedTechnicianId) === String(tech.userId)))) ||
+          (appt.assignedTechnicianCode &&
+            tech.employeeCode &&
+            appt.assignedTechnicianCode.trim().toLowerCase() === tech.employeeCode.trim().toLowerCase()) ||
+          (appt.assignedTechnicianName &&
+            tech.name &&
+            appt.assignedTechnicianName.trim().toLowerCase() === tech.name.trim().toLowerCase());
+
+        if (!isMatchedTech) return false;
+
+        // 2. Kiểm tra ngày: Đúng ngày đang chọn, HOẶC đơn đang trong tiến trình hôm nay
+        if (appt.appointmentDate === selectedDate) return true;
+        if (selectedDate === todayStr && (appt.status === 'IN_PROGRESS' || appt.status === 'ASSIGNED')) {
+          return true;
+        }
+
+        return false;
+      });
+
+      map.set(techKey, matched);
     }
+
     return map;
-  }, [appointments, selectedDate]);
+  }, [technicians, appointments, selectedDate]);
 
   return (
     <div className="space-y-4">
@@ -71,6 +105,11 @@ export function TechnicianWorkloadList({
           const maxCapacity = tech.maxDailyCapacity || 4;
           const percent = Math.min(Math.round((assignedCount / maxCapacity) * 100), 100);
 
+          const hasActiveWork = techAppointments.some(
+            (a) => a.status === 'IN_PROGRESS',
+          );
+
+          let realStatus: 'AVAILABLE' | 'BUSY' | 'ON_LEAVE' = tech.status;
           let workloadBadge = {
             label: 'Rảnh rỗi',
             color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
@@ -78,28 +117,54 @@ export function TechnicianWorkloadList({
           };
 
           if (tech.status === 'ON_LEAVE') {
+            realStatus = 'ON_LEAVE';
             workloadBadge = {
               label: 'Nghỉ phép',
               color: 'bg-muted text-muted-foreground border-border',
               barColor: 'bg-muted-foreground/40',
             };
-          } else if (assignedCount >= maxCapacity) {
-            workloadBadge = {
-              label: 'Đầy tải',
-              color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-              barColor: 'bg-amber-500',
-            };
           } else if (assignedCount > maxCapacity) {
+            realStatus = 'BUSY';
             workloadBadge = {
               label: 'Quá tải',
               color: 'bg-destructive/10 text-destructive border-destructive/20',
               barColor: 'bg-destructive',
             };
+          } else if (assignedCount === maxCapacity) {
+            realStatus = 'BUSY';
+            workloadBadge = {
+              label: 'Đầy tải',
+              color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+              barColor: 'bg-amber-500',
+            };
+          } else if (hasActiveWork) {
+            realStatus = 'BUSY';
+            workloadBadge = {
+              label: 'Đang làm việc',
+              color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+              barColor: 'bg-amber-500',
+            };
           } else if (assignedCount >= 2) {
+            realStatus = 'BUSY';
             workloadBadge = {
               label: 'Tối ưu',
               color: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
               barColor: 'bg-sky-500',
+            };
+          } else if (assignedCount === 1) {
+            realStatus = 'BUSY';
+            workloadBadge = {
+              label: 'Đã nhận 1 đơn',
+              color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
+              barColor: 'bg-blue-500',
+            };
+          } else {
+            // assignedCount === 0
+            realStatus = 'AVAILABLE';
+            workloadBadge = {
+              label: 'Rảnh rỗi',
+              color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+              barColor: 'bg-emerald-500',
             };
           }
 
@@ -118,17 +183,17 @@ export function TechnicianWorkloadList({
                       </div>
                       <span
                         className={`absolute bottom-0 right-0 size-3 rounded-full ring-2 ring-card ${
-                          tech.status === 'AVAILABLE'
+                          realStatus === 'AVAILABLE'
                             ? 'bg-emerald-500'
-                            : tech.status === 'BUSY'
+                            : realStatus === 'BUSY'
                             ? 'bg-amber-500'
                             : 'bg-muted-foreground'
                         }`}
                         title={
-                          tech.status === 'AVAILABLE'
-                            ? 'Khả dụng'
-                            : tech.status === 'BUSY'
-                            ? 'Đang làm việc'
+                          realStatus === 'AVAILABLE'
+                            ? 'Khả dụng (Rảnh rỗi - 0 đơn trong ngày)'
+                            : realStatus === 'BUSY'
+                            ? `Đang bận (${assignedCount} đơn trong ngày)`
                             : 'Nghỉ phép'
                         }
                       />
@@ -151,9 +216,12 @@ export function TechnicianWorkloadList({
                           <Phone className="size-3" />
                           {tech.phone}
                         </span>
-                        <span className="flex items-center gap-1 text-amber-500 font-medium">
+                        <span
+                          className="flex items-center gap-1 text-amber-500 font-medium"
+                          title="Đánh giá sao và tổng số đơn đã hoàn thành trong lịch sử"
+                        >
                           <Star className="size-3 fill-amber-500 text-amber-500" />
-                          {tech.rating} ({tech.completedJobs} đơn)
+                          {tech.rating} ({tech.completedJobs} đơn xong)
                         </span>
                       </div>
                     </div>

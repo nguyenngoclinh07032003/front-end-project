@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Loader2, RotateCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, Loader2, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -10,10 +11,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { OfficeRequestItem, ReworkPayload } from '../types/order.types';
+
+const getTodayDateString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 interface ReworkDialogProps {
   open: boolean;
@@ -30,10 +49,25 @@ export function ReworkDialog({
   onConfirmRework,
   isLoading = false,
 }: ReworkDialogProps) {
-  const [preferredDate, setPreferredDate] = useState('2026-11-14');
+  const [preferredDate, setPreferredDate] = useState(getTodayDateString);
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('11:00');
   const [note, setNote] = useState('');
+  const [holidayWarning, setHolidayWarning] = useState<{
+    open: boolean;
+    message: string;
+    pendingPayload: ReworkPayload | null;
+  }>({
+    open: false,
+    message: '',
+    pendingPayload: null,
+  });
+
+  useEffect(() => {
+    if (open) {
+      setPreferredDate(getTodayDateString());
+    }
+  }, [open]);
 
   if (!order) return null;
 
@@ -58,13 +92,47 @@ export function ReworkDialog({
       );
       onOpenChange(false);
       setNote('');
-    } catch (err: any) {
-      toast.error(err?.message || 'Có lỗi xảy ra khi tạo đơn khắc phục.');
+    } catch (err: unknown) {
+      const parsed = parseApiError(err);
+      if (
+        parsed.code === 'NON_WORKING_DAY' ||
+        parsed.code === 'NOT_A_WORKING_DAY'
+      ) {
+        setHolidayWarning({
+          open: true,
+          message:
+            parsed.message ||
+            'Ngày bạn chọn là ngày nghỉ của công ty (Chủ nhật hoặc Ngày lễ). Bạn có muốn tạo đơn khắc phục khẩn cấp ngoài giờ không?',
+          pendingPayload: payload,
+        });
+        return;
+      }
+      toast.error(parsed.message || 'Có lỗi xảy ra khi tạo đơn khắc phục.');
+    }
+  };
+
+  const handleConfirmHolidayBooking = async () => {
+    if (!holidayWarning.pendingPayload) return;
+    try {
+      await onConfirmRework(order.request_id, {
+        ...holidayWarning.pendingPayload,
+        allow_non_working_day: true,
+      });
+      toast.success(
+        `Đã tạo đơn khắc phục khẩn cấp ngoài giờ và ưu tiên cử lại KTV ${originalTech?.technician_name || 'gốc'}!`,
+      );
+      setHolidayWarning({ open: false, message: '', pendingPayload: null });
+      onOpenChange(false);
+      setNote('');
+    } catch (err: unknown) {
+      const parsed = parseApiError(err);
+      toast.error(parsed.message || 'Có lỗi xảy ra khi đặt lịch ngoài giờ.');
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md p-0 overflow-hidden">
         <DialogHeader className="p-4 pb-2 border-b border-border bg-amber-500/10">
           <DialogTitle className="text-sm font-semibold flex items-center gap-2 text-amber-700 dark:text-amber-300">
@@ -164,6 +232,42 @@ export function ReworkDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <AlertDialog
+      open={holidayWarning.open}
+      onOpenChange={(openAlert) =>
+        setHolidayWarning((prev) => ({ ...prev, open: openAlert }))
+      }
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+            <AlertTriangle className="size-5" />
+            Lịch khắc phục vào ngày nghỉ / ngày lễ
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-xs">
+            {holidayWarning.message ||
+              'Ngày bạn chọn là ngày nghỉ của công ty (Chủ nhật hoặc Ngày lễ). Bạn có muốn tạo đơn khắc phục khẩn cấp ngoài giờ không?'}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel
+            onClick={() =>
+              setHolidayWarning({ open: false, message: '', pendingPayload: null })
+            }
+          >
+            Hủy bỏ
+          </AlertDialogCancel>
+          <AlertDialogAction
+            onClick={handleConfirmHolidayBooking}
+            className="bg-amber-600 hover:bg-amber-700 text-white"
+          >
+            Tiếp tục đặt lịch ngoài giờ
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </>
   );
 }
 

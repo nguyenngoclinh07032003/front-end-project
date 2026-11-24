@@ -3,6 +3,8 @@ import { z } from 'zod';
 import type {
   AcceptancePayload,
   AcceptanceRecordItem,
+  AssignTeamPayload,
+  AssignTeamResponse,
   CancelRequestPayload,
   CheckPayosResult,
   ConfirmPaymentPayload,
@@ -11,16 +13,19 @@ import type {
   CreateInvoicePayload,
   FollowUpVisitResponse,
   InvoiceRecordItem,
+  MaterialWarrantyItem,
   OfficeBillDetailResponse,
   OfficeListFilterParams,
   OfficeRequestItem,
   OfficeRequestListResponse,
+  ReplaceMaterialWarrantyPayload,
   RescheduleFollowUpPayload,
   ReworkPayload,
   ScheduleFollowUpPayload,
   TechnicianCandidate,
   UpdateAcceptanceRecordPayload,
   UpdateInvoicePayload,
+  VoidMaterialWarrantyPayload,
   WarrantyDecisionPayload,
   WarrantyDecisionResponse,
 } from '../types/order.types';
@@ -29,6 +34,7 @@ interface OrdersTransport {
   get<T>(url: string, config?: AxiosRequestConfig): Promise<T>;
   post<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T>;
   patch<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T>;
+  delete<T>(url: string, config?: AxiosRequestConfig): Promise<T>;
 }
 
 type OrderResponse = OfficeRequestItem | { request: OfficeRequestItem };
@@ -169,6 +175,33 @@ export function createOfficeOrdersApi(http: OrdersTransport) {
       http.patch<FollowUpVisitResponse>(
         `/office/requests/${id}/follow-up-visit`,
         payload,
+      ),
+    // Material Warranties (Phần 33)
+    replaceMaterialWarranty: (
+      warrantyId: number | string,
+      payload: ReplaceMaterialWarrantyPayload,
+    ) =>
+      http.post<{ success: boolean; warranty: MaterialWarrantyItem }>(
+        `/material-warranties/${warrantyId}/replace`,
+        payload,
+      ),
+    voidMaterialWarranty: (
+      warrantyId: number | string,
+      payload: VoidMaterialWarrantyPayload,
+    ) =>
+      http.post<{ success: boolean; warranty: MaterialWarrantyItem }>(
+        `/material-warranties/${warrantyId}/void`,
+        payload,
+      ),
+    // Team Assignment (Phần 31 - 25/11/2026)
+    assignTeam: (id: number | string, payload: AssignTeamPayload) =>
+      http.post<AssignTeamResponse>(`/office/requests/${id}/assign-team`, payload),
+    removeSupportTechnician: (
+      requestId: number | string,
+      supportId: number | string,
+    ) =>
+      http.delete<{ success: boolean }>(
+        `/office/requests/${requestId}/support-technicians/${supportId}`,
       ),
     getUploadUrl: async (
       attachmentId: number | string,

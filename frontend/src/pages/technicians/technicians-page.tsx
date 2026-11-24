@@ -33,6 +33,7 @@ import {
   useTechnicians,
   useUpdateDispatchSettingsMutation,
 } from './api/dispatch.queries';
+import { useAssignTeamMutation } from '@/pages/orders/api/orders.queries';
 import { AssignDialog } from './components/assign-dialog';
 import { DispatchMetrics } from './components/dispatch-metrics';
 import { DispatchToolbar } from './components/dispatch-toolbar';
@@ -132,6 +133,7 @@ export function TechniciansDispatchPage() {
 
   // Mutations
   const assignMutation = useAssignTechnicianMutation();
+  const assignTeamMutation = useAssignTeamMutation();
   const reassignMutation = useReassignTechnicianMutation();
   const notifyMutation = useNotifyAssignmentMutation();
 
@@ -148,12 +150,23 @@ export function TechniciansDispatchPage() {
         return false;
       }
 
-      // 2. District filter
-      if (
-        selectedDistrict !== 'Tất cả quận/huyện' &&
-        !tech.currentLocation.district.toLowerCase().includes(selectedDistrict.toLowerCase())
-      ) {
-        return false;
+      // 2. District filter: Khớp vị trí KTV HOẶC KTV đang có lịch hẹn tại quận đó
+      if (selectedDistrict !== 'Tất cả quận/huyện') {
+        const matchLocation = tech.currentLocation.district
+          .toLowerCase()
+          .includes(selectedDistrict.toLowerCase());
+        const hasJobInDistrict = appointments.some(
+          (appt) =>
+            (String(appt.assignedTechnicianId) === String(tech.id) ||
+              (tech.userId != null && String(appt.assignedTechnicianId) === String(tech.userId)) ||
+              (appt.assignedTechnicianName &&
+                appt.assignedTechnicianName.trim().toLowerCase() === tech.name.trim().toLowerCase())) &&
+            (appt.customer.district.toLowerCase().includes(selectedDistrict.toLowerCase()) ||
+              appt.customer.address.toLowerCase().includes(selectedDistrict.toLowerCase())),
+        );
+        if (!matchLocation && !hasJobInDistrict) {
+          return false;
+        }
       }
 
       // 3. Search query
@@ -173,6 +186,24 @@ export function TechniciansDispatchPage() {
   // Filtered Appointments
   const filteredAppointments = useMemo(() => {
     return appointments.filter((appt) => {
+      // 1. District filter cho lịch hẹn
+      if (
+        selectedDistrict !== 'Tất cả quận/huyện' &&
+        !appt.customer.district.toLowerCase().includes(selectedDistrict.toLowerCase()) &&
+        !appt.customer.address.toLowerCase().includes(selectedDistrict.toLowerCase())
+      ) {
+        return false;
+      }
+
+      // 2. Specialty filter cho lịch hẹn
+      if (
+        selectedSpecialty !== 'Tất cả chuyên môn' &&
+        !isSpecialtyMatchingCategory(appt.service.category, { category_name: selectedSpecialty })
+      ) {
+        return false;
+      }
+
+      // 3. Search query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchCode = appt.requestCode.toLowerCase().includes(q);
@@ -183,7 +214,19 @@ export function TechniciansDispatchPage() {
       }
       return true;
     });
-  }, [appointments, searchQuery]);
+  }, [appointments, selectedDistrict, selectedSpecialty, searchQuery]);
+
+  // Unique Districts from Appointments and Technicians
+  const districtOptions = useMemo(() => {
+    const set = new Set<string>();
+    appointments.forEach((a) => {
+      if (a.customer.district && a.customer.district !== '—') set.add(a.customer.district);
+    });
+    technicians.forEach((t) => {
+      if (t.currentLocation.district) set.add(t.currentLocation.district);
+    });
+    return Array.from(set).filter(Boolean);
+  }, [appointments, technicians]);
 
   // Handler thực thi bật / tắt cấu hình
   const executeToggleSettings = async (enabled: boolean) => {
@@ -217,13 +260,15 @@ export function TechniciansDispatchPage() {
   };
 
   // Đếm danh sách đơn chưa gán:
-  // 1. Đơn chưa gán trong ngày được chọn
+  // 1. Đơn chưa gán trong ngày được chọn (nếu là hôm nay, gom cả các đơn quá hạn chưa gán)
   const dateUnassignedAppointments = useMemo(() => {
-    return appointments.filter(
-      (appt) =>
-        appt.status === 'UNASSIGNED' &&
-        appt.appointmentDate === selectedDate,
-    );
+    const todayStr = getTodayDateString();
+    return appointments.filter((appt) => {
+      if (appt.status !== 'UNASSIGNED') return false;
+      if (appt.appointmentDate === selectedDate) return true;
+      if (selectedDate === todayStr && appt.appointmentDate <= todayStr) return true;
+      return false;
+    });
   }, [appointments, selectedDate]);
 
   // 2. Toàn bộ đơn chưa gán trong hệ thống (tất cả các ngày)
@@ -431,6 +476,7 @@ export function TechniciansDispatchPage() {
         onSpecialtyChange={setSelectedSpecialty}
         selectedDistrict={selectedDistrict}
         onDistrictChange={setSelectedDistrict}
+        districtOptions={districtOptions}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onRefresh={handleRefresh}
@@ -538,9 +584,61 @@ export function TechniciansDispatchPage() {
         open={assignDialogOpen}
         onOpenChange={setAssignDialogOpen}
         appointment={assignTargetAppointment}
-        isLoading={assignMutation.isPending}
-        onConfirmAssign={async ({ appointmentId, technicianId, note, sendNotification }) => {
-          await assignMutation.mutateAsync({ appointmentId, technicianId, note });
+        isLoading={assignMutation.isPending || assignTeamMutation.isPending}
+        onConfirmAssign={async ({
+          appointmentId,
+          technicianId,
+          note,
+          sendNotification,
+          supportTechnicians,
+        }) => {
+          if (supportTechnicians && supportTechnicians.length > 0) {
+            // Lọc bỏ thợ phụ nếu trùng thợ chính (tránh lỗi 400 VALIDATION_ERROR từ backend)
+            const cleanSupports = supportTechnicians
+              .filter((s) => Number(s.technician_id) !== Number(technicianId))
+              .map((s) => ({
+                technician_id: Number(s.technician_id),
+                ...(s.category_ids && s.category_ids.length > 0
+                  ? { category_ids: s.category_ids }
+                  : {}),
+              }));
+
+            // Nếu không còn thợ phụ nào khác thợ chính, chuyển sang gán thợ chính bình thường
+            if (cleanSupports.length === 0) {
+              await assignMutation.mutateAsync({ appointmentId, technicianId, note });
+            } else {
+              try {
+                const res = await assignTeamMutation.mutateAsync({
+                  id: appointmentId,
+                  payload: {
+                    lead_technician_id: Number(technicianId),
+                    supports: cleanSupports,
+                    ...(note?.trim() ? { note: note.trim().slice(0, 1000) } : {}),
+                  },
+                });
+
+                if (res?.missing_category_ids && res.missing_category_ids.length > 0) {
+                  toast.warning('Đã phân công đội thợ thành công', {
+                    description: `Còn ${res.missing_category_ids.length} danh mục dịch vụ chưa có thợ phụ trách.`,
+                  });
+                }
+              } catch (teamErr: unknown) {
+                const status = (teamErr as { response?: { status?: number } })?.response?.status;
+                // Nếu backend trên VPS chưa deploy endpoint /assign-team (404), tự động fallback gán thợ chính
+                if (status === 404) {
+                  await assignMutation.mutateAsync({ appointmentId, technicianId, note });
+                  toast.warning('Máy chủ Backend chưa triển khai API ghép đội (/assign-team)', {
+                    description:
+                      'Hệ thống đã tự động gán Thợ chính cho đơn hàng để không làm gián đoạn công việc.',
+                  });
+                } else {
+                  throw teamErr;
+                }
+              }
+            }
+          } else {
+            await assignMutation.mutateAsync({ appointmentId, technicianId, note });
+          }
           if (sendNotification) {
             await notifyMutation.mutateAsync({
               appointmentId,

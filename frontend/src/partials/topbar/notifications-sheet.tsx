@@ -1,5 +1,5 @@
 import { ReactNode, useState, useRef, UIEvent } from 'react';
-import { Bell, BellOff, CheckCheck, Loader2 } from 'lucide-react';
+import { Bell, BellOff, CheckCheck, Loader2, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -48,13 +48,19 @@ function formatRelativeTime(dateStr: string): string {
 interface NotificationRowProps {
   item: NotificationItem;
   onClick: (item: NotificationItem) => void;
+  onDelete: (item: NotificationItem) => void;
 }
 
-function NotificationRow({ item, onClick }: NotificationRowProps) {
+function NotificationRow({ item, onClick, onDelete }: NotificationRowProps) {
+  const handleDelete = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onDelete(item);
+  };
+
   return (
     <div
       onClick={() => onClick(item)}
-      className={`flex items-start gap-3 px-4 py-3.5 transition-colors cursor-pointer border-b border-border/50 ${
+      className={`group relative flex items-start gap-3 px-4 py-3.5 transition-colors cursor-pointer border-b border-border/50 ${
         item.is_read
           ? 'bg-transparent hover:bg-muted/40'
           : 'bg-primary/[0.04] dark:bg-primary/[0.08] hover:bg-primary/[0.08]'
@@ -66,7 +72,7 @@ function NotificationRow({ item, onClick }: NotificationRowProps) {
       </div>
 
       {/* Content */}
-      <div className="flex flex-col gap-1 grow min-w-0">
+      <div className="flex flex-col gap-1 grow min-w-0 pr-8">
         <div className="flex items-start justify-between gap-2">
           <p
             className={`text-xs leading-snug line-clamp-2 ${
@@ -88,7 +94,35 @@ function NotificationRow({ item, onClick }: NotificationRowProps) {
 
         <div className="flex items-center gap-2 text-3xs text-muted-foreground/80 mt-0.5 font-mono">
           <span>{formatRelativeTime(item.created_at)}</span>
+          {item.is_read ? (
+            <span className="text-[10px] text-muted-foreground/60">• Đã đọc</span>
+          ) : (
+            <span className="text-[10px] text-primary font-medium">• Chưa đọc</span>
+          )}
         </div>
+      </div>
+
+      {/* Action Delete Button */}
+      <div className="absolute right-3 top-3.5 flex items-center">
+        {item.is_read ? (
+          <button
+            type="button"
+            onClick={handleDelete}
+            title="Xóa thông báo này"
+            className="size-7 rounded-md flex items-center justify-center text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleDelete}
+            title="Không thể xóa: Bạn phải đọc thông báo này trước"
+            className="size-7 rounded-md flex items-center justify-center text-muted-foreground/25 hover:text-amber-600 hover:bg-amber-500/10 transition-colors cursor-not-allowed"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -100,12 +134,15 @@ export function NotificationsSheet({ trigger }: { trigger?: ReactNode }) {
   const {
     items,
     unreadCount,
+    readCount,
     isLoading,
     isFetchingMore,
     hasMore,
     loadMore,
     markAsRead,
     markAllAsRead,
+    deleteNotification,
+    deleteAllRead,
     activeTab,
     setActiveTab,
   } = useNotifications();
@@ -185,7 +222,7 @@ export function NotificationsSheet({ trigger }: { trigger?: ReactNode }) {
             onValueChange={(val) => setActiveTab(val as 'all' | 'unread')}
             className="w-full h-full flex flex-col"
           >
-            <div className="px-4 pt-2.5 pb-2 border-b border-border/60 flex items-center justify-between">
+            <div className="px-4 pt-2.5 pb-2 border-b border-border/60 flex items-center justify-between gap-2">
               <TabsList className="bg-muted/50 p-0.5 h-8">
                 <TabsTrigger value="all" className="text-xs h-7 px-3">
                   Tất cả
@@ -200,18 +237,32 @@ export function NotificationsSheet({ trigger }: { trigger?: ReactNode }) {
                 </TabsTrigger>
               </TabsList>
 
-              {unreadCount > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void markAllAsRead()}
-                  className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
-                  title="Đánh dấu đã đọc tất cả"
-                >
-                  <CheckCheck className="size-3.5" />
-                  Đọc tất cả
-                </Button>
-              )}
+              <div className="flex items-center gap-1">
+                {readCount > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void deleteAllRead()}
+                    className="h-7 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1 px-2"
+                    title="Xóa tất cả các thông báo đã đọc (giữ lại thông báo chưa đọc)"
+                  >
+                    <Trash2 className="size-3" />
+                    Xóa đã đọc
+                  </Button>
+                )}
+                {unreadCount > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void markAllAsRead()}
+                    className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
+                    title="Đánh dấu đã đọc tất cả"
+                  >
+                    <CheckCheck className="size-3.5" />
+                    Đọc tất cả
+                  </Button>
+                )}
+              </div>
             </div>
 
             <TabsContent value={activeTab} className="mt-0 flex-1">
@@ -242,6 +293,7 @@ export function NotificationsSheet({ trigger }: { trigger?: ReactNode }) {
                         key={item.notification_id}
                         item={item}
                         onClick={handleItemClick}
+                        onDelete={deleteNotification}
                       />
                     ))}
 
@@ -271,20 +323,34 @@ export function NotificationsSheet({ trigger }: { trigger?: ReactNode }) {
           </Tabs>
         </SheetBody>
 
-        <SheetFooter className="border-t border-border p-3 flex items-center justify-between">
+        <SheetFooter className="border-t border-border p-3 flex flex-row items-center justify-between gap-2">
           <p className="text-[11px] text-muted-foreground">
-            Thông báo tự động cập nhật tức thì (Realtime)
+            Thông báo chưa đọc được bảo vệ không thể xóa.
           </p>
-          {unreadCount > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void markAllAsRead()}
-              className="text-xs h-7"
-            >
-              Đánh dấu tất cả đã đọc
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {readCount > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void deleteAllRead()}
+                className="text-xs h-7 text-destructive border-destructive/30 hover:bg-destructive/10 gap-1"
+                title="Xóa tất cả các thông báo đã đọc"
+              >
+                <Trash2 className="size-3" />
+                Xóa đã đọc ({readCount})
+              </Button>
+            )}
+            {unreadCount > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void markAllAsRead()}
+                className="text-xs h-7"
+              >
+                Đánh dấu tất cả đã đọc
+              </Button>
+            )}
+          </div>
         </SheetFooter>
       </SheetContent>
     </Sheet>

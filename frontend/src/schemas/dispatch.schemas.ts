@@ -32,6 +32,9 @@ export const CandidateSchema = z.object({
   distance_m: z.number().nullable().optional(),
   rating_average: z.number().nullable().optional(),
   score: z.number().default(0),
+  team_eligible: z.boolean().optional(),
+  covered_category_ids: z.array(z.number()).optional(),
+  category_ids: z.array(z.number()).optional(),
 });
 
 export const CandidatesResponseSchema = z.object({

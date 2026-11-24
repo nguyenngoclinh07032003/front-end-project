@@ -76,6 +76,7 @@ export interface Appointment {
   status: AppointmentStatus;
   assignedTechnicianId: string | null;
   assignedTechnicianName: string | null;
+  assignedTechnicianCode?: string | null;
   assignedAt: string | null;
   notified: boolean;
   notifiedAt: string | null;

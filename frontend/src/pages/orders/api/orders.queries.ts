@@ -8,17 +8,20 @@ import { queryKeys } from '@/lib/query-keys';
 export { queryKeys };
 import {
   AcceptancePayload,
+  AssignTeamPayload,
   CancelRequestPayload,
   ConfirmPaymentPayload,
   CreateAcceptanceRecordPayload,
   CreateHotlineRequestPayload,
   CreateInvoicePayload,
   OfficeListFilterParams,
+  ReplaceMaterialWarrantyPayload,
   RescheduleFollowUpPayload,
   ReworkPayload,
   ScheduleFollowUpPayload,
   UpdateAcceptanceRecordPayload,
   UpdateInvoicePayload,
+  VoidMaterialWarrantyPayload,
   WarrantyDecisionPayload,
 } from '../types/order.types';
 import { officeOrdersApi } from './orders.api';
@@ -413,6 +416,85 @@ export function useRescheduleFollowUpMutation() {
         qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) }),
         qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
         qc.invalidateQueries({ queryKey: ['reports'] }),
+      ]);
+    },
+  });
+}
+
+export function useReplaceMaterialWarranty() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      warrantyId,
+      payload,
+    }: {
+      warrantyId: number | string;
+      payload: ReplaceMaterialWarrantyPayload;
+    }) => officeOrdersApi.replaceMaterialWarranty(warrantyId, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
+        qc.invalidateQueries({ queryKey: ['reports'] }),
+      ]);
+    },
+  });
+}
+
+export function useVoidMaterialWarranty() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      warrantyId,
+      payload,
+    }: {
+      warrantyId: number | string;
+      payload: VoidMaterialWarrantyPayload;
+    }) => officeOrdersApi.voidMaterialWarranty(warrantyId, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
+        qc.invalidateQueries({ queryKey: ['reports'] }),
+      ]);
+    },
+  });
+}
+
+export function useAssignTeamMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number | string;
+      payload: AssignTeamPayload;
+    }) => officeOrdersApi.assignTeam(id, payload),
+    onSuccess: async (_, { id }) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) }),
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
+        qc.invalidateQueries({ queryKey: ['dispatch'] }),
+        qc.invalidateQueries({ queryKey: ['reports'] }),
+      ]);
+    },
+  });
+}
+
+export function useRemoveSupportTechnicianMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      requestId,
+      supportId,
+    }: {
+      requestId: number | string;
+      supportId: number | string;
+    }) => officeOrdersApi.removeSupportTechnician(requestId, supportId),
+    onSuccess: async (_, { requestId }) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(requestId) }),
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
+        qc.invalidateQueries({ queryKey: ['dispatch'] }),
       ]);
     },
   });

@@ -6,6 +6,25 @@ export interface HandoverItemPayment {
   request_code: string;
   amount: number;
   paid_at: string;
+  service_name?: string | null;
+  services_summary?: string[] | null;
+  problem_description?: string | null;
+  services?: Array<{
+    service_id?: number;
+    service_name?: string;
+    quantity?: number;
+    qty?: number;
+    price?: number;
+    selected_price?: string | number;
+  }>;
+  items?: Array<{
+    service_id?: number;
+    service_name?: string;
+    quantity?: number;
+    qty?: number;
+    price?: number;
+    selected_price?: string | number;
+  }>;
 }
 
 export interface HandoverTechnician {

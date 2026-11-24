@@ -3,6 +3,7 @@ import axios from 'axios';
 import { hrmss } from '@/lib/axios.config';
 import { StaffListSchema } from '@/schemas/resource.schemas';
 import { officeOrdersApi } from '@/pages/orders/api/orders.api';
+import { getOrderTechnicianInfo } from '@/pages/orders/utils/order-technician.utils';
 import { servicesApi } from '@/pages/services/api/services.api';
 import type { OfficeRequestItem } from '@/pages/orders/types/order.types';
 import { isTechnicianRoleName } from '@/pages/users/components/user-create-dialog';
@@ -43,27 +44,57 @@ function saveToStorage<T>(key: string, val: T): void {
 }
 
 /**
+ * Trích xuất ngày định dạng YYYY-MM-DD theo giờ địa phương
+ */
+function toLocalDate(dateStr?: string | null): string {
+  if (!dateStr) return '';
+  try {
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+  } catch {}
+  return dateStr.split('T')[0] || '';
+}
+
+/**
+ * Trích xuất giờ HH:mm an toàn
+ */
+function extractTime(dateStr?: string | null, fallback = '08:30'): string {
+  if (!dateStr) return fallback;
+  try {
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const h = String(d.getHours()).padStart(2, '0');
+      const m = String(d.getMinutes()).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+  } catch {}
+  if (dateStr.includes('T')) {
+    return dateStr.split('T')[1].substring(0, 5);
+  }
+  return fallback;
+}
+
+/**
  * Chuyển đổi đơn hàng thật từ backend (OfficeRequestItem) sang đối tượng lịch hẹn (Appointment)
  */
 function mapOfficeRequestToAppointment(
   req: OfficeRequestItem,
   categories: CategoryListItem[] = [],
 ): Appointment {
-  const preferredDate = req.preferred_time
-    ? req.preferred_time.split('T')[0]
-    : req.created_at
-    ? req.created_at.split('T')[0]
-    : new Date().toISOString().split('T')[0];
+  // Ưu tiên thời gian lịch hẹn: Lịch hẹn thăm (visit scheduled_start) > Giờ hẹn của khách (preferred_time) > Ngày tạo
+  const visitStart = req.visits?.[0]?.scheduled_start;
+  const visitEnd = req.visits?.[0]?.scheduled_end;
 
-  const startTime =
-    req.preferred_time && req.preferred_time.includes('T')
-      ? req.preferred_time.split('T')[1].substring(0, 5)
-      : '08:30';
+  const rawDateStr = visitStart || req.preferred_time || req.created_at;
+  const preferredDate = toLocalDate(rawDateStr) || new Date().toISOString().split('T')[0];
 
-  const endTime =
-    req.preferred_time_end && req.preferred_time_end.includes('T')
-      ? req.preferred_time_end.split('T')[1].substring(0, 5)
-      : '10:30';
+  const startTime = extractTime(visitStart || req.preferred_time, '08:30');
+  const endTime = extractTime(visitEnd || req.preferred_time_end, '10:30');
 
   // Trích xuất quận/huyện từ địa chỉ khách hàng
   let district = 'Quận Cầu Giấy';
@@ -89,10 +120,18 @@ function mapOfficeRequestToAppointment(
     }
   }
 
+  // Trích xuất thông tin Kỹ thuật viên phụ trách chuẩn từ mọi cấu trúc Backend
+  const resolvedTech = getOrderTechnicianInfo(req);
+  const assignedTechId = resolvedTech?.technician_id
+    ? String(resolvedTech.technician_id)
+    : null;
+  const assignedTechName = resolvedTech?.technician_name || null;
+  const assignedTechCode = resolvedTech?.technician_code || null;
+
   // Chuyển đổi trạng thái đơn sang trạng thái lịch hẹn
   let status: AppointmentStatus = 'UNASSIGNED';
   if (req.request_status === 'RECEIVED') {
-    status = req.assigned_technician ? 'ASSIGNED' : 'UNASSIGNED';
+    status = assignedTechId ? 'ASSIGNED' : 'UNASSIGNED';
   } else if (req.request_status === 'ASSIGNED') {
     status = 'ASSIGNED';
   } else if (
@@ -119,16 +158,14 @@ function mapOfficeRequestToAppointment(
     req.request_status === 'CANCELLED_BY_STAFF'
   ) {
     status = 'CANCELLED';
+  } else if (assignedTechId) {
+    status = 'ASSIGNED';
   }
 
   let priority: AppointmentPriority = 'NORMAL';
   if (req.request_source === 'HOTLINE' || req.request_type === 'WARRANTY') {
     priority = 'HIGH';
   }
-
-  const assignedTechId = req.assigned_technician?.technician_id
-    ? String(req.assigned_technician.technician_id)
-    : null;
 
   return {
     id: String(req.request_id),
@@ -155,7 +192,8 @@ function mapOfficeRequestToAppointment(
     priority,
     status,
     assignedTechnicianId: assignedTechId,
-    assignedTechnicianName: req.assigned_technician?.technician_name || null,
+    assignedTechnicianName: assignedTechName,
+    assignedTechnicianCode: assignedTechCode,
     assignedAt: req.updated_at || null,
     notified: Boolean(assignedTechId),
     notifiedAt: assignedTechId ? req.updated_at || null : null,

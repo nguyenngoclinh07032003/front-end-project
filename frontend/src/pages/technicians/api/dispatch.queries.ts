@@ -82,13 +82,15 @@ export function useTechnicians(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: dispatchQueryKeys.technicians(),
     queryFn: ({ signal }) => dispatchService.getTechnicians(signal),
-    staleTime: 30_000,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
     enabled: options?.enabled ?? true,
     retry: (failureCount, error: unknown) => {
       const status = (error as { response?: { status?: number } })?.response?.status;
       if (status === 401 || status === 403) return false;
       return failureCount < 2;
     },
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -96,14 +98,15 @@ export function useAppointments(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: dispatchQueryKeys.appointments(),
     queryFn: ({ signal }) => dispatchService.getAppointments(signal),
-    staleTime: 30_000,
+    staleTime: 10_000,
+    refetchInterval: 15_000,
     enabled: options?.enabled ?? true,
     retry: (failureCount, error: unknown) => {
       const status = (error as { response?: { status?: number } })?.response?.status;
       if (status === 401 || status === 403) return false;
       return failureCount < 2;
     },
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
   });
 }
 

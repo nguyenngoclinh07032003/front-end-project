@@ -145,6 +145,17 @@ apiClient.interceptors.response.use(
       const { status, data, headers } = error.response;
       const requestId = headers?.['x-request-id'];
 
+      // Log 400 Bad Request with full response and request payload
+      if (status === 400) {
+        console.error(
+          `[API 400 Bad Request] [${originalRequest?.method?.toUpperCase()} ${originalRequest?.url}]`,
+          {
+            response: data,
+            requestBody: originalRequest?.data,
+          },
+        );
+      }
+
       // Log server errors with Request ID
       if (status >= 500) {
         console.error(

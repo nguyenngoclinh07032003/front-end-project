@@ -16,18 +16,49 @@ interface DispatchMetricsProps {
   selectedDate: string;
 }
 
+const getTodayDateString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export function DispatchMetrics({
   technicians,
   appointments,
   selectedDate,
 }: DispatchMetricsProps) {
-  const dateAppointments = appointments.filter(
-    (a) => a.appointmentDate === selectedDate && a.status !== 'CANCELLED',
-  );
+  const todayStr = getTodayDateString();
+  const dateAppointments = appointments.filter((a) => {
+    if (a.status === 'CANCELLED') return false;
+    if (a.appointmentDate === selectedDate) return true;
+    if (selectedDate === todayStr && (a.status === 'IN_PROGRESS' || a.status === 'ASSIGNED')) {
+      return true;
+    }
+    return false;
+  });
 
   const totalTechs = technicians.length;
-  const availableTechs = technicians.filter((t) => t.status === 'AVAILABLE').length;
   const onLeaveTechs = technicians.filter((t) => t.status === 'ON_LEAVE').length;
+
+  // Xác định thợ có đơn trong ngày đang chọn
+  const busyTechKeys = new Set<string>();
+  for (const appt of dateAppointments) {
+    if ((appt.status === 'ASSIGNED' || appt.status === 'IN_PROGRESS') && appt.assignedTechnicianId) {
+      busyTechKeys.add(String(appt.assignedTechnicianId));
+    }
+  }
+
+  const busyTechsCount = technicians.filter((t) => {
+    if (t.status === 'ON_LEAVE') return false;
+    if (busyTechKeys.has(String(t.id))) return true;
+    if (t.userId != null && busyTechKeys.has(String(t.userId))) return true;
+    return false;
+  }).length;
+
+  const onDutyCount = Math.max(0, totalTechs - onLeaveTechs);
+  const availableTechs = Math.max(0, onDutyCount - busyTechsCount);
 
   const unassignedCount = dateAppointments.filter(
     (a) => a.status === 'UNASSIGNED',
@@ -57,12 +88,12 @@ export function DispatchMetrics({
           <div className="space-y-0.5">
             <span className="text-xs font-medium text-muted-foreground">KTV Trực ca</span>
             <div className="text-xl font-bold text-foreground">
-              {availableTechs + technicians.filter((t) => t.status === 'BUSY').length}{' '}
+              {onDutyCount}{' '}
               <span className="text-xs font-normal text-muted-foreground">/ {totalTechs}</span>
             </div>
             <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
               <CheckCircle className="size-3" />
-              {availableTechs} KTV đang rảnh ({onLeaveTechs} nghỉ phép)
+              {availableTechs} KTV đang rảnh ({busyTechsCount} đang bận, {onLeaveTechs} nghỉ phép)
             </div>
           </div>
           <div className="size-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">

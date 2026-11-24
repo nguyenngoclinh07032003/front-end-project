@@ -8,6 +8,7 @@ export const DISPATCH_REASON_LABELS: Record<string, string> = {
   NOT_ACCEPTING_JOBS: 'Đang tắt nhận việc',
   DECLINED: 'Đã từ chối đơn này',
   WARRANTY_ORIGINAL_REQUIRED: 'Đơn bảo hành yêu cầu thợ gốc',
+  NO_SHIFT: 'Không có ca làm vào giờ hẹn',
 };
 
 /**

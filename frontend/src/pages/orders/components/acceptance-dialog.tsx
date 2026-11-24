@@ -60,6 +60,17 @@ export function AcceptanceDialog({
     order.bill?.amount_due ??
     (billData ? billData.paid_amount + billData.remaining_amount : 0);
 
+  // Đếm số lượng linh kiện vật tư sẽ được tự động kích hoạt bảo hành sau nghiệm thu
+  const materialCount =
+    order.material_warranties?.length ||
+    order.quotations?.reduce((acc, q) => {
+      return (
+        acc +
+        (q.items?.filter((it) => it.item_type === 'MATERIAL').length || 0)
+      );
+    }, 0) ||
+    0;
+
   const handleSubmit = async () => {
     if (!isPaid) {
       toast.error(
@@ -149,6 +160,18 @@ export function AcceptanceDialog({
                     <Link to="/admin/payments?tab=handovers" target="_blank" className="text-primary font-medium hover:underline inline-flex items-center gap-0.5">
                       Quản lý thanh toán <ExternalLink className="size-2.5" />
                     </Link>.
+                  </p>
+                </div>
+              )}
+              {/* Material Warranty Notice */}
+              {materialCount > 0 && (
+                <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-3 space-y-1 text-blue-900 dark:text-blue-300">
+                  <div className="flex items-center gap-1.5 font-semibold text-xs text-blue-700 dark:text-blue-400">
+                    <ShieldCheck className="size-4" />
+                    Kích hoạt bảo hành {materialCount} linh kiện vật tư
+                  </div>
+                  <p className="text-[11px] text-muted-foreground pl-5.5 leading-relaxed">
+                    Hệ thống sẽ tự động kích hoạt bảo hành điện tử (e-warranty) cho {materialCount} linh kiện kèm theo đơn ngay sau khi hoàn tất nghiệm thu.
                   </p>
                 </div>
               )}
