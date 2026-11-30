@@ -115,13 +115,13 @@ export function SignInPage() {
       if (status === 401) {
         setErrorMessage('Email hoặc mật khẩu không đúng');
       } else if (status === 403) {
-        const msg = data?.message;
-        if (msg === 'This account is disabled') {
-          setErrorMessage('Tài khoản của bạn đã bị vô hiệu hóa.');
-        } else if (msg === 'This account is no longer active') {
-          setErrorMessage('Tài khoản của bạn không còn hoạt động.');
+        const code = data?.code;
+        if (code === 'ACCOUNT_LOCKED') {
+          setErrorMessage('Tài khoản đã bị khóa, vui lòng liên hệ quản trị viên.');
+        } else if (code === 'ACCOUNT_INACTIVE') {
+          setErrorMessage('Tài khoản đã ngừng hoạt động, vui lòng liên hệ quản trị viên.');
         } else {
-          setErrorMessage('Từ chối truy cập vào tài khoản này.');
+          setErrorMessage(data?.message || 'Từ chối truy cập vào tài khoản này.');
         }
       } else if (status === 429) {
         setErrorMessage(

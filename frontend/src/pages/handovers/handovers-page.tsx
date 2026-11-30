@@ -31,7 +31,7 @@ import type { HandoverItem, HandoverStatus } from './types/handover.types';
 
 export function HandoversPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { can } = useAuth();
-  const canManage = can(PERMISSIONS.REQUEST_MANAGE);
+  const canManage = can(PERMISSIONS.REQUEST_READ_ALL);
 
   const [activeTab, setActiveTab] = useState<HandoverStatus | 'ALL'>('SUBMITTED');
   const [techIdInput, setTechIdInput] = useState('');
@@ -100,7 +100,7 @@ export function HandoversPage({ embedded = false }: { embedded?: boolean } = {})
             Truy cập bị từ chối
           </h3>
           <p className="text-sm text-muted-foreground max-w-md">
-            Bạn không có quyền quản lý bàn giao tiền mặt (<code>request.manage</code>). Vui lòng liên hệ quản trị viên để được cấp quyền.
+            Bạn không có quyền quản lý bàn giao tiền mặt (<code>request.read.all</code>). Vui lòng liên hệ quản trị viên để được cấp quyền.
           </p>
         </CardContent>
       </Card>

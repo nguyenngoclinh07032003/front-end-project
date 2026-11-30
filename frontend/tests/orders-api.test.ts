@@ -39,6 +39,7 @@ const calls: [string, (api: OrdersApi) => Promise<unknown>][] = [
         note: 'Fixture reason',
       }),
   ],
+  ['list warranties', (api) => api.listWarranties()],
   ['receipt', (api) => api.getUploadUrl('1')],
 ];
 

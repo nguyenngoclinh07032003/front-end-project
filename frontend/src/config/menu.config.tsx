@@ -82,6 +82,7 @@ export const MENU_SIDEBAR: MenuConfig = [
     title: 'Yêu cầu dịch vụ',
     icon: 'lucide:clipboard-list',
     path: '/admin/orders',
+    permission: 'request.read.all',
   },
   {
     key: 'reports',
@@ -94,16 +95,19 @@ export const MENU_SIDEBAR: MenuConfig = [
     title: 'Quản lý thanh toán',
     icon: 'lucide:badge-dollar-sign',
     path: '/admin/payments',
+    permission: 'request.read.all',
     children: [
       {
         key: 'cash_handovers',
         title: 'Bàn giao tiền mặt',
         path: '/admin/payments?tab=handovers',
+        permission: 'request.read.all',
       },
       {
         key: 'receivables',
         title: 'Quản lý công nợ',
         path: '/admin/payments?tab=receivables',
+        permission: 'request.read.all',
       },
     ],
   },
@@ -134,6 +138,7 @@ export const MENU_SIDEBAR: MenuConfig = [
     title: 'Quản lý bảo hành',
     icon: 'lucide:shield-check',
     path: '/warranties',
+    permission: 'request.manage',
   },
   {
     key: 'hd_attendance',

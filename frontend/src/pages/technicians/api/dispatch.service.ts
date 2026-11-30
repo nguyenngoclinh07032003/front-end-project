@@ -12,6 +12,7 @@ import type { CategoryListItem } from '@/schemas/service-category.schemas';
 import { shiftsApi } from '@/pages/attendance_record/shifts/api';
 import { formatShiftTime, type Shift } from '@/pages/attendance_record/shifts/types';
 import { shiftsApi as scheduleShiftsApi } from '@/pages/schedule/api/shifts.api';
+import { fetchTechnicianSpecialties } from '@/pages/users/api/technician-specialties-client';
 import {
   Appointment,
   AppointmentPriority,
@@ -373,13 +374,84 @@ export const dispatchService = {
           u.username?.toLowerCase().includes('tech'),
       );
 
+      // Lấy danh mục đang hoạt động để phân giải ID thành tên danh mục
+      const activeCats = await servicesApi.activeCategoryOptions(signal).catch(() => []);
+      const catMap = new Map<string, string>();
+      for (const cat of activeCats) {
+        catMap.set(String(cat.category_id), cat.category_name);
+      }
+
+      // Trích xuất raw items từ rawUsers nếu backend trả sẵn specialties
+      const rawUserMap = new Map<string, any>();
+      if (typeof rawUsers === 'object' && rawUsers !== null) {
+        const rawItems = Array.isArray((rawUsers as any).items)
+          ? (rawUsers as any).items
+          : Array.isArray((rawUsers as any).data?.items)
+          ? (rawUsers as any).data.items
+          : Array.isArray(rawUsers)
+          ? rawUsers
+          : [];
+        for (const item of rawItems) {
+          if (item && item.id != null) {
+            rawUserMap.set(String(item.id), item);
+          }
+        }
+      }
+
+      // Tải chuyên môn thực tế của KTV từ GET /admin/technicians/:id/specialties
+      const targetTechList = techUsers.length > 0 ? techUsers : parsed.items;
+      const techSpecialtiesMap = new Map<string, string[]>();
+      await Promise.allSettled(
+        targetTechList.map(async (u) => {
+          try {
+            const specItems = await fetchTechnicianSpecialties(hrmss.get, u.id, signal);
+            const names = specItems
+              .map((item) => item.category_name || catMap.get(String(item.category_id)) || item.category_id)
+              .filter(Boolean);
+            techSpecialtiesMap.set(String(u.id), names);
+          } catch {
+            // Không làm gián đoạn nếu API chuyên môn trả lỗi với user này
+          }
+        }),
+      );
+
       // Nếu hệ thống đã có tài khoản KTV, map trực tiếp từ DB
       if (techUsers.length > 0) {
         return techUsers.map((u) => {
-          const specialties = Array.isArray((u as { specialties?: string[] }).specialties)
-            ? (u as { specialties?: string[] }).specialties!
-            : [];
+          const rawItem = rawUserMap.get(String(u.id));
+          const rawSpecs = rawItem?.specialties || (u as any).specialties;
+          const fetchedSpecs = techSpecialtiesMap.get(String(u.id));
+
+          let specialties: string[] = [];
+          if (Array.isArray(fetchedSpecs) && fetchedSpecs.length > 0) {
+            specialties = fetchedSpecs;
+          } else if (Array.isArray(rawSpecs) && rawSpecs.length > 0) {
+            specialties = rawSpecs.map((s: any) =>
+              typeof s === 'string'
+                ? (catMap.get(s) || s)
+                : s?.category_name || catMap.get(String(s?.category_id)) || s?.category_id || String(s),
+            );
+          }
+
           const { shift, isUnavailable } = resolveTechShift(u);
+
+          // Trích xuất tọa độ GPS thực tế của thợ nếu có, fallback về trung tâm Cầu Giấy
+          const rawLoc = u as {
+            latitude?: number;
+            longitude?: number;
+            last_location_lat?: number;
+            last_location_lng?: number;
+            lat?: number;
+            lng?: number;
+            district?: string;
+            address?: string;
+            address_text?: string;
+          };
+          const lat = rawLoc.latitude ?? rawLoc.last_location_lat ?? rawLoc.lat ?? 21.0285;
+          const lng = rawLoc.longitude ?? rawLoc.last_location_lng ?? rawLoc.lng ?? 105.8542;
+          const district = rawLoc.district ?? 'Quận Cầu Giấy';
+          const address = rawLoc.address ?? rawLoc.address_text ?? 'Hà Nội';
+
           return {
             id: String(u.id),
             userId: typeof u.id === 'number' ? u.id : Number(u.id) || null,
@@ -394,10 +466,10 @@ export const dispatchService = {
             rating: 5.0,
             completedJobs: 0,
             currentLocation: {
-              district: 'Quận Cầu Giấy',
-              address: 'Hà Nội',
-              lat: 21.0285,
-              lng: 105.8542,
+              district,
+              address,
+              lat,
+              lng,
             },
             shift,
             maxDailyCapacity: 4,
@@ -410,7 +482,39 @@ export const dispatchService = {
       // Trường hợp chưa có user nào mang role TECHNICIAN:
       // Map toàn bộ danh sách nhân viên hoạt động thành ứng viên điều phối để không bị rỗng
       return parsed.items.map((u) => {
+        const rawItem = rawUserMap.get(String(u.id));
+        const rawSpecs = rawItem?.specialties || (u as any).specialties;
+        const fetchedSpecs = techSpecialtiesMap.get(String(u.id));
+
+        let specialties: string[] = [];
+        if (Array.isArray(fetchedSpecs) && fetchedSpecs.length > 0) {
+          specialties = fetchedSpecs;
+        } else if (Array.isArray(rawSpecs) && rawSpecs.length > 0) {
+          specialties = rawSpecs.map((s: any) =>
+            typeof s === 'string'
+              ? (catMap.get(s) || s)
+              : s?.category_name || catMap.get(String(s?.category_id)) || s?.category_id || String(s),
+          );
+        }
+
         const { shift, isUnavailable } = resolveTechShift(u);
+
+        const rawLoc = u as {
+          latitude?: number;
+          longitude?: number;
+          last_location_lat?: number;
+          last_location_lng?: number;
+          lat?: number;
+          lng?: number;
+          district?: string;
+          address?: string;
+          address_text?: string;
+        };
+        const lat = rawLoc.latitude ?? rawLoc.last_location_lat ?? rawLoc.lat ?? 21.0285;
+        const lng = rawLoc.longitude ?? rawLoc.last_location_lng ?? rawLoc.lng ?? 105.8542;
+        const district = rawLoc.district ?? 'Quận Cầu Giấy';
+        const address = rawLoc.address ?? rawLoc.address_text ?? 'Hà Nội';
+
         return {
           id: String(u.id),
           userId: typeof u.id === 'number' ? u.id : Number(u.id) || null,
@@ -421,16 +525,14 @@ export const dispatchService = {
           phone: u.phone || '—',
           email: u.email || '',
           status: !u.isActive || isUnavailable ? 'ON_LEAVE' : 'AVAILABLE',
-          specialties: Array.isArray((u as { specialties?: string[] }).specialties)
-            ? (u as { specialties?: string[] }).specialties!
-            : [],
+          specialties,
           rating: 5.0,
           completedJobs: 0,
           currentLocation: {
-            district: 'Quận Cầu Giấy',
-            address: 'Hà Nội',
-            lat: 21.0285,
-            lng: 105.8542,
+            district,
+            address,
+            lat,
+            lng,
           },
           shift,
           maxDailyCapacity: 4,

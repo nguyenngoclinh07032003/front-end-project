@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ShieldCheck, Clock, XCircle, Copy, Check, ShieldAlert } from 'lucide-react';
+import { Link } from 'react-router';
+import { ShieldCheck, Clock, XCircle, Copy, Check, ShieldAlert, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -133,18 +134,26 @@ export function WarrantyCard({ warranty, title, isCompact = false }: WarrantyCar
             )}
           </div>
           <div>
-            <div className="font-semibold text-foreground flex items-center gap-1.5">
+            <div className="font-semibold text-foreground flex items-center gap-1.5 flex-wrap">
               <span>{title || 'Thẻ bảo hành điện tử (E-Warranty)'}:</span>
               <span className="font-mono text-primary font-bold">{warranty.warranty_code || '—'}</span>
               {warranty.warranty_code && (
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="text-muted-foreground hover:text-foreground inline-flex ml-0.5"
-                  title="Sao chép mã bảo hành"
-                >
-                  {copied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className="text-muted-foreground hover:text-foreground inline-flex ml-0.5"
+                    title="Sao chép mã bảo hành"
+                  >
+                    {copied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+                  </button>
+                  <Link
+                    to={`/admin/warranties?tab=REGISTRY&search=${encodeURIComponent(warranty.warranty_code)}`}
+                    className="text-[11px] text-primary hover:underline inline-flex items-center gap-1 font-medium ml-2"
+                  >
+                    Quản lý bảo hành <ExternalLink className="size-3" />
+                  </Link>
+                </>
               )}
             </div>
             <div className="text-[11px] text-muted-foreground">
@@ -163,6 +172,68 @@ export function WarrantyCard({ warranty, title, isCompact = false }: WarrantyCar
         </div>
         <Progress value={progressPercent} className="h-1.5" />
       </div>
+
+      {/* 2-Phase Warranty Section if provided by Backend */}
+      {(warranty.phase_1 || warranty.phase_2) && (
+        <div className="space-y-2 pt-2 border-t border-border/60">
+          <div className="text-[11px] font-semibold text-foreground flex items-center justify-between">
+            <span>Tiến trình bảo hành 2 giai đoạn:</span>
+            {warranty.current_phase && (
+              <Badge variant="outline" className="text-[10px]">
+                {warranty.current_phase === 'FREE_WARRANTY'
+                  ? 'Giai đoạn 1: Tái sửa 100%'
+                  : warranty.current_phase === 'MEMBERSHIP_SUPPORT'
+                    ? 'Giai đoạn 2: Bảo hộ thành viên'
+                    : 'Đã hết hạn'}
+              </Badge>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+            {warranty.phase_1 && (
+              <div
+                className={`p-2 rounded-lg border ${
+                  warranty.phase_1.is_active
+                    ? 'border-primary/40 bg-primary/5'
+                    : 'border-border/60 bg-muted/20'
+                }`}
+              >
+                <div className="font-medium text-foreground flex items-center justify-between">
+                  <span>GĐ 1: Tái sửa miễn phí</span>
+                  {warranty.phase_1.is_active && (
+                    <Badge className="text-[9px] bg-primary/20 text-primary py-0">
+                      Đang hiệu lực
+                    </Badge>
+                  )}
+                </div>
+                <div className="text-muted-foreground text-[10px] mt-0.5 font-mono">
+                  {warranty.phase_1.starts_at || '—'} đến {warranty.phase_1.expires_at || '—'}
+                </div>
+              </div>
+            )}
+            {warranty.phase_2 && (
+              <div
+                className={`p-2 rounded-lg border ${
+                  warranty.phase_2.is_active
+                    ? 'border-amber-500/40 bg-amber-500/5'
+                    : 'border-border/60 bg-muted/20'
+                }`}
+              >
+                <div className="font-medium text-foreground flex items-center justify-between">
+                  <span>GĐ 2: {warranty.phase_2.title || 'Bảo hành dịch vụ'}</span>
+                  {warranty.phase_2.is_active && (
+                    <Badge className="text-[9px] bg-amber-500/20 text-amber-600 py-0">
+                      Đang hiệu lực
+                    </Badge>
+                  )}
+                </div>
+                <div className="text-muted-foreground text-[10px] mt-0.5 font-mono">
+                  {warranty.phase_2.starts_at || '—'} đến {warranty.phase_2.expires_at || '—'}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {warranty.terms && (
         <p className="text-[11px] text-muted-foreground bg-muted/30 p-2 rounded-lg border border-border/50">

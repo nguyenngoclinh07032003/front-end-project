@@ -24,7 +24,8 @@ export const StaffListItemSchema = z.object({
       description: z.string(),
     }),
   ),
-});
+  specialties: z.array(z.union([z.string(), z.number()])).optional(),
+}).passthrough();
 
 export const StaffListSchema = z.object({
   items: z.array(StaffListItemSchema),

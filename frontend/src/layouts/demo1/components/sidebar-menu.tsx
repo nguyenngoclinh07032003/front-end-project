@@ -65,6 +65,35 @@ function resolveMenuPath(item: MenuItem): string {
     return '/admin/orders';
   }
 
+  // If item corresponds to Payments / Cash Handovers / Receivables
+  if (
+    lowerKey === 'payments' ||
+    lowerKey === 'cash_handovers' ||
+    lowerKey === 'receivables' ||
+    lowerKey === 'handovers' ||
+    lowerTitle.includes('thanh toán') ||
+    lowerTitle.includes('bàn giao tiền') ||
+    lowerTitle.includes('công nợ')
+  ) {
+    if (lowerTitle.includes('công nợ') || lowerKey === 'receivables') {
+      return '/admin/payments?tab=receivables';
+    }
+    if (lowerTitle.includes('bàn giao') || lowerKey === 'cash_handovers' || lowerKey === 'handovers') {
+      return '/admin/payments?tab=handovers';
+    }
+    return '/admin/payments';
+  }
+
+  // If item corresponds to Warranty Management
+  if (
+    lowerKey === 'warranty_management' ||
+    lowerKey === 'warranties' ||
+    lowerKey === 'warranty' ||
+    lowerTitle.includes('quản lý bảo hành')
+  ) {
+    return '/warranties';
+  }
+
   if (!rawPath) return '#';
   if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) return rawPath;
 
@@ -86,6 +115,29 @@ function resolveMenuPath(item: MenuItem): string {
     lowerP === '/admin/office-requests'
   ) {
     return '/admin/orders';
+  }
+
+  // Normalize payments variants
+  if (
+    lowerP === '/payments' ||
+    lowerP === '/thanh-toan' ||
+    lowerP === '/admin/thanh-toan'
+  ) {
+    return '/admin/payments';
+  }
+  if (
+    lowerP === '/handovers' ||
+    lowerP === '/admin/handovers' ||
+    lowerP === '/cash-handovers' ||
+    lowerP === '/admin/cash-handovers'
+  ) {
+    return '/admin/payments?tab=handovers';
+  }
+  if (
+    lowerP === '/receivables' ||
+    lowerP === '/admin/receivables'
+  ) {
+    return '/admin/payments?tab=receivables';
   }
 
   // Normalize shifts and violations to attendance tabs
@@ -164,8 +216,11 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
       // 1. Heading hoặc separator: giữ lại để kiểm tra ngữ cảnh sau
       if (item.heading || item.separator) return true;
 
-      // 2. Nếu có children, kiểm tra xem có ít nhất 1 con được phép
+      // 2. Nếu có children, kiểm tra quyền của bản thân (nếu có) và ít nhất 1 con được phép
       if (item.children && item.children.length > 0) {
+        if (item.permission && !can(item.permission)) {
+          return false;
+        }
         return item.children.some(isItemPermitted);
       }
 
@@ -183,13 +238,39 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
         return can(PERMISSIONS.REQUEST_READ_ALL);
       }
 
-      // Bàn giao tiền mặt: chỉ hiển thị khi có REQUEST_READ_ALL
-      if (targetPath === '/admin/handovers') {
+      // Quản lý thanh toán & Bàn giao tiền mặt: chỉ hiển thị khi có REQUEST_READ_ALL
+      const lowerKey = (item.key || '').toLowerCase();
+      const lowerTitle = (item.title || '').toLowerCase();
+      if (
+        targetPath === '/admin/payments' ||
+        targetPath.startsWith('/admin/payments') ||
+        targetPath === '/admin/handovers' ||
+        lowerKey === 'payments' ||
+        lowerKey === 'cash_handovers' ||
+        lowerKey === 'receivables' ||
+        lowerTitle.includes('thanh toán') ||
+        lowerTitle.includes('bàn giao tiền') ||
+        lowerTitle.includes('công nợ')
+      ) {
         return can(PERMISSIONS.REQUEST_READ_ALL);
       }
 
       // Điều phối & Lịch hẹn: chỉ hiển thị khi có REQUEST_MANAGE
       if (targetPath === '/admin/technicians') {
+        return can(PERMISSIONS.REQUEST_MANAGE);
+      }
+
+      // Quản lý bảo hành: chỉ hiển thị khi có REQUEST_MANAGE
+      if (
+        targetPath === '/warranties' ||
+        targetPath === '/admin/warranties' ||
+        targetPath.startsWith('/warranties') ||
+        targetPath.startsWith('/admin/warranties') ||
+        lowerKey === 'warranty_management' ||
+        lowerKey === 'warranties' ||
+        lowerKey === 'warranty' ||
+        lowerTitle.includes('quản lý bảo hành')
+      ) {
         return can(PERMISSIONS.REQUEST_MANAGE);
       }
 
@@ -302,12 +383,13 @@ export function SidebarMenu({ items }: { items?: MenuConfig }) {
     (menuList: MenuItem[]): MenuItem[] => {
       return menuList
         .map((item) => {
+          if (!isItemPermitted(item)) return null;
           if (item.children && item.children.length > 0) {
             const visibleChildren = filterMenuTree(item.children);
             if (visibleChildren.length === 0) return null;
             return { ...item, children: visibleChildren };
           }
-          return isItemPermitted(item) ? item : null;
+          return item;
         })
         .filter((item): item is MenuItem => item !== null)
         .filter((item, idx, arr) => {

@@ -52,6 +52,7 @@ import {
   useNextEmployeeCode,
   usePositions,
   useRoleOptions,
+  usersApi,
 } from '../api';
 import { createUserSchema } from '../schemas';
 import { CreateUserDto, formatRoleName } from '../types';
@@ -481,15 +482,24 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         ...(hireDate ? { hireDate } : {}),
         ...(selectedRoleIds.length > 0 ? { roleIds: selectedRoleIds } : {}),
         ...(profilePayload ? { profile: profilePayload } : {}),
-        ...(showSpecialties && selectedCategoryIds.length > 0
-          ? { category_ids: selectedCategoryIds }
-          : {}),
       };
 
-      await createMutation.mutateAsync({
+      const newUser = await createMutation.mutateAsync({
         dto: payload,
         file: avatarFile,
       });
+
+      // Nếu là kỹ thuật viên và có chọn chuyên môn, cập nhật chuyên môn qua API riêng
+      if (showSpecialties && selectedCategoryIds.length > 0 && newUser?.id) {
+        try {
+          await usersApi.updateTechnicianSpecialties(
+            newUser.id,
+            selectedCategoryIds,
+          );
+        } catch {
+          // Bỏ qua lỗi phụ nếu đã tạo xong user
+        }
+      }
 
       toast.success('Tạo tài khoản nhân viên thành công!');
       onSuccess?.();

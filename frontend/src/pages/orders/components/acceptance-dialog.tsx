@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   AlertCircle,
   CheckCircle2,
   DollarSign,
   ExternalLink,
   Loader2,
+  ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,6 +25,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { OfficeRequestItem } from '../types/order.types';
 import { useOfficeOrderBill } from '../api/orders.queries';
+import { calculateOrderWarranty } from '../utils/warranty.utils';
 import { formatVnd } from './orders-table';
 
 interface AcceptanceDialogProps {
@@ -41,6 +43,7 @@ export function AcceptanceDialog({
   onConfirmAcceptance,
   isLoading = false,
 }: AcceptanceDialogProps) {
+  const navigate = useNavigate();
   const [note, setNote] = useState('');
 
   const { data: billData, isLoading: isLoadingBill } = useOfficeOrderBill(
@@ -71,6 +74,14 @@ export function AcceptanceDialog({
     }, 0) ||
     0;
 
+  const calculatedWarranty = calculateOrderWarranty(order, true);
+  const isNoWarranty =
+    order.warranty === null ||
+    calculatedWarranty?.status === 'NO_WARRANTY' ||
+    (order.warranty ? (order.warranty.warranty_days || 0) <= 0 : (calculatedWarranty?.warranty_days || 0) <= 0);
+  const warrantyDays = isNoWarranty ? 0 : (order.warranty?.warranty_days || calculatedWarranty?.warranty_days || 0);
+  const warrantyCode = order.warranty?.warranty_code || calculatedWarranty?.warranty_code || `BH-${order.request_code}`;
+
   const handleSubmit = async () => {
     if (!isPaid) {
       toast.error(
@@ -81,9 +92,30 @@ export function AcceptanceDialog({
 
     try {
       await onConfirmAcceptance(order.request_id, note.trim() || undefined);
-      toast.success(
-        `Đã nghiệm thu và hoàn thành đơn ${order.request_code} thành công!`,
-      );
+      if (isNoWarranty || warrantyDays <= 0) {
+        toast.success(
+          `Nghiệm thu thành công cho đơn ${order.request_code}!`,
+          {
+            description: 'Dịch vụ trong đơn không áp dụng bảo hành (Áp dụng chính sách khắc phục miễn phí trong 72 giờ).',
+            duration: 6000,
+          },
+        );
+      } else {
+        toast.success(
+          `Nghiệm thu thành công! Đã phát hành mã thẻ bảo hành điện tử: ${warrantyCode}`,
+          {
+            description: `Gói bảo hành kỹ thuật ${warrantyDays} ngày đã kích hoạt và lưu vào Sổ Thẻ bảo hành điện tử.`,
+            action: {
+              label: 'Quản lý bảo hành ↗',
+              onClick: () =>
+                navigate(
+                  `/admin/warranties?tab=REGISTRY&search=${encodeURIComponent(warrantyCode)}`,
+                ),
+            },
+            duration: 10000,
+          },
+        );
+      }
       onOpenChange(false);
       setNote('');
     } catch (err: unknown) {
@@ -163,6 +195,50 @@ export function AcceptanceDialog({
                   </p>
                 </div>
               )}
+              {/* Service E-Warranty Issuance Notice */}
+              {isNoWarranty || warrantyDays <= 0 ? (
+                <div className="rounded-xl border border-muted bg-muted/20 p-3 space-y-1 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                    <ShieldAlert className="size-4 text-amber-500" />
+                    Không áp dụng bảo hành dịch vụ
+                  </div>
+                  <p className="text-[11px] text-muted-foreground pl-5.5 leading-relaxed">
+                    Dịch vụ trong đơn không có bảo hành dài hạn. Sau khi nghiệm thu, đơn sẽ áp dụng chính sách <strong className="text-foreground">Khắc phục miễn phí trong 72 giờ</strong> nếu phát sinh sự cố kỹ thuật.
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 space-y-1.5 text-xs text-emerald-900 dark:text-emerald-200">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
+                      <ShieldCheck className="size-4 text-emerald-600" />
+                      Phát hành Thẻ Bảo hành Điện tử (E-Warranty)
+                    </div>
+                    <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 text-[10px] py-0 px-1.5">
+                      Gói {warrantyDays} ngày
+                    </Badge>
+                  </div>
+                  <div className="text-[11px] text-muted-foreground pl-5.5 space-y-0.5">
+                    <p>
+                      Mã thẻ bảo hành dự kiến:{' '}
+                      <strong className="font-mono text-foreground font-semibold">
+                        {warrantyCode}
+                      </strong>
+                    </p>
+                    <p>
+                      Thời hạn bảo hành sẽ tự động kích hoạt ngay sau khi bấm xác nhận nghiệm thu đạt (PASSED) và ghi nhận vào{' '}
+                      <Link
+                        to={`/admin/warranties?tab=REGISTRY&search=${encodeURIComponent(warrantyCode)}`}
+                        target="_blank"
+                        className="text-primary font-semibold hover:underline inline-flex items-center gap-0.5"
+                      >
+                        Quản lý bảo hành <ExternalLink className="size-2.5" />
+                      </Link>{' '}
+                      để theo dõi thời hạn và xử lý khiếu nại.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Material Warranty Notice */}
               {materialCount > 0 && (
                 <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-3 space-y-1 text-blue-900 dark:text-blue-300">

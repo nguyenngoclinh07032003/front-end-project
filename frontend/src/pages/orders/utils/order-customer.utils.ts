@@ -67,19 +67,14 @@ export type CustomerBadgeType = 'APP_ACCOUNT' | 'HOTLINE' | 'NO_ACCOUNT' | 'WALK
 export function getOrderCustomerBadgeType(order?: Partial<OfficeRequestItem> | null): CustomerBadgeType {
   if (!order) return 'WALK_IN';
 
-  // 1. Nếu nguồn đơn là APP hoặc có hạng thành viên (customer_tier_code) hoặc has_account = true
-  if (
-    order.request_source === 'APP' ||
-    order.customer?.has_account === true ||
-    Boolean(order.customer_tier_code) ||
-    Boolean(order.customer_tier_name)
-  ) {
-    return 'APP_ACCOUNT';
-  }
-
-  // 2. Nếu nguồn đơn là Hotline
+  // 1. Nếu nguồn đơn là Hotline (tổng đài viên tạo hộ khách)
   if (order.request_source === 'HOTLINE') {
     return 'HOTLINE';
+  }
+
+  // 2. Nếu nguồn đơn là APP hoặc khách đã có tài khoản App (has_account = true)
+  if (order.request_source === 'APP' || order.customer?.has_account === true) {
+    return 'APP_ACCOUNT';
   }
 
   // 3. Nếu có thông tin định danh (Tên hoặc SĐT)

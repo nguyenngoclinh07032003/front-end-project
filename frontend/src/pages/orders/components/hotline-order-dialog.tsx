@@ -90,12 +90,17 @@ export function HotlineOrderDialog({
   const [endTime, setEndTime] = useState('11:00');
   const [problem, setProblem] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [allowNonWorkingDay, setAllowNonWorkingDay] = useState(false);
+  const [allowOutsideWindow, setAllowOutsideWindow] = useState(false);
   const [holidayWarning, setHolidayWarning] = useState<{
     open: boolean;
+    title?: string;
     message: string;
     pendingPayload: CreateHotlineRequestPayload | null;
+    flagToEnable?: 'allow_non_working_day' | 'allow_outside_booking_window';
   }>({
     open: false,
+    title: '',
     message: '',
     pendingPayload: null,
   });
@@ -150,6 +155,8 @@ export function HotlineOrderDialog({
       ],
       problem_description: problem.trim() || undefined,
       preferred_payment_method: paymentMethod,
+      allow_non_working_day: allowNonWorkingDay || undefined,
+      allow_outside_booking_window: allowOutsideWindow || undefined,
     };
 
     try {
@@ -161,6 +168,8 @@ export function HotlineOrderDialog({
       setName('');
       setAddress('');
       setProblem('');
+      setAllowNonWorkingDay(false);
+      setAllowOutsideWindow(false);
     } catch (err: unknown) {
       const parsed = parseApiError(err);
       if (
@@ -169,10 +178,22 @@ export function HotlineOrderDialog({
       ) {
         setHolidayWarning({
           open: true,
+          title: 'Ngày hẹn trùng ngày nghỉ / lễ',
           message:
             parsed.message ||
-            'Ngày bạn chọn là ngày nghỉ (Chủ nhật hoặc Ngày lễ). Bạn có muốn tạo đơn khẩn cấp ngoài giờ không?',
+            'Ngày bạn chọn là ngày nghỉ (Chủ nhật hoặc Ngày lễ). Bạn có muốn áp dụng quyền đặc cách Văn phòng để tạo đơn khẩn cấp không?',
           pendingPayload: payload,
+          flagToEnable: 'allow_non_working_day',
+        });
+        return;
+      }
+      if (parsed.code === 'OUTSIDE_BOOKING_WINDOW') {
+        setHolidayWarning({
+          open: true,
+          title: 'Giờ hẹn nằm ngoài khung giờ tiếp nhận chuẩn',
+          message: `${parsed.message} Với vai trò Văn phòng hỗ trợ khách, bạn có muốn áp dụng quyền đặc cách để tiếp tục đặt lịch này không?`,
+          pendingPayload: payload,
+          flagToEnable: 'allow_outside_booking_window',
         });
         return;
       }
@@ -183,23 +204,50 @@ export function HotlineOrderDialog({
   const handleConfirmHolidayBooking = async () => {
     if (!holidayWarning.pendingPayload) return;
     try {
+      const flag = holidayWarning.flagToEnable || 'allow_outside_booking_window';
       await onSubmit({
         ...holidayWarning.pendingPayload,
-        allow_non_working_day: true,
+        [flag]: true,
       });
-      toast.success('Đã đặt đơn khẩn cấp ngoài giờ thành công!');
-      setHolidayWarning({ open: false, message: '', pendingPayload: null });
+      toast.success('Đã đặt đơn Hotline thành công với quyền đặc cách Văn phòng!');
+      setHolidayWarning({ open: false, title: '', message: '', pendingPayload: null });
       onOpenChange(false);
       // Reset form
       setPhone('');
       setName('');
       setAddress('');
       setProblem('');
+      setAllowNonWorkingDay(false);
+      setAllowOutsideWindow(false);
     } catch (err: unknown) {
       const parsed = parseApiError(err);
-      toast.error(parsed.message || 'Có lỗi xảy ra khi đặt lịch ngoài giờ.');
+      toast.error(parsed.message || 'Có lỗi xảy ra khi đặt lịch đặc cách.');
     }
   };
+
+  const getBookingWarning = () => {
+    if (!preferredDate || !startTime) return null;
+    const [h, m] = startTime.split(':').map(Number);
+    if (!isNaN(h) && !isNaN(m)) {
+      if (h < 8 || h > 20 || (h === 20 && m > 0)) {
+        return 'Giờ hẹn ngoài khung giờ 08:00–20:00 (giờ VN). Cần bật đặc cách "Vượt khung giờ nhận lịch".';
+      }
+    }
+    const startDateTime = new Date(`${preferredDate}T${startTime}:00`);
+    const now = new Date();
+    const diffMinutes = (startDateTime.getTime() - now.getTime()) / (1000 * 60);
+    if (diffMinutes >= 0 && diffMinutes < 45) {
+      return 'Lịch hẹn cách hiện tại dưới 45 phút. Cần bật đặc cách "Vượt khung giờ nhận lịch".';
+    }
+    const maxDays = new Date();
+    maxDays.setDate(maxDays.getDate() + 7);
+    maxDays.setHours(23, 59, 59, 999);
+    if (startDateTime > maxDays) {
+      return 'Lịch hẹn xa hơn 7 ngày tới. Cần bật đặc cách "Vượt khung giờ nhận lịch".';
+    }
+    return null;
+  };
+  const bookingWarning = getBookingWarning();
 
   return (
     <>
@@ -340,6 +388,40 @@ export function HotlineOrderDialog({
             </div>
           </div>
 
+          {bookingWarning && (
+            <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1.5 bg-amber-500/10 p-2 rounded-md border border-amber-500/20">
+              <AlertTriangle className="size-3.5 shrink-0" />
+              {bookingWarning}
+            </p>
+          )}
+
+          {/* Quyền đặc cách của Văn phòng */}
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 space-y-2">
+            <span className="font-semibold text-[11px] text-amber-800 dark:text-amber-300">
+              🛡️ Quyền đặc cách của Văn phòng (Office Overrides):
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowNonWorkingDay}
+                  onChange={(e) => setAllowNonWorkingDay(e.target.checked)}
+                  className="rounded border-border size-3.5 text-primary"
+                />
+                <span>Cho phép đặt Chủ nhật / Ngày lễ</span>
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowOutsideWindow}
+                  onChange={(e) => setAllowOutsideWindow(e.target.checked)}
+                  className="rounded border-border size-3.5 text-primary"
+                />
+                <span>Vượt khung giờ nhận lịch (&lt;45p, ngoài 08–20h, &gt;7 ngày)</span>
+              </label>
+            </div>
+          </div>
+
           {/* Problem description */}
           <div className="space-y-1.5">
             <Label htmlFor="cust-problem" className="text-xs font-semibold">
@@ -407,22 +489,22 @@ export function HotlineOrderDialog({
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
             <AlertTriangle className="size-5" />
-            Lịch hẹn vào ngày nghỉ / ngày lễ
+            {holidayWarning.title || 'Lịch hẹn vào ngày nghỉ / ngoài khung giờ'}
           </AlertDialogTitle>
           <AlertDialogDescription className="text-xs">
             {holidayWarning.message ||
-              'Ngày bạn chọn là ngày nghỉ của công ty (Chủ nhật hoặc Ngày lễ). Bạn có muốn tạo đơn dịch vụ khẩn cấp ngoài giờ không?'}
+              'Lịch hẹn bạn chọn nằm ngoài quy định chuẩn. Bạn có muốn sử dụng quyền đặc cách Văn phòng để tạo đơn không?'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => setHolidayWarning({ open: false, message: '', pendingPayload: null })}>
+          <AlertDialogCancel onClick={() => setHolidayWarning({ open: false, title: '', message: '', pendingPayload: null })}>
             Hủy bỏ
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={handleConfirmHolidayBooking}
             className="bg-amber-600 hover:bg-amber-700 text-white"
           >
-            Tiếp tục đặt đơn ngoài giờ
+            Xác nhận áp dụng đặc cách
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

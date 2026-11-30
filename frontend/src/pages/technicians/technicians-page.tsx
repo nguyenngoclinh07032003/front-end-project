@@ -34,6 +34,7 @@ import {
   useUpdateDispatchSettingsMutation,
 } from './api/dispatch.queries';
 import { useAssignTeamMutation } from '@/pages/orders/api/orders.queries';
+import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
 import { AssignDialog } from './components/assign-dialog';
 import { DispatchMetrics } from './components/dispatch-metrics';
 import { DispatchToolbar } from './components/dispatch-toolbar';
@@ -116,6 +117,8 @@ export function TechniciansDispatchPage() {
     enabled: canManageRequests || canReadRequests,
   });
 
+  const { data: activeCategories = [] } = useActiveCategoriesQuery();
+
   // Tự động tìm và chọn đơn nếu có param requestId từ URL (ví dụ bấm từ thông báo)
   useEffect(() => {
     if (targetRequestId && appointments.length > 0) {
@@ -141,13 +144,17 @@ export function TechniciansDispatchPage() {
   const filteredTechnicians = useMemo(() => {
     return technicians.filter((tech) => {
       // 1. Specialty filter
-      if (
-        selectedSpecialty !== 'Tất cả chuyên môn' &&
-        !tech.specialties.some((s) =>
-          isSpecialtyMatchingCategory(s, { category_name: selectedSpecialty }),
-        )
-      ) {
-        return false;
+      if (selectedSpecialty !== 'Tất cả chuyên môn') {
+        const catObj = activeCategories.find(
+          (c) => c.category_name.toLowerCase() === selectedSpecialty.toLowerCase(),
+        );
+        const targetCategory = catObj || { category_name: selectedSpecialty };
+        const hasMatchingSpecialty = tech.specialties.some((s) =>
+          isSpecialtyMatchingCategory(s, targetCategory),
+        );
+        if (!hasMatchingSpecialty) {
+          return false;
+        }
       }
 
       // 2. District filter: Khớp vị trí KTV HOẶC KTV đang có lịch hẹn tại quận đó
@@ -181,7 +188,7 @@ export function TechniciansDispatchPage() {
 
       return true;
     });
-  }, [technicians, selectedSpecialty, selectedDistrict, searchQuery]);
+  }, [technicians, selectedSpecialty, selectedDistrict, searchQuery, activeCategories]);
 
   // Filtered Appointments
   const filteredAppointments = useMemo(() => {
@@ -196,11 +203,14 @@ export function TechniciansDispatchPage() {
       }
 
       // 2. Specialty filter cho lịch hẹn
-      if (
-        selectedSpecialty !== 'Tất cả chuyên môn' &&
-        !isSpecialtyMatchingCategory(appt.service.category, { category_name: selectedSpecialty })
-      ) {
-        return false;
+      if (selectedSpecialty !== 'Tất cả chuyên môn') {
+        const catObj = activeCategories.find(
+          (c) => c.category_name.toLowerCase() === selectedSpecialty.toLowerCase(),
+        );
+        const targetCategory = catObj || { category_name: selectedSpecialty };
+        if (!isSpecialtyMatchingCategory(appt.service.category, targetCategory)) {
+          return false;
+        }
       }
 
       // 3. Search query

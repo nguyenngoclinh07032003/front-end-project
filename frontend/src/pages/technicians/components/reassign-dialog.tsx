@@ -223,6 +223,15 @@ export function ReassignDialog({
                 const tech = item.technician;
                 const isSelected = selectedTechId === tech.id;
                 const isErr = item.hasError;
+                const techJob = allAppointments.find(
+                  (a) =>
+                    (String(a.assignedTechnicianId) === String(tech.id) ||
+                      (tech.userId != null && String(a.assignedTechnicianId) === String(tech.userId))) &&
+                    a.status !== 'CANCELLED' &&
+                    a.customer.district &&
+                    a.customer.district !== '—',
+                );
+                const displayDistrict = techJob?.customer.district || tech.currentLocation.district;
 
                 return (
                   <div
@@ -269,7 +278,7 @@ export function ReassignDialog({
                     <div className="flex items-center gap-3 text-[11px] text-muted-foreground pl-6">
                       <span className="flex items-center gap-1">
                         <MapPin className="size-2.5 text-primary" />
-                        {tech.currentLocation.district}
+                        {displayDistrict}
                       </span>
                       <span>•</span>
                       <span>{tech.specialties.slice(0, 2).join(', ')}</span>

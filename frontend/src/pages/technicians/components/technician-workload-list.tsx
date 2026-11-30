@@ -109,6 +109,20 @@ export function TechnicianWorkloadList({
             (a) => a.status === 'IN_PROGRESS',
           );
 
+          // Xác định vị trí hiển thị:
+          // Ưu tiên 1: Đơn đang thực hiện (IN_PROGRESS)
+          // Ưu tiên 2: Đơn được gán gần nhất / tiếp theo trong ngày
+          // Ưu tiên 3: Vị trí của tech (nếu có từ GPS/tài khoản)
+          // Ưu tiên 4: Mặc định Quận Cầu Giấy
+          const activeAppt = techAppointments.find((a) => a.status === 'IN_PROGRESS');
+          const nextAppt = techAppointments.find((a) => a.status !== 'CANCELLED' && a.status !== 'COMPLETED');
+          const referenceAppt = activeAppt || nextAppt || techAppointments[0];
+
+          const displayDistrict =
+            referenceAppt?.customer.district && referenceAppt.customer.district !== '—'
+              ? referenceAppt.customer.district
+              : tech.currentLocation.district;
+
           let realStatus: 'AVAILABLE' | 'BUSY' | 'ON_LEAVE' = tech.status;
           let workloadBadge = {
             label: 'Rảnh rỗi',
@@ -208,9 +222,9 @@ export function TechnicianWorkloadList({
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mt-0.5">
-                        <span className="flex items-center gap-1">
+                        <span className="flex items-center gap-1" title={referenceAppt ? `Theo địa chỉ đơn: ${referenceAppt.requestCode}` : undefined}>
                           <MapPin className="size-3 text-primary" />
-                          {tech.currentLocation.district}
+                          {displayDistrict}
                         </span>
                         <span className="flex items-center gap-1">
                           <Phone className="size-3" />
@@ -243,28 +257,35 @@ export function TechnicianWorkloadList({
 
                 {/* Specialties list */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {tech.specialties.map((spec, i) => {
-                    const cat = findMatchingCategory(spec, activeCategories);
-                    return (
-                      <Badge
-                        key={i}
-                        variant="secondary"
-                        className="text-[11px] font-normal py-0.5 px-2 bg-secondary/60 text-secondary-foreground inline-flex items-center gap-1"
-                      >
-                        {cat ? (
-                          <CategoryIcon
-                            name={cat.icon || cat.type_icon}
-                            color={cat.color_icon}
-                            className="inline-flex size-3.5 shrink-0 items-center justify-center rounded"
-                            iconClassName="size-2"
-                          />
-                        ) : (
-                          <Wrench className="size-2.5 mr-0.5 opacity-70" />
-                        )}
-                        <span>{cat ? cat.category_name : spec}</span>
-                      </Badge>
-                    );
-                  })}
+                  {tech.specialties.length > 0 ? (
+                    tech.specialties.map((spec, i) => {
+                      const cat = findMatchingCategory(spec, activeCategories);
+                      return (
+                        <Badge
+                          key={i}
+                          variant="secondary"
+                          className="text-[11px] font-normal py-0.5 px-2 bg-secondary/60 text-secondary-foreground inline-flex items-center gap-1"
+                        >
+                          {cat ? (
+                            <CategoryIcon
+                              name={cat.icon || cat.type_icon}
+                              color={cat.color_icon}
+                              className="inline-flex size-3.5 shrink-0 items-center justify-center rounded"
+                              iconClassName="size-2"
+                            />
+                          ) : (
+                            <Wrench className="size-2.5 mr-0.5 opacity-70" />
+                          )}
+                          <span>{cat ? cat.category_name : spec}</span>
+                        </Badge>
+                      );
+                    })
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground/70 italic flex items-center gap-1 py-0.5">
+                      <Wrench className="size-3 opacity-40" />
+                      Chưa gán chuyên môn
+                    </span>
+                  )}
                 </div>
 
                 {/* Workload Capacity Meter */}

@@ -21,6 +21,7 @@ import {
   ScheduleFollowUpPayload,
   UpdateAcceptanceRecordPayload,
   UpdateInvoicePayload,
+  UpdateMaterialWarrantyPayload,
   VoidMaterialWarrantyPayload,
   WarrantyDecisionPayload,
 } from '../types/order.types';
@@ -136,6 +137,7 @@ export function useAssignOrderTechnician() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+        qc.invalidateQueries({ queryKey: ['office', 'warranties'] }),
       ]);
     },
   });
@@ -176,8 +178,11 @@ export function useAcceptanceOrder() {
     onSuccess: async (_data, { id }) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.detail(id) }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
         qc.invalidateQueries({ queryKey: ['officeOrders', 'bill', id] }),
+        qc.invalidateQueries({ queryKey: ['officeOrders', 'acceptance-records', id] }),
+        qc.invalidateQueries({ queryKey: ['office', 'warranties'] }),
       ]);
     },
   });
@@ -208,6 +213,7 @@ export function useCreateHotlineOrder() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+        qc.invalidateQueries({ queryKey: ['office', 'warranties'] }),
       ]);
     },
   });
@@ -228,6 +234,7 @@ export function useCreateReworkOrder() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+        qc.invalidateQueries({ queryKey: ['office', 'warranties'] }),
       ]);
     },
   });
@@ -248,6 +255,7 @@ export function useWarrantyDecision() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+        qc.invalidateQueries({ queryKey: ['office', 'warranties'] }),
       ]);
     },
   });
@@ -268,6 +276,7 @@ export function useCancelOrder() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
+        qc.invalidateQueries({ queryKey: ['office', 'warranties'] }),
       ]);
     },
   });
@@ -299,11 +308,16 @@ export function useCreateAcceptanceRecord() {
       id: number | string;
       payload: CreateAcceptanceRecordPayload;
     }) => officeOrdersApi.createAcceptanceRecord(id, payload),
-    onSuccess: (_, { id }) => {
-      qc.invalidateQueries({
-        queryKey: ['officeOrders', 'acceptance-records', id],
-      });
-      qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) });
+    onSuccess: async (_, { id }) => {
+      await Promise.all([
+        qc.invalidateQueries({
+          queryKey: ['officeOrders', 'acceptance-records', id],
+        }),
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) }),
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
+        qc.invalidateQueries({ queryKey: ['dispatch'] }),
+        qc.invalidateQueries({ queryKey: ['office', 'warranties'] }),
+      ]);
     },
   });
 }
@@ -320,11 +334,16 @@ export function useUpdateAcceptanceRecord() {
       recordId: number | string;
       payload: UpdateAcceptanceRecordPayload;
     }) => officeOrdersApi.updateAcceptanceRecord(id, recordId, payload),
-    onSuccess: (_, { id }) => {
-      qc.invalidateQueries({
-        queryKey: ['officeOrders', 'acceptance-records', id],
-      });
-      qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) });
+    onSuccess: async (_, { id }) => {
+      await Promise.all([
+        qc.invalidateQueries({
+          queryKey: ['officeOrders', 'acceptance-records', id],
+        }),
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) }),
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
+        qc.invalidateQueries({ queryKey: ['dispatch'] }),
+        qc.invalidateQueries({ queryKey: ['office', 'warranties'] }),
+      ]);
     },
   });
 }
@@ -421,6 +440,29 @@ export function useRescheduleFollowUpMutation() {
   });
 }
 
+export function useUpdateMaterialWarranty() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      warrantyId,
+      payload,
+    }: {
+      warrantyId: number | string;
+      payload: UpdateMaterialWarrantyPayload;
+      orderId?: number | string;
+    }) => officeOrdersApi.updateMaterialWarranty(warrantyId, payload),
+    onSuccess: async (_, { orderId }) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
+        ...(orderId
+          ? [qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(orderId) })]
+          : []),
+        qc.invalidateQueries({ queryKey: ['reports'] }),
+      ]);
+    },
+  });
+}
+
 export function useReplaceMaterialWarranty() {
   const qc = useQueryClient();
   return useMutation({
@@ -497,5 +539,14 @@ export function useRemoveSupportTechnicianMutation() {
         qc.invalidateQueries({ queryKey: ['dispatch'] }),
       ]);
     },
+  });
+}
+
+export function useOfficeWarranties() {
+  return useQuery({
+    queryKey: ['office', 'warranties'],
+    queryFn: ({ signal }) => officeOrdersApi.listWarranties(signal),
+    staleTime: 10_000,
+    retry: false,
   });
 }

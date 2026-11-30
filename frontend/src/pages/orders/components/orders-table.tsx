@@ -52,6 +52,7 @@ import {
   getOrderCustomerAddress,
 } from '../utils/order-customer.utils';
 import { getOrderTechnicianInfo } from '../utils/order-technician.utils';
+import { checkReworkEligibility } from '../utils/rework.utils';
 
 interface OrdersTableProps {
   items: OfficeRequestItem[];
@@ -72,6 +73,7 @@ interface OrdersTableProps {
   onOpenPayment: (order: OfficeRequestItem) => void;
   onOpenAcceptance: (order: OfficeRequestItem) => void;
   onOpenRework: (order: OfficeRequestItem) => void;
+  onSelectOrder?: (order: OfficeRequestItem) => void;
   onOpenReceiptViewer: (receiptAttachmentId: number) => void;
   onOpenWarrantyDecision?: (order: OfficeRequestItem) => void;
   canManage?: boolean;
@@ -80,12 +82,15 @@ interface OrdersTableProps {
   onSortChange?: (field: RequestSortField) => void;
 }
 
-export function formatVnd(amount?: number) {
-  if (amount == null) return '0 ₫';
+export function formatVnd(amount?: number | string | null) {
+  if (amount == null || amount === '') return '0 ₫';
+  const num = typeof amount === 'number' ? amount : Number(amount);
+  if (isNaN(num)) return '0 ₫';
   return new Intl.NumberFormat('vi-VN', {
     style: 'currency',
     currency: 'VND',
-  }).format(amount);
+    maximumFractionDigits: 0,
+  }).format(num);
 }
 
 function getSourceBadge(source: RequestSource) {
@@ -232,6 +237,7 @@ export function OrdersTable({
   onOpenPayment,
   onOpenAcceptance,
   onOpenRework,
+  onSelectOrder,
   onOpenReceiptViewer,
   onOpenWarrantyDecision,
   canManage = true,
@@ -435,12 +441,24 @@ export function OrdersTable({
                       )}
                     </div>
                     {/* Link tới đơn gốc nếu là đơn khắc phục REWORK */}
-                    {order.original_request_id != null && (
-                      <span className="text-[10px] text-muted-foreground flex items-center gap-0.5 mt-0.5">
-                        <LinkIcon className="size-2.5 text-primary" />
-                        Đơn gốc: #{order.original_request_id}
-                      </span>
-                    )}
+                    {order.original_request_id != null && (() => {
+                      const origOrder = items.find((it) => it.request_id === order.original_request_id);
+                      return (
+                        <span
+                          className="text-[10px] text-primary hover:underline cursor-pointer flex items-center gap-0.5 mt-0.5 font-medium"
+                          title={origOrder ? `Click xem đơn gốc: ${origOrder.request_code}` : `Đơn gốc #${order.original_request_id}`}
+                          onClick={(e) => {
+                            if (origOrder && onSelectOrder) {
+                              e.stopPropagation();
+                              onSelectOrder(origOrder);
+                            }
+                          }}
+                        >
+                          <LinkIcon className="size-2.5 text-primary" />
+                          Đơn gốc: {origOrder ? origOrder.request_code : `#${order.original_request_id}`}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </TableCell>
 
@@ -640,17 +658,47 @@ export function OrdersTable({
                         )}
 
                         {/* Đơn đã hoàn thành (trong 3 ngày) -> Nút Tạo đơn khắc phục */}
-                        {order.request_status === 'COMPLETED' && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 text-xs gap-1 border-amber-500/30 text-amber-600 hover:bg-amber-500/10"
-                            onClick={() => onOpenRework(order)}
-                          >
-                            <RotateCcw className="size-3" />
-                            Khắc phục (3d)
-                          </Button>
-                        )}
+                        {(() => {
+                          if (order.request_status !== 'COMPLETED' || order.request_source === 'REWORK') {
+                            return null;
+                          }
+                          const eligibility = checkReworkEligibility(order, items);
+                          if (eligibility.isEligible) {
+                            return (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs gap-1 border-amber-500/30 text-amber-600 hover:bg-amber-500/10"
+                                title={`Khắc phục miễn phí trong 72 giờ: ${eligibility.remainingTimeFormatted}`}
+                                onClick={() => onOpenRework(order)}
+                              >
+                                <RotateCcw className="size-3" />
+                                Khắc phục (72h)
+                              </Button>
+                            );
+                          }
+                          if (eligibility.existingReworkOrder) {
+                            return (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] py-1 border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/10 cursor-pointer"
+                                title={`Click xem đơn khắc phục ${eligibility.existingReworkOrder.request_code}`}
+                                onClick={() => onSelectOrder?.(eligibility.existingReworkOrder!)}
+                              >
+                                Đã tạo đơn KP
+                              </Badge>
+                            );
+                          }
+                          // Đã quá hạn 3 ngày
+                          return (
+                            <span
+                              className="text-[10px] text-muted-foreground/60 italic cursor-not-allowed select-none px-1"
+                              title={eligibility.reason || 'Đã quá thời hạn khắc phục 3 ngày'}
+                            >
+                              Hết hạn 3d
+                            </span>
+                          );
+                        })()}
 
                         {/* Nút hủy đơn (khi đơn chưa sửa) */}
                         {[

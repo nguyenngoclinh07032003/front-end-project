@@ -182,12 +182,29 @@ export function useNotifications() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.officeOrders.all });
     };
 
+    const handleRequestUpdated = (payload?: { request_id?: number | string; type?: string }) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.officeOrders.all });
+      if (payload?.request_id) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.officeOrders.detail(payload.request_id),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ['officeOrders', 'bill', payload.request_id],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ['officeOrders', 'acceptance-records', payload.request_id],
+        });
+      }
+    };
+
     socket.on('notification:new', handleNewNotification);
     socket.on('request:status', handleRequestStatus);
+    socket.on('request:updated', handleRequestUpdated);
 
     return () => {
       socket.off('notification:new', handleNewNotification);
       socket.off('request:status', handleRequestStatus);
+      socket.off('request:updated', handleRequestUpdated);
     };
   }, [isAuthenticated, refreshProfile, queryClient]);
 

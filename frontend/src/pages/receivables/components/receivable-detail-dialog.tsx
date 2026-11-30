@@ -29,8 +29,16 @@ interface ReceivableDetailDialogProps {
   onOpenFollowUp?: (id: number) => void;
 }
 
-const formatCurrency = (val: number) =>
-  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+const formatCurrency = (val: number | string | null | undefined) => {
+  if (val == null || val === '') return '0 ₫';
+  const num = typeof val === 'number' ? val : Number(val);
+  if (isNaN(num)) return '0 ₫';
+  return new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 0,
+  }).format(num);
+};
 
 export function ReceivableDetailDialog({
   id,

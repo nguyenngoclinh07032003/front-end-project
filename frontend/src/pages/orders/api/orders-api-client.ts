@@ -25,6 +25,7 @@ import type {
   TechnicianCandidate,
   UpdateAcceptanceRecordPayload,
   UpdateInvoicePayload,
+  UpdateMaterialWarrantyPayload,
   VoidMaterialWarrantyPayload,
   WarrantyDecisionPayload,
   WarrantyDecisionResponse,
@@ -33,6 +34,7 @@ import type {
 interface OrdersTransport {
   get<T>(url: string, config?: AxiosRequestConfig): Promise<T>;
   post<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T>;
+  put<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T>;
   patch<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T>;
   delete<T>(url: string, config?: AxiosRequestConfig): Promise<T>;
 }
@@ -177,6 +179,21 @@ export function createOfficeOrdersApi(http: OrdersTransport) {
         payload,
       ),
     // Material Warranties (Phần 33)
+    updateMaterialWarranty: (
+      warrantyId: number | string,
+      payload: UpdateMaterialWarrantyPayload,
+    ) =>
+      http
+        .patch<{ success: boolean; warranty: MaterialWarrantyItem }>(
+          `/material-warranties/${warrantyId}`,
+          payload,
+        )
+        .catch(() =>
+          http.put<{ success: boolean; warranty: MaterialWarrantyItem }>(
+            `/material-warranties/${warrantyId}`,
+            payload,
+          ),
+        ),
     replaceMaterialWarranty: (
       warrantyId: number | string,
       payload: ReplaceMaterialWarrantyPayload,
@@ -203,6 +220,9 @@ export function createOfficeOrdersApi(http: OrdersTransport) {
       http.delete<{ success: boolean }>(
         `/office/requests/${requestId}/support-technicians/${supportId}`,
       ),
+    // Sổ Thẻ Bảo Hành Điện Tử (Backend 01/12/2026)
+    listWarranties: (signal?: AbortSignal) =>
+      http.get<unknown>('/office/warranties', { signal }),
     getUploadUrl: async (
       attachmentId: number | string,
       signal?: AbortSignal,

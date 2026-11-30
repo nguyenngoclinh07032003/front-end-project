@@ -89,6 +89,22 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   MATERIAL_WARRANTY_NOT_ACTIVE: 'Bảo hành linh kiện chưa được kích hoạt hoặc đã hết hạn.',
   MATERIAL_WARRANTY_CLOSED: 'Hồ sơ bảo hành linh kiện đã đóng, không thể thao tác.',
   INVALID_SERVICE: 'Một hoặc nhiều dịch vụ được chọn không tồn tại hoặc đã ngừng hoạt động.',
+  // --- Bổ sung cập nhật luồng nghiệp vụ 29/11/2026 ---
+  ACCEPTANCE_ALREADY_PASSED: 'Đơn hàng đã có biên bản nghiệm thu đạt (PASSED). Vui lòng chỉnh sửa biên bản hiện có.',
+  QUOTATION_DUPLICATE: 'Báo giá này có nội dung trùng với báo giá đã được khách hàng phê duyệt.',
+  OUTSIDE_BOOKING_WINDOW: 'Lịch hẹn phải từ 08:00–20:00, đặt trước ít nhất 45 phút và trong vòng 7 ngày.',
+  // --- Đơn khắc phục 3 ngày (Rework) ---
+  REWORK_WINDOW_EXPIRED: 'Đã quá thời hạn 3 ngày (72 giờ) kể từ khi hoàn thành đơn gốc. Không thể tạo đơn khắc phục miễn phí.',
+  REWORK_ALREADY_EXISTS: 'Đơn hàng này đã có đơn khắc phục đang được xử lý.',
+  CANNOT_CREATE_REWORK: 'Đơn hàng không ở trạng thái cho phép tạo đơn khắc phục.',
+  ORIGINAL_REQUEST_NOT_COMPLETED: 'Chỉ đơn hàng đã hoàn thành (COMPLETED) mới có thể tạo đơn khắc phục.',
+  NOT_WARRANTY_PENDING: 'Đơn hàng không ở trạng thái chờ duyệt bảo hành (có thể đã được xử lý hoặc là đơn khắc phục đã duyệt).',
+  // --- Bổ sung mã lỗi hệ thống & Auth mới 01/12/2026 ---
+  ACCOUNT_LOCKED: 'Tài khoản đã bị khóa, vui lòng liên hệ quản trị viên.',
+  ACCOUNT_INACTIVE: 'Tài khoản đã ngừng hoạt động, vui lòng liên hệ quản trị viên.',
+  INVALID_CURRENT_PASSWORD: 'Mật khẩu hiện tại không đúng.',
+  TECHNICIAN_INACTIVE: 'Kỹ thuật viên đang ngừng hoạt động, không thể gán chuyên môn.',
+  PAYOS_NOT_CONFIGURED: 'Chuyển khoản ngân hàng tạm thời không khả dụng.',
 };
 
 function toFieldErrors(raw: unknown): Record<string, string> | undefined {
@@ -135,8 +151,50 @@ export function parseApiError(
       }
     }
 
-    // Bắt chi tiết lỗi VALIDATION_ERROR (HTTP 400) để hiển thị chính xác trường bị sai
-    if (data?.code === 'VALIDATION_ERROR' || status === 400) {
+    // Bắt trường hợp đã có biên bản nghiệm thu PASSED (HTTP 409)
+    if (data?.code === 'ACCEPTANCE_ALREADY_PASSED') {
+      const errList = Array.isArray(data?.errors) ? data.errors : [];
+      const passedId = (errList[0] as any)?.message || (typeof raw === 'string' && raw !== 'ACCEPTANCE_ALREADY_PASSED' ? raw : '');
+      if (passedId) {
+        specificMessage = `Đơn hàng đã có biên bản nghiệm thu đạt (#BB-${passedId}). Vui lòng chỉnh sửa biên bản đó thay vì lập mới.`;
+      }
+    }
+
+    // Bắt trường hợp báo giá phát sinh trùng lặp (HTTP 409)
+    if (data?.code === 'QUOTATION_DUPLICATE') {
+      const errList = Array.isArray(data?.errors) ? data.errors : [];
+      const quoteCode = (errList[0] as any)?.message || (typeof raw === 'string' && raw !== 'QUOTATION_DUPLICATE' ? raw : '');
+      if (quoteCode) {
+        specificMessage = `Báo giá này có nội dung trùng với báo giá đã được duyệt (Mã: ${quoteCode}). Vui lòng kiểm tra lại.`;
+      }
+    }
+
+    // Bắt trường hợp đơn đã có đơn khắc phục/bảo hành đang mở (HTTP 409 - REWORK_ALREADY_EXISTS)
+    if (data?.code === 'REWORK_ALREADY_EXISTS') {
+      const errList = Array.isArray(data?.errors) ? data.errors : [];
+      const openId = (errList[0] as any)?.message || (typeof raw === 'string' && raw !== 'REWORK_ALREADY_EXISTS' ? raw : '');
+      if (openId) {
+        specificMessage = `Đơn hàng này đã có đơn khắc phục / bảo hành đang xử lý (Mã #${openId}).`;
+      }
+    }
+
+    // Bắt trường hợp đặt lịch ngoài khung giờ nhận lịch (HTTP 400 - OUTSIDE_BOOKING_WINDOW)
+    if (data?.code === 'OUTSIDE_BOOKING_WINDOW') {
+      const errList = Array.isArray(data?.errors) ? data.errors : [];
+      const subReason = (errList[0] as any)?.message || (typeof raw === 'string' && raw !== 'OUTSIDE_BOOKING_WINDOW' ? raw : '');
+      if (subReason === 'TOO_SOON') {
+        specificMessage = 'Vui lòng hẹn sau ít nhất 45 phút tính từ hiện tại để kỹ thuật viên kịp chuẩn bị.';
+      } else if (subReason === 'OUTSIDE_HOURS') {
+        specificMessage = 'Khung giờ tiếp nhận lịch hẹn chỉ từ 08:00 đến 20:00 (giờ Việt Nam).';
+      } else if (subReason === 'TOO_FAR') {
+        specificMessage = 'Chỉ có thể đặt lịch hẹn trong vòng 7 ngày tới (tính cả hôm nay).';
+      } else {
+        specificMessage = 'Giờ hẹn phải từ 08:00–20:00, đặt trước ít nhất 45 phút và trong vòng 7 ngày tới.';
+      }
+    }
+
+    // Bắt chi tiết lỗi VALIDATION_ERROR (HTTP 400) để hiển thị chính xác trường bị sai (khi chưa có specificMessage và không có trong ERROR_CODE_MESSAGES)
+    if (!specificMessage && !ERROR_CODE_MESSAGES[data?.code || ''] && (data?.code === 'VALIDATION_ERROR' || status === 400)) {
       if (Array.isArray(data?.errors) && data.errors.length > 0) {
         const errorDetails = data.errors
           .map((e: any) => {

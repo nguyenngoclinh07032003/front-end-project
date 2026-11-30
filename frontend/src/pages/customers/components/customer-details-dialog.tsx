@@ -68,12 +68,15 @@ function formatDateVN(dateStr: string | null | undefined): string {
   }
 }
 
-function formatVnd(amount?: number | null) {
-  if (amount == null) return '0 ₫';
+function formatVnd(amount?: number | string | null) {
+  if (amount == null || amount === '') return '0 ₫';
+  const num = typeof amount === 'number' ? amount : Number(amount);
+  if (isNaN(num)) return '0 ₫';
   return new Intl.NumberFormat('vi-VN', {
     style: 'currency',
     currency: 'VND',
-  }).format(amount);
+    maximumFractionDigits: 0,
+  }).format(num);
 }
 
 function getOrderStatusBadge(status: string) {

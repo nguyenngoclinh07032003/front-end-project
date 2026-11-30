@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Container } from '@/components/common/container';
+import { ErrorBoundary } from '@/components/common/error-boundary';
 import {
   Toolbar,
   ToolbarDescription,
@@ -260,7 +261,8 @@ export function OrdersPage() {
   }
 
   return (
-    <Container width="fluid" className="flex flex-col gap-5 py-5">
+    <ErrorBoundary fallbackTitle="Đã xảy ra lỗi khi tải màn hình Đơn dịch vụ">
+      <Container width="fluid" className="flex flex-col gap-5 py-5">
       {/* 1. Page Header */}
       <Toolbar>
         <ToolbarHeading>
@@ -512,5 +514,6 @@ export function OrdersPage() {
         }}
       />
     </Container>
+    </ErrorBoundary>
   );
 }

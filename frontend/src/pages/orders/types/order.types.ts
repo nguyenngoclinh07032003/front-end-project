@@ -323,6 +323,8 @@ export interface OfficeRequestItem {
   } | null;
   warranty?: EWarrantyInfo | null;
   original_warranty?: EWarrantyInfo | null;
+  warranty_start_date?: string | null;
+  warranty_end_date?: string | null;
   support_technicians?: SupportTechnicianItem[];
   material_warranties?: MaterialWarrantyItem[];
   created_at: string;
@@ -379,6 +381,7 @@ export interface CreateHotlineRequestPayload {
   preferred_payment_method?: PaymentMethod;
   voucher_code?: string;
   allow_non_working_day?: boolean;
+  allow_outside_booking_window?: boolean;
 }
 
 // Payload for POST /office/requests/:id/cancel
@@ -404,10 +407,25 @@ export interface ReworkPayload {
   preferred_time_end?: string | null;
   note?: string;
   allow_non_working_day?: boolean;
+  allow_outside_booking_window?: boolean;
 }
 
 // Payload for POST /office/requests/:id/warranty-decision
 export type WarrantyStatus = 'NO_WARRANTY' | 'NONE' | 'VALID' | 'EXPIRING_SOON' | 'OUT_OF_WARRANTY';
+
+export interface WarrantyPhaseItem {
+  title?: string;
+  warranty_days?: number;
+  support_days?: number;
+  starts_at?: string;
+  expires_at?: string;
+  remaining_days?: number;
+  is_active?: boolean;
+  tier_code?: string;
+  tier_name?: string;
+  part_discount_percent?: number;
+  benefits?: string[];
+}
 
 export interface EWarrantyInfo {
   warranty_code: string | null;
@@ -417,6 +435,10 @@ export interface EWarrantyInfo {
   remaining_days: number | null;
   status: WarrantyStatus;
   terms: string | null;
+  current_phase?: 'FREE_WARRANTY' | 'MEMBERSHIP_SUPPORT' | 'EXPIRED' | string;
+  phase_1?: WarrantyPhaseItem | null;
+  phase_2?: WarrantyPhaseItem | null;
+  allowed_action?: string | null;
 }
 
 export interface WarrantyDecisionPayload {
@@ -447,6 +469,13 @@ export interface TechnicianCandidate {
 export interface ReplaceMaterialWarrantyPayload {
   new_serial_number?: string;
   reason: string;
+  notes?: string;
+}
+
+export interface UpdateMaterialWarrantyPayload {
+  serial_number?: string;
+  warranty_months?: number;
+  warranty_days?: number;
   notes?: string;
 }
 
@@ -483,6 +512,7 @@ export interface ScheduleFollowUpPayload {
   technician_id?: number;
   note?: string;
   allow_non_working_day?: boolean;
+  allow_outside_booking_window?: boolean;
 }
 
 export interface RescheduleFollowUpPayload {
@@ -491,6 +521,7 @@ export interface RescheduleFollowUpPayload {
   technician_id?: number;
   reason: string; // required min 5 chars
   allow_non_working_day?: boolean;
+  allow_outside_booking_window?: boolean;
 }
 
 export interface FollowUpVisitResponse {

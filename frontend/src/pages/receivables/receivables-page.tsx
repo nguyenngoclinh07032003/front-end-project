@@ -46,8 +46,16 @@ import type {
   ReceivableStatus,
 } from './types/receivable.types';
 
-const formatCurrency = (amount: number) =>
-  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+const formatCurrency = (amount: number | string | null | undefined) => {
+  if (amount == null || amount === '') return '0 ₫';
+  const num = typeof amount === 'number' ? amount : Number(amount);
+  if (isNaN(num)) return '0 ₫';
+  return new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 0,
+  }).format(num);
+};
 
 export function ReceivablesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [searchParams, setSearchParams] = useSearchParams();

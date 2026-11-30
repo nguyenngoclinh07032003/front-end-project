@@ -1,12 +1,18 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
+  AlertTriangle,
   Ban,
+  Check,
   Clock,
+  Copy,
+  Cpu,
   DollarSign,
   FileCheck,
   FileText,
   Loader2,
   MapPin,
+  MoreHorizontal,
+  Pencil,
   Phone,
   RotateCcw,
   ShieldAlert,
@@ -25,6 +31,12 @@ import { extractApiErrorMessage } from '@/lib/api-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
   Sheet,
   SheetBody,
   SheetContent,
@@ -42,12 +54,15 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { MaterialWarrantyItem, OfficeRequestItem } from '../types/order.types';
+import { EWarrantyInfo, MaterialWarrantyItem, OfficeRequestItem } from '../types/order.types';
 import {
   useOfficeOrderDetail,
   useOfficeOrderBill,
+  useAcceptanceRecords,
   useRemoveSupportTechnicianMutation,
 } from '../api/orders.queries';
+import { useServicesQuery } from '../../services/api/services.queries';
+import { calculateOrderWarranty } from '../utils/warranty.utils';
 import { formatVnd } from './orders-table';
 import { OrderBillingTab } from './order-billing-tab';
 import { OrderRecordsTab } from './order-records-tab';
@@ -60,36 +75,59 @@ import {
   getOrderCustomerBadgeType,
 } from '../utils/order-customer.utils';
 import { getOrderTechnicianInfo } from '../utils/order-technician.utils';
+import { checkReworkEligibility } from '../utils/rework.utils';
 
-function getMaterialWarrantyBadge(warranty?: MaterialWarrantyItem | null) {
+function getMaterialWarrantyBadge(
+  warranty?: MaterialWarrantyItem | null,
+  isOrderCompleted = false,
+) {
   if (!warranty) return null;
-  switch (warranty.status) {
+  const durationLabel = warranty.warranty_months
+    ? ` (${warranty.warranty_months}T)`
+    : warranty.warranty_days
+      ? ` (${warranty.warranty_days}N)`
+      : '';
+
+  let status = warranty.status || warranty.warranty_status || 'PENDING';
+  let remainingDays = warranty.remaining_days;
+
+  // Khi đơn đã hoàn thành hoặc có nghiệm thu ĐẠT, bảo hành linh kiện tự động kích hoạt có hiệu lực
+  if (isOrderCompleted && (status === 'PENDING' || !status)) {
+    status = 'VALID';
+    if (remainingDays === undefined) {
+      remainingDays = warranty.warranty_months
+        ? warranty.warranty_months * 30
+        : warranty.warranty_days || 180;
+    }
+  }
+
+  switch (status) {
     case 'VALID':
       return {
         label:
-          warranty.remaining_days !== undefined
-            ? `Bảo hành: Còn ${warranty.remaining_days} ngày`
-            : 'Bảo hành còn hiệu lực',
+          remainingDays !== undefined
+            ? `Bảo hành: Còn ${remainingDays} ngày${durationLabel}`
+            : `Bảo hành còn hiệu lực${durationLabel}`,
         className:
           'bg-emerald-500/10 text-emerald-600 border-emerald-500/30 dark:text-emerald-400',
       };
     case 'EXPIRING_SOON':
       return {
         label:
-          warranty.remaining_days !== undefined
-            ? `Sắp hết hạn (${warranty.remaining_days} ngày)`
-            : 'Sắp hết hạn bảo hành',
+          remainingDays !== undefined
+            ? `Sắp hết hạn (${remainingDays} ngày)${durationLabel}`
+            : `Sắp hết hạn bảo hành${durationLabel}`,
         className:
           'bg-amber-500/10 text-amber-600 border-amber-500/30 dark:text-amber-400',
       };
     case 'OUT_OF_WARRANTY':
       return {
-        label: 'Hết hạn bảo hành',
+        label: `Hết hạn bảo hành${durationLabel}`,
         className: 'bg-muted text-muted-foreground border-border',
       };
     case 'REPLACED':
       return {
-        label: 'Đã đổi linh kiện mới',
+        label: `Đã đổi linh kiện mới${durationLabel}`,
         className:
           'bg-sky-500/10 text-sky-600 border-sky-500/30 dark:text-sky-400',
       };
@@ -101,7 +139,7 @@ function getMaterialWarrantyBadge(warranty?: MaterialWarrantyItem | null) {
     case 'PENDING':
     default:
       return {
-        label: 'Chờ kích hoạt',
+        label: `Chờ kích hoạt${durationLabel || ' (6T)'}`,
         className:
           'bg-blue-500/10 text-blue-600 border-blue-500/30 dark:text-blue-400',
       };
@@ -195,14 +233,23 @@ export function OrderDetailDialog({
   const [warrantyDialogState, setWarrantyDialogState] = useState<{
     open: boolean;
     warranty: MaterialWarrantyItem | null;
-    mode: 'replace' | 'void';
+    mode: 'edit' | 'replace' | 'void';
     itemName?: string;
   }>({
     open: false,
     warranty: null,
-    mode: 'replace',
+    mode: 'edit',
     itemName: '',
   });
+
+  const [copiedSerial, setCopiedSerial] = useState<string | null>(null);
+
+  const handleCopySerial = (serial: string) => {
+    void navigator.clipboard.writeText(serial);
+    setCopiedSerial(serial);
+    toast.success(`Đã sao chép số Seri: ${serial}`);
+    setTimeout(() => setCopiedSerial(null), 2000);
+  };
 
   const removeSupportTechMutation = useRemoveSupportTechnicianMutation();
 
@@ -213,6 +260,29 @@ export function OrderDetailDialog({
   const { data: billData } = useOfficeOrderBill(
     open && orderId ? orderId : null,
   );
+  const { data: acceptanceRecords } = useAcceptanceRecords(
+    open && orderId ? orderId : null,
+  );
+  const { data: servicesData } = useServicesQuery({ limit: 200 });
+
+  const serviceWarrantyMaps = useMemo(() => {
+    const byId = new Map<number, number>();
+    const byName = new Map<string, number>();
+
+    servicesData?.items?.forEach((svc) => {
+      const days = svc.warranty_days;
+      if (days && days > 0) {
+        if (svc.service_id) {
+          byId.set(Number(svc.service_id), days);
+        }
+        if (svc.service_name) {
+          byName.set(svc.service_name.trim().toLowerCase(), days);
+        }
+      }
+    });
+
+    return { byId, byName };
+  }, [servicesData?.items]);
 
   const order: OfficeRequestItem | null = detailData
     ? ({
@@ -233,16 +303,21 @@ export function OrderDetailDialog({
   const bill = billData?.bill ?? order.bill;
   const paymentStatus = billData?.payment_status ?? bill?.payment_status;
   const remaining = billData !== undefined
-    ? billData.remaining_amount
-    : (bill?.remaining_amount || 0);
+    ? Number(billData.remaining_amount || 0)
+    : (Number(bill?.remaining_amount) || 0);
   const amountDue =
-    billData?.bill?.amount_due ??
-    bill?.amount_due ??
-    (billData ? (billData.paid_amount + billData.remaining_amount) : (order.estimated_total ?? 0));
+    Number(billData?.bill?.amount_due) ||
+    Number(bill?.amount_due) ||
+    (billData ? (Number(billData.paid_amount || 0) + Number(billData.remaining_amount || 0)) : (Number(order.estimated_total) || 0));
   const supplementalTotal =
-    bill?.supplemental_total ??
-    bill?.quotation_total ??
+    Number(bill?.supplemental_total) ||
+    Number(bill?.quotation_total) ||
     0;
+
+  const hasPassedAcc = Boolean(
+    acceptanceRecords?.some((r) => r.acceptance_outcome === 'PASSED'),
+  );
+  const isOrderDone = order.request_status === 'COMPLETED' || hasPassedAcc;
 
   return (
     <>
@@ -273,6 +348,11 @@ export function OrderDetailDialog({
               </div>
               <SheetDescription className="text-xs mt-1">
                 Nguồn: {order.request_source === 'HOTLINE' ? '📞 Đặt qua Tổng đài' : order.request_source === 'REWORK' ? '🔄 Đơn khắc phục 3 ngày' : '📱 App Khách hàng'} • Tạo lúc: {new Date(order.created_at).toLocaleString('vi-VN')}
+                {order.original_request_id != null && (
+                  <span className="block mt-0.5 text-primary font-medium">
+                    🔗 Khắc phục sự cố cho đơn gốc: #{order.original_request_id}
+                  </span>
+                )}
               </SheetDescription>
             </div>
           </div>
@@ -314,16 +394,28 @@ export function OrderDetailDialog({
                   {(() => {
                     const badgeType = getOrderCustomerBadgeType(order);
                     switch (badgeType) {
+                      case 'HOTLINE':
+                        return (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal text-sky-600 border-sky-500/30 bg-sky-500/5">
+                              <Phone className="size-2.5 mr-1 inline" />
+                              Đặt qua Hotline
+                            </Badge>
+                            {order.customer?.has_account ? (
+                              <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
+                                Có tài khoản App{order.customer_tier_name ? ` • ${order.customer_tier_name}` : ''}
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal text-muted-foreground bg-muted/40">
+                                Chưa có tài khoản App
+                              </Badge>
+                            )}
+                          </div>
+                        );
                       case 'APP_ACCOUNT':
                         return (
                           <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
                             Có tài khoản App{order.customer_tier_name ? ` • ${order.customer_tier_name}` : ''}
-                          </Badge>
-                        );
-                      case 'HOTLINE':
-                        return (
-                          <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal text-sky-600 border-sky-500/30 bg-sky-500/5">
-                            Đặt qua Hotline
                           </Badge>
                         );
                       case 'NO_ACCOUNT':
@@ -579,21 +671,65 @@ export function OrderDetailDialog({
           </div>
 
           {/* 2.0 Thẻ bảo hành điện tử */}
-          {order.request_type === 'WARRANTY' || order.request_source === 'REWORK' ? (
-            order.original_warranty && (
+          {(() => {
+            const isWarrantyOrder =
+              order.request_type === 'WARRANTY' || order.request_source === 'REWORK';
+            const baseWarranty = isWarrantyOrder
+              ? order.original_warranty
+              : order.warranty;
+
+            // Tính toán bảo hành dự phòng từ danh mục nếu baseWarranty chưa có
+            const calculatedW = calculateOrderWarranty(
+              order,
+              order.request_status === 'COMPLETED' || isOrderDone,
+              serviceWarrantyMaps,
+            );
+
+            // Xác định thẻ bảo hành hiển thị: ưu tiên baseWarranty từ Backend, fallback sang calculatedW
+            let finalWarranty: EWarrantyInfo | null = null;
+
+            if (baseWarranty && baseWarranty.status !== 'NO_WARRANTY') {
+              const wDays =
+                baseWarranty.warranty_days ||
+                (baseWarranty.starts_at && baseWarranty.expires_at
+                  ? Math.max(1, Math.round((new Date(baseWarranty.expires_at).getTime() - new Date(baseWarranty.starts_at).getTime()) / (1000 * 60 * 60 * 24)))
+                  : calculatedW?.warranty_days || 0);
+
+              finalWarranty = {
+                ...baseWarranty,
+                warranty_days: wDays,
+                remaining_days:
+                  baseWarranty.remaining_days ??
+                  (baseWarranty.expires_at
+                    ? Math.max(0, Math.ceil((new Date(baseWarranty.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+                    : wDays),
+              };
+            } else if (calculatedW && calculatedW.status !== 'NO_WARRANTY' && (calculatedW.warranty_days || 0) > 0) {
+              finalWarranty = calculatedW;
+            }
+
+            // Đơn không có bảo hành dịch vụ (thực sự là đơn vệ sinh/bảo dưỡng không bảo hành)
+            if (!finalWarranty || finalWarranty.status === 'NO_WARRANTY' || (finalWarranty.warranty_days || 0) === 0) {
+              if (order.request_status === 'COMPLETED' || isOrderDone) {
+                return (
+                  <div className="p-3 rounded-xl border border-border/80 bg-muted/20 text-xs text-muted-foreground flex items-center justify-between">
+                    <span>Không có bảo hành dịch vụ (Áp dụng chính sách khắc phục miễn phí trong 72 giờ).</span>
+                    <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[11px]">
+                      Không bảo hành
+                    </Badge>
+                  </div>
+                );
+              }
+              return null;
+            }
+
+            return (
               <WarrantyCard
-                warranty={order.original_warranty}
-                title="Bảo hành của đơn gốc"
+                warranty={finalWarranty}
+                title={isWarrantyOrder ? 'Bảo hành của đơn gốc' : 'Thẻ bảo hành điện tử'}
               />
-            )
-          ) : (
-            order.warranty && (
-              <WarrantyCard
-                warranty={order.warranty}
-                title="Thẻ bảo hành điện tử"
-              />
-            )
-          )}
+            );
+          })()}
 
           {/* 2.1 Lượt đến nhà / Khảo sát (Visits) nếu có */}
           {Boolean(order.visits && order.visits.length > 0) && (
@@ -706,76 +842,161 @@ export function OrderDetailDialog({
                               order.material_warranties?.find(
                                 (w) => w.quotation_item_id === item.quotation_item_id,
                               );
-                            const warrantyBadge = getMaterialWarrantyBadge(itemWarranty);
+                            const warrantyBadge = getMaterialWarrantyBadge(itemWarranty, isOrderDone);
                             const canManageWarranty =
                               itemWarranty &&
-                              (itemWarranty.status === 'VALID' || itemWarranty.status === 'EXPIRING_SOON') &&
+                              (itemWarranty.status === 'VALID' || itemWarranty.status === 'EXPIRING_SOON' || isOrderDone) &&
                               canManage;
 
                             return (
-                              <TableRow key={item.quotation_item_id || idx}>
-                                <TableCell className="font-medium">
-                                  <div>{item.description_snapshot}</div>
-                                  {itemWarranty && warrantyBadge && (
-                                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              <TableRow key={item.quotation_item_id || idx} className="hover:bg-muted/10">
+                                <TableCell className="font-medium py-2.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-foreground text-xs font-semibold">
+                                      {item.description_snapshot}
+                                    </span>
+                                    {item.is_external_purchase && (
                                       <Badge
                                         variant="outline"
-                                        className={`text-[9px] py-0 px-1 font-normal ${warrantyBadge.className}`}
+                                        className="text-[9px] py-0 px-1 font-normal bg-amber-500/10 text-amber-600 border-amber-500/20"
                                       >
-                                        {warrantyBadge.label}
+                                        Mua ngoài
                                       </Badge>
-                                      {itemWarranty.serial_number && (
-                                        <span className="text-[9px] font-mono text-muted-foreground">
-                                          SN: {itemWarranty.serial_number}
-                                        </span>
+                                    )}
+                                  </div>
+
+                                  {/* Khối quản lý Thẻ bảo hành linh kiện */}
+                                  {itemWarranty ? (
+                                    <div className="flex items-center gap-1.5 mt-1.5 flex-wrap text-xs">
+                                      {/* 1. Chip Số Seri có nút copy 1-click */}
+                                      {itemWarranty.serial_number ? (
+                                        <div className="inline-flex items-center gap-1 bg-muted/70 hover:bg-muted border border-border/80 rounded px-1.5 py-0.5 font-mono text-[10px] text-foreground transition-colors">
+                                          <Cpu className="size-2.5 text-blue-500 shrink-0" />
+                                          <span className="font-semibold select-all">
+                                            SN: {itemWarranty.serial_number}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleCopySerial(itemWarranty.serial_number!);
+                                            }}
+                                            className="text-muted-foreground hover:text-foreground inline-flex ml-0.5"
+                                            title="Sao chép số Serial"
+                                          >
+                                            {copiedSerial === itemWarranty.serial_number ? (
+                                              <Check className="size-2.5 text-emerald-500" />
+                                            ) : (
+                                              <Copy className="size-2.5" />
+                                            )}
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setWarrantyDialogState({
+                                              open: true,
+                                              warranty: itemWarranty,
+                                              mode: 'edit',
+                                              itemName: item.description_snapshot,
+                                            })
+                                          }
+                                          className="inline-flex items-center gap-1 border border-dashed border-amber-500/50 bg-amber-500/5 hover:bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors"
+                                          title="Nhập số Serial linh kiện"
+                                        >
+                                          <Pencil className="size-2.5" />
+                                          + Thêm số Seri
+                                        </button>
                                       )}
-                                      {canManageWarranty && (
-                                        <div className="flex items-center gap-1">
-                                          <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            className="h-5 text-[9px] px-1 gap-0.5 text-blue-600 border-blue-500/30 hover:bg-blue-500/10"
-                                            onClick={() =>
-                                              setWarrantyDialogState({
-                                                open: true,
-                                                warranty: itemWarranty,
-                                                mode: 'replace',
-                                                itemName: item.description_snapshot,
-                                              })
-                                            }
-                                            title="Đổi linh kiện bảo hành"
-                                          >
-                                            <RotateCcw className="size-2.5" />
-                                            Đổi LK
-                                          </Button>
-                                          <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            className="h-5 text-[9px] px-1 gap-0.5 text-destructive border-destructive/30 hover:bg-destructive/10"
-                                            onClick={() =>
-                                              setWarrantyDialogState({
-                                                open: true,
-                                                warranty: itemWarranty,
-                                                mode: 'void',
-                                                itemName: item.description_snapshot,
-                                              })
-                                            }
-                                            title="Hủy bảo hành linh kiện"
-                                          >
-                                            <Ban className="size-2.5" />
-                                            Hủy BH
-                                          </Button>
+
+                                      {/* 2. Badge Thời hạn bảo hành */}
+                                      {warrantyBadge && (
+                                        <Badge
+                                          variant="outline"
+                                          className={`text-[9px] py-0 px-1.5 font-normal ${warrantyBadge.className}`}
+                                        >
+                                          {warrantyBadge.label}
+                                        </Badge>
+                                      )}
+
+                                      {/* 3. Nút Thao tác tinh gọn: Sửa Seri & Dropdown */}
+                                      {canManage && (
+                                        <div className="inline-flex items-center gap-1 ml-auto">
+                                          {itemWarranty.status !== 'VOID' && itemWarranty.status !== 'REPLACED' && (
+                                            <Button
+                                              type="button"
+                                              size="sm"
+                                              variant="outline"
+                                              className="h-5 text-[9px] px-1.5 gap-1 text-amber-600 border-amber-500/30 hover:bg-amber-500/10"
+                                              onClick={() =>
+                                                setWarrantyDialogState({
+                                                  open: true,
+                                                  warranty: itemWarranty,
+                                                  mode: 'edit',
+                                                  itemName: item.description_snapshot,
+                                                })
+                                              }
+                                              title="Sửa số Seri và thời gian bảo hành"
+                                            >
+                                              <Pencil className="size-2.5" />
+                                              Sửa Seri & Hạn
+                                            </Button>
+                                          )}
+
+                                          {canManageWarranty && (
+                                            <DropdownMenu>
+                                              <DropdownMenuTrigger asChild>
+                                                <Button
+                                                  type="button"
+                                                  size="sm"
+                                                  variant="ghost"
+                                                  className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground"
+                                                  title="Thao tác bảo hành khác"
+                                                >
+                                                  <MoreHorizontal className="size-3" />
+                                                </Button>
+                                              </DropdownMenuTrigger>
+                                              <DropdownMenuContent align="end" className="text-xs">
+                                                <DropdownMenuItem
+                                                  onClick={() =>
+                                                    setWarrantyDialogState({
+                                                      open: true,
+                                                      warranty: itemWarranty,
+                                                      mode: 'replace',
+                                                      itemName: item.description_snapshot,
+                                                    })
+                                                  }
+                                                  className="gap-2 cursor-pointer text-blue-600"
+                                                >
+                                                  <RotateCcw className="size-3.5" />
+                                                  Đổi linh kiện bảo hành
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                  onClick={() =>
+                                                    setWarrantyDialogState({
+                                                      open: true,
+                                                      warranty: itemWarranty,
+                                                      mode: 'void',
+                                                      itemName: item.description_snapshot,
+                                                    })
+                                                  }
+                                                  className="gap-2 cursor-pointer text-destructive focus:text-destructive"
+                                                >
+                                                  <Ban className="size-3.5" />
+                                                  Hủy bảo hành linh kiện
+                                                </DropdownMenuItem>
+                                              </DropdownMenuContent>
+                                            </DropdownMenu>
+                                          )}
                                         </div>
                                       )}
                                     </div>
-                                  )}
-                                  {item.item_type === 'MATERIAL' && !itemWarranty && (
-                                    <div className="text-[9px] text-muted-foreground italic mt-0.5">
-                                      (Bảo hành vật tư tự kích hoạt sau khi nghiệm thu)
+                                  ) : item.item_type === 'MATERIAL' ? (
+                                    <div className="flex items-center gap-1.5 mt-1 text-[10px] text-muted-foreground italic">
+                                      <span>(Bảo hành vật tư tự động kích hoạt sau khi nghiệm thu đạt)</span>
                                     </div>
-                                  )}
+                                  ) : null}
                                 </TableCell>
                                 <TableCell>
                                   <Badge variant="outline" className="text-[10px] py-0 px-1">
@@ -794,14 +1015,18 @@ export function OrderDetailDialog({
                                       <Button
                                         size="sm"
                                         variant="outline"
-                                        className="h-6 text-[10px] gap-1 px-1.5 text-sky-600 border-sky-500/30"
+                                        className="h-6 text-[10px] gap-1 px-2 text-sky-600 border-sky-500/30 hover:bg-sky-500/10 inline-flex items-center"
                                         onClick={() => onOpenReceiptViewer(item.receipt_attachment_id!)}
+                                        title="Xem ảnh chụp biên lai/hóa đơn mua hàng thực tế"
                                       >
-                                        <FileCheck className="size-2.5" />
+                                        <FileCheck className="size-3" />
                                         Xem biên lai
                                       </Button>
                                     ) : (
-                                      <span className="text-[10px] text-amber-600">Chưa nộp ảnh</span>
+                                      <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 font-medium bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
+                                        <AlertTriangle className="size-2.5" />
+                                        Chưa có biên lai
+                                      </span>
                                     )
                                   ) : (
                                     <span className="text-[10px] text-muted-foreground">—</span>
@@ -1039,20 +1264,37 @@ export function OrderDetailDialog({
                 )}
 
                 {/* Khắc phục 3 ngày */}
-                {order.request_status === 'COMPLETED' && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-xs gap-1 border-amber-500/40 text-amber-600 hover:bg-amber-500/10"
-                    onClick={() => {
-                      onOpenChange(false);
-                      onOpenRework(order);
-                    }}
-                  >
-                    <RotateCcw className="size-3.5" />
-                    Tạo đơn khắc phục (3 ngày)
-                  </Button>
-                )}
+                {(() => {
+                  if (order.request_status !== 'COMPLETED' || order.request_source === 'REWORK') {
+                    return null;
+                  }
+                  const eligibility = checkReworkEligibility(order);
+                  if (eligibility.isEligible) {
+                    return (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs gap-1 border-amber-500/40 text-amber-600 hover:bg-amber-500/10"
+                        title={`Khắc phục miễn phí trong 72 giờ: ${eligibility.remainingTimeFormatted}`}
+                        onClick={() => {
+                          onOpenChange(false);
+                          onOpenRework(order);
+                        }}
+                      >
+                        <RotateCcw className="size-3.5" />
+                        Tạo đơn khắc phục (72h)
+                      </Button>
+                    );
+                  }
+                  return (
+                    <span
+                      className="text-xs text-muted-foreground/60 italic py-1 px-2 border border-dashed rounded"
+                      title={eligibility.reason || 'Đã quá thời hạn 3 ngày'}
+                    >
+                      Hết hạn khắc phục (3d)
+                    </span>
+                  );
+                })()}
 
                 {/* Quyết định bảo hành */}
                 {onOpenWarrantyDecision && order.request_status === 'WARRANTY_PENDING' && (
@@ -1092,6 +1334,7 @@ export function OrderDetailDialog({
       warranty={warrantyDialogState.warranty}
       mode={warrantyDialogState.mode}
       itemName={warrantyDialogState.itemName}
+      orderId={order.request_id}
     />
   </>
   );

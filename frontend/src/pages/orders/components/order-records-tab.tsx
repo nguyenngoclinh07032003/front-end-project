@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
   FileCheck,
   Plus,
@@ -54,6 +55,7 @@ interface OrderRecordsTabProps {
 }
 
 export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
+  const navigate = useNavigate();
   const orderId = order.request_id;
 
   // Điều kiện backend: chỉ lập biên bản/hóa đơn khi đơn đã sửa xong
@@ -86,6 +88,11 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
   const [accNotes, setAccNotes] = useState('');
   const [accError, setAccError] = useState<string | null>(null);
 
+  const passedRecord = acceptanceRecords.find((r) => r.acceptance_outcome === 'PASSED');
+  const isPassedDisabled = !editingAcc
+    ? !!passedRecord
+    : !!passedRecord && passedRecord.acceptance_id !== editingAcc.acceptance_id;
+
   // Invoice Modal State
   const [invDialogOpen, setInvDialogOpen] = useState(false);
   const [editingInv, setEditingInv] = useState<InvoiceRecordItem | null>(null);
@@ -99,7 +106,7 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
   // Open Create Acceptance
   const handleOpenCreateAcc = () => {
     setEditingAcc(null);
-    setAccOutcome('PASSED');
+    setAccOutcome(passedRecord ? 'FAILED' : 'PASSED');
     setAccMethod('PAPER');
     const now = new Date();
     setAccDate(now.toISOString().slice(0, 16));
@@ -143,9 +150,39 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
           recordId: editingAcc.acceptance_id,
           payload,
         });
-        const wStarted = (res as unknown as Record<string, unknown>)?.warranty_started;
-        if (wStarted && typeof wStarted === 'string') {
-          toast.success(`Đã kích hoạt bảo hành đến ${new Date(wStarted).toLocaleDateString('vi-VN')}`);
+        const wStarted = (res as Record<string, unknown>)?.warranty_started;
+        const rawCode =
+          (res as Record<string, unknown>)?.warranty_code ||
+          order.warranty?.warranty_code;
+        const wCode = rawCode ? String(rawCode) : null;
+
+        if (accOutcome === 'PASSED') {
+          if (wCode) {
+            toast.success(
+              `Đã nghiệm thu ĐẠT! Kích hoạt thẻ bảo hành điện tử: ${wCode}`,
+              {
+                description: wStarted
+                  ? `Hiệu lực đến ${new Date(String(wStarted)).toLocaleDateString('vi-VN')} và đã ghi vào Sổ Thẻ bảo hành.`
+                  : 'Đã kích hoạt và ghi vào Sổ Thẻ bảo hành điện tử.',
+                action: {
+                  label: 'Quản lý bảo hành ↗',
+                  onClick: () =>
+                    navigate(
+                      `/admin/warranties?tab=REGISTRY&search=${encodeURIComponent(wCode)}`,
+                    ),
+                },
+                duration: 10000,
+              },
+            );
+          } else {
+            toast.success(
+              'Đã nghiệm thu ĐẠT thành công!',
+              {
+                description: 'Dịch vụ trong đơn áp dụng chính sách khắc phục miễn phí trong 72 giờ.',
+                duration: 6000,
+              },
+            );
+          }
         } else {
           toast.success('Đã cập nhật biên bản nghiệm thu thành công.');
         }
@@ -154,9 +191,39 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
           id: orderId,
           payload,
         });
-        const wStarted = (res as unknown as Record<string, unknown>)?.warranty_started;
-        if (wStarted && typeof wStarted === 'string') {
-          toast.success(`Đã kích hoạt bảo hành đến ${new Date(wStarted).toLocaleDateString('vi-VN')}`);
+        const wStarted = (res as Record<string, unknown>)?.warranty_started;
+        const rawCode =
+          (res as Record<string, unknown>)?.warranty_code ||
+          order.warranty?.warranty_code;
+        const wCode = rawCode ? String(rawCode) : null;
+
+        if (accOutcome === 'PASSED') {
+          if (wCode) {
+            toast.success(
+              `Đã nghiệm thu ĐẠT! Phát hành thẻ bảo hành điện tử: ${wCode}`,
+              {
+                description: wStarted
+                  ? `Hiệu lực đến ${new Date(String(wStarted)).toLocaleDateString('vi-VN')} và đã ghi vào Sổ Thẻ bảo hành.`
+                  : 'Đã kích hoạt và ghi vào Sổ Thẻ bảo hành điện tử.',
+                action: {
+                  label: 'Quản lý bảo hành ↗',
+                  onClick: () =>
+                    navigate(
+                      `/admin/warranties?tab=REGISTRY&search=${encodeURIComponent(wCode)}`,
+                    ),
+                },
+                duration: 10000,
+              },
+            );
+          } else {
+            toast.success(
+              'Đã nghiệm thu ĐẠT thành công!',
+              {
+                description: 'Dịch vụ trong đơn áp dụng chính sách khắc phục miễn phí trong 72 giờ.',
+                duration: 6000,
+              },
+            );
+          }
         } else {
           toast.success('Đã lập biên bản nghiệm thu mới thành công.');
         }
@@ -165,7 +232,9 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
     } catch (err: unknown) {
       const parsed = parseApiError(err);
       const apiCode = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
-      if (parsed.status === 409 || apiCode === 'REQUEST_NOT_FINISHED') {
+      if (apiCode === 'ACCEPTANCE_ALREADY_PASSED') {
+        setAccError(parsed.message || 'Đơn hàng đã có biên bản nghiệm thu đạt (PASSED). Vui lòng chỉnh sửa biên bản đó.');
+      } else if (apiCode === 'REQUEST_NOT_FINISHED') {
         setAccError('Đơn hàng chưa hoàn thành sửa chữa, không thể lưu biên bản.');
       } else {
         setAccError(parsed.message || 'Lỗi khi lưu biên bản.');
@@ -507,6 +576,25 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
               </div>
             )}
 
+            {passedRecord && !editingAcc && (
+              <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 flex items-start gap-2 text-xs">
+                <AlertCircle className="size-4 shrink-0 mt-0.5 text-amber-600" />
+                <div>
+                  <span className="font-semibold">Đơn hàng đã có biên bản ĐẠT (#BB-{passedRecord.acceptance_id})</span>
+                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                    Mỗi đơn chỉ được có một biên bản ĐẠT. Bạn có thể lập biên bản KHÔNG ĐẠT (FAILED) để yêu cầu kiểm tra lại, hoặc{' '}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditAcc(passedRecord)}
+                      className="text-primary font-medium hover:underline inline cursor-pointer"
+                    >
+                      chỉnh sửa biên bản #BB-{passedRecord.acceptance_id} tại đây
+                    </button>.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-3 text-xs">
               <div className="space-y-1">
                 <Label className="text-xs font-semibold">
@@ -520,7 +608,9 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="PASSED">Đạt yêu cầu chất lượng (PASSED)</SelectItem>
+                    <SelectItem value="PASSED" disabled={isPassedDisabled}>
+                      Đạt yêu cầu chất lượng (PASSED){isPassedDisabled ? ` (Đã có #BB-${passedRecord?.acceptance_id})` : ''}
+                    </SelectItem>
                     <SelectItem value="FAILED">Không đạt yêu cầu (FAILED)</SelectItem>
                   </SelectContent>
                 </Select>

@@ -51,6 +51,7 @@ import {
   useTechnicianSpecialties,
   useUpdateUser,
   useUserDetail,
+  usersApi,
 } from '../api';
 import { updateUserSchema } from '../schemas';
 import { UpdateUserDto, UserListItem } from '../types';
@@ -521,8 +522,9 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       );
       return;
     }
-    if (showSpecialties && isSpecialtiesTouched) {
-      payload.category_ids = selectedCategoryIds;
+
+    const specialtiesChanged = showSpecialties && isSpecialtiesTouched;
+    if (specialtiesChanged) {
       hasChanges = true;
     }
 
@@ -533,7 +535,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     }
 
     try {
-      if (hasChanges) {
+      if (Object.keys(payload).length > 0 || avatarFile) {
         await updateMutation.mutateAsync({
           id: user.id,
           dto: payload,
@@ -541,7 +543,11 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
         });
       }
 
-      if (showSpecialties && isSpecialtiesTouched) {
+      if (specialtiesChanged) {
+        await usersApi.updateTechnicianSpecialties(
+          user.id,
+          selectedCategoryIds,
+        );
         await queryClient.invalidateQueries({
           queryKey: queryKeys.users.specialties(user.id),
         });

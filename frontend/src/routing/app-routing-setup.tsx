@@ -228,8 +228,22 @@ export function AppRoutingSetup() {
             <Route path="/don-hang" element={<Navigate to="/admin/orders" replace />} />
 
             {/* WARRANTY MANAGEMENT (QUẢN LÝ BẢO HÀNH) */}
-            <Route path="/admin/warranties" element={<WarrantiesPage />} />
-            <Route path="/warranties" element={<WarrantiesPage />} />
+            <Route
+              path="/admin/warranties"
+              element={
+                <RequirePermission code={PERMISSIONS.REQUEST_MANAGE}>
+                  <WarrantiesPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/warranties"
+              element={
+                <RequirePermission code={PERMISSIONS.REQUEST_MANAGE}>
+                  <WarrantiesPage />
+                </RequirePermission>
+              }
+            />
             <Route path="/bao-hanh" element={<Navigate to="/warranties" replace />} />
             <Route path="/admin/bao-hanh" element={<Navigate to="/admin/warranties" replace />} />
 
@@ -249,12 +263,7 @@ export function AppRoutingSetup() {
             <Route
               path="/admin/payments"
               element={
-                <RequirePermission
-                  anyOf={[
-                    PERMISSIONS.REQUEST_READ_ALL,
-                    PERMISSIONS.REQUEST_MANAGE,
-                  ]}
-                >
+                <RequirePermission code={PERMISSIONS.REQUEST_READ_ALL}>
                   <PaymentsPage />
                 </RequirePermission>
               }
