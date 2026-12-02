@@ -2,6 +2,11 @@ import {
   type ApiEnvelope,
 } from '@/auth/services/hrmss-contract';
 import { tokenStore } from '@/auth/services/token-store';
+import {
+  authBroadcast,
+  remainingExpiresIn,
+  withRefreshLock,
+} from '@/auth/services/auth-broadcast';
 import { queryClient } from '@/providers/query-client';
 import { queryKeys } from '@/lib/query-keys';
 import { LoginDataSchema } from '@/schemas/auth.schemas';
@@ -49,6 +54,17 @@ export const setAuthCallbacks = (callbacks: {
   }
 };
 
+/** Giới hạn limit tối đa mỗi trang của backend (pageFields maxLimit). */
+export const MAX_PAGE_LIMIT = 100;
+
+const warnLimitClamped = (url: string | undefined, requested: number) => {
+  if (import.meta.env.DEV) {
+    console.warn(
+      `[API] limit=${requested} vượt quá ${MAX_PAGE_LIMIT} cho ${url ?? ''}; đã giới hạn về ${MAX_PAGE_LIMIT}. Dùng fetchAllPages để lấy đủ dữ liệu.`,
+    );
+  }
+};
+
 // Request Interceptor: Attach in-memory access token dynamically at request time
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
@@ -59,22 +75,26 @@ apiClient.interceptors.request.use(
       delete config.headers.Authorization;
     }
 
-    // Enforce backend pagination limit constraints across all endpoints: min 10, max 100, default 10
+    // Backend giới hạn limit tối đa 100/trang. Không tự nâng limit nhỏ; khi cần
+    // nhiều hơn 100 dòng hãy dùng fetchAllPages (src/lib/fetch-all-pages.ts).
     if (
       config.params &&
       typeof config.params === 'object' &&
       'limit' in config.params
     ) {
       const lim = Number(config.params.limit);
-      if (!isNaN(lim)) {
-        config.params.limit = Math.min(Math.max(lim, 10), 100);
+      if (!isNaN(lim) && lim > MAX_PAGE_LIMIT) {
+        warnLimitClamped(config.url, lim);
+        config.params.limit = MAX_PAGE_LIMIT;
       }
     }
 
     if (config.url && config.url.includes('limit=')) {
-      config.url = config.url.replace(/([?&]limit=)(\d+)/, (_, prefix, num) => {
-        const clamped = Math.min(Math.max(Number(num), 10), 100);
-        return `${prefix}${clamped}`;
+      config.url = config.url.replace(/([?&]limit=)(\d+)/, (match, prefix, num) => {
+        const lim = Number(num);
+        if (lim <= MAX_PAGE_LIMIT) return match;
+        warnLimitClamped(config.url, lim);
+        return `${prefix}${MAX_PAGE_LIMIT}`;
       });
     }
 
@@ -84,40 +104,103 @@ apiClient.interceptors.request.use(
 );
 
 /**
- * Single-Flight Refresh Promise to prevent race conditions and token reuse
+ * Refresh bị server từ chối (cookie hết hạn / bị thu hồi / không hợp lệ).
+ * Chỉ trường hợp này mới được xoá phiên; lỗi mạng, 5xx (502 khi deploy,
+ * 503 SESSION_UNAVAILABLE) là lỗi tạm thời -> giữ phiên và thử lại sau.
  */
-let refreshingPromise: Promise<string> | null = null;
+export const isRefreshRejected = (error: unknown): boolean => {
+  if (!axios.isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return status === 400 || status === 401;
+};
 
-export const refreshTokensSingleFlight = (): Promise<string> => {
+export interface RefreshResult {
+  accessToken: string;
+  expiresIn: number | undefined;
+}
+
+const applyRefreshedToken = (result: RefreshResult) => {
+  tokenStore.setAccessToken(result.accessToken);
+  if (onRefreshSuccessCallback) {
+    onRefreshSuccessCallback(result.accessToken, result.expiresIn);
+  }
+};
+
+// Nhận token / đăng xuất từ tab khác (token chỉ giữ trong RAM của từng tab).
+authBroadcast.subscribe((message) => {
+  if (message.type === 'refreshed') {
+    // Tab đã đăng xuất (không có token) thì bỏ qua, không tự đăng nhập lại.
+    if (!tokenStore.getAccessToken()) return;
+    if (tokenStore.getAccessToken() === message.accessToken) return;
+    applyRefreshedToken({
+      accessToken: message.accessToken,
+      expiresIn: remainingExpiresIn(message),
+    });
+  } else if (message.type === 'logout') {
+    tokenStore.clear();
+    if (onAuthFailureCallback) {
+      onAuthFailureCallback();
+    }
+  }
+});
+
+const callRefreshEndpoint = async (): Promise<RefreshResult> => {
+  const response = await axios.post<ApiEnvelope<z.input<typeof LoginDataSchema>>>(
+    `${API_URL}/auth/refresh`,
+    {},
+    {
+      withCredentials: true,
+      timeout: 30000,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+    },
+  );
+  const { access_token: accessToken, expires_in: expiresIn } =
+    LoginDataSchema.parse(response.data.data);
+  return { accessToken, expiresIn };
+};
+
+/**
+ * Single-flight trong tab + Web Lock giữa các tab: chỉ một tab gọi
+ * /auth/refresh tại một thời điểm. Tab lấy được lock sau khi tab khác vừa
+ * refresh sẽ dùng lại token được broadcast thay vì refresh lần nữa.
+ */
+let refreshingPromise: Promise<RefreshResult> | null = null;
+
+export const refreshSessionSingleFlight = (): Promise<RefreshResult> => {
   if (!refreshingPromise) {
+    const requestedAt = Date.now();
     refreshingPromise = (async () => {
       try {
-        const response = await axios.post<ApiEnvelope<z.input<typeof LoginDataSchema>>>(
-          `${API_URL}/auth/refresh`,
-          {},
-          {
-            withCredentials: true,
-            headers: {
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-            },
-          },
-        );
+        const result = await withRefreshLock(async () => {
+          const shared = authBroadcast.getLastSharedToken();
+          if (shared && shared.issuedAt >= requestedAt) {
+            const expiresIn = remainingExpiresIn(shared);
+            if (expiresIn === undefined || expiresIn > 0) {
+              return { accessToken: shared.accessToken, expiresIn, reused: true };
+            }
+          }
+          const fresh = await callRefreshEndpoint();
+          authBroadcast.publishRefreshed({ ...fresh, issuedAt: Date.now() });
+          return { ...fresh, reused: false };
+        });
 
-        const { access_token: accessToken, expires_in: expiresIn } =
-          LoginDataSchema.parse(response.data.data);
-        tokenStore.setAccessToken(accessToken);
-
-        if (onRefreshSuccessCallback) {
-          onRefreshSuccessCallback(accessToken, expiresIn);
-        }
-
-        return accessToken;
+        const refreshed = {
+          accessToken: result.accessToken,
+          expiresIn: result.expiresIn,
+        };
+        applyRefreshedToken(refreshed);
+        return refreshed;
       } catch (error) {
-        tokenStore.clear();
-        if (onAuthFailureCallback) {
-          onAuthFailureCallback();
+        if (isRefreshRejected(error)) {
+          tokenStore.clear();
+          if (onAuthFailureCallback) {
+            onAuthFailureCallback();
+          }
         }
+        // Lỗi tạm thời: giữ nguyên token hiện tại, caller tự quyết định thử lại.
         throw error;
       } finally {
         refreshingPromise = null;
@@ -127,6 +210,9 @@ export const refreshTokensSingleFlight = (): Promise<string> => {
 
   return refreshingPromise;
 };
+
+export const refreshTokensSingleFlight = (): Promise<string> =>
+  refreshSessionSingleFlight().then((result) => result.accessToken);
 
 // Custom interface for request retry flag
 interface CustomRequestConfig extends InternalAxiosRequestConfig {
@@ -189,12 +275,25 @@ apiClient.interceptors.response.use(
         if (!originalRequest._retry) {
           originalRequest._retry = true;
 
+          // Token đã được thay (tab này hoặc tab khác vừa refresh) trong lúc
+          // request đang chạy: thử lại bằng token mới, không cần refresh nữa.
+          const sentAuth = originalRequest.headers?.Authorization;
+          const currentToken = tokenStore.getAccessToken();
+          if (currentToken && sentAuth !== `Bearer ${currentToken}`) {
+            originalRequest.headers.Authorization = `Bearer ${currentToken}`;
+            return apiClient(originalRequest);
+          }
+
           try {
             const newAccessToken = await refreshTokensSingleFlight();
             originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
             return apiClient(originalRequest);
           } catch (refreshErr) {
-            return Promise.reject(refreshErr);
+            // Refresh bị từ chối -> phiên đã bị xoá, trả lỗi refresh.
+            // Lỗi tạm thời (mạng/5xx) -> giữ phiên, request gốc thất bại như thường.
+            return Promise.reject(
+              isRefreshRejected(refreshErr) ? refreshErr : error,
+            );
           }
         }
       }

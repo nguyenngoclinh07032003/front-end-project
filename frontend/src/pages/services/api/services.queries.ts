@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { fetchAllPages } from '@/lib/fetch-all-pages';
 import {
   servicesApi,
   type CategoryListFilterParams,
@@ -128,6 +129,23 @@ export function useServiceCategoryOptionsQuery(enabled = true) {
 }
 
 /**
+ * Toàn bộ dịch vụ (mọi trang) cho dropdown / tra cứu bảo hành — không bị cắt ở 100 dòng.
+ */
+export function useAllServicesQuery(
+  params: Omit<ServiceListFilterParams, 'page' | 'limit'> = {},
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.services.list({ ...params, scope: 'all-pages' }),
+    queryFn: async ({ signal }) => servicesApi.allServices(params, signal),
+    staleTime: 60_000,
+    enabled,
+    retry: false,
+    meta: { handleErrorLocally: true },
+  });
+}
+
+/**
  * Danh sách toàn bộ danh mục hoạt động cho dropdown (GET /service-categories?limit=100)
  */
 export function useActiveCategoriesQuery(enabled = true) {
@@ -164,9 +182,16 @@ export function useServiceCategoriesQuery(
  */
 export function useServiceCategories(enabled = true) {
   return useQuery({
-    queryKey: queryKeys.serviceCategories.list({ limit: 100 }),
-    queryFn: ({ signal }) => servicesApi.categories({ limit: 100 }, signal),
-    select: (data) => data.items,
+    queryKey: queryKeys.serviceCategories.list({ scope: 'all-pages' }),
+    // Duyệt mọi trang (backend giới hạn 100 dòng/trang)
+    queryFn: ({ signal }) =>
+      fetchAllPages(
+        async (page, limit) => {
+          const result = await servicesApi.categories({ page, limit }, signal);
+          return { items: result.items, totalPages: result.pagination.totalPages };
+        },
+        { signal },
+      ),
     enabled,
     staleTime: 60_000,
     retry: false,

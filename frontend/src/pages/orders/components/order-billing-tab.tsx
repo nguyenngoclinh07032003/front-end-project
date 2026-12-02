@@ -11,13 +11,13 @@ import {
   PhoneCall,
   Plus,
   Calendar,
-  Trash2,
   CalendarClock,
   RefreshCw,
   Loader2,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
+import { PERMISSIONS } from '@/config/permissions';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { Badge } from '@/components/ui/badge';
@@ -29,14 +29,17 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatVnd } from './orders-table';
 import { useOfficeOrderBill, useCheckPayos } from '../api/orders.queries';
 import type { OfficeRequestItem } from '../types/order.types';
+import {
+  useReceivableDetail,
+  useRecordFollowUp,
+} from '@/pages/receivables/api/receivables.queries';
+import type { FollowUpDetailItem } from '@/pages/receivables/types/receivable.types';
 
-interface ReceivableFollowUpItem {
-  id: string;
-  createdAt: string;
-  author: string;
-  note: string;
-  promiseDate?: string;
-}
+/** 'YYYY-MM-DD' -> 'DD/MM/YYYY' (không qua Date để tránh lệch múi giờ). */
+const formatYmd = (ymd: string) => {
+  const [y, m, d] = ymd.slice(0, 10).split('-');
+  return y && m && d ? `${d}/${m}/${y}` : ymd;
+};
 
 interface OrderBillingTabProps {
   order: OfficeRequestItem;
@@ -44,68 +47,62 @@ interface OrderBillingTabProps {
 }
 
 export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) {
-  const { user } = useAuth();
+  const { can } = useAuth();
+  const canManageReceivable = can(PERMISSIONS.REQUEST_MANAGE);
   const { data: billData, isLoading, isError, refetch } = useOfficeOrderBill(
     order.request_id,
   );
   const checkPayosMutation = useCheckPayos();
   const [copiedRef, setCopiedRef] = useState<string | null>(null);
 
-  // Follow-up state
-  const storageKey = `hrmss_receivable_followup_${order.request_id}`;
-  const [followUpLogs, setFollowUpLogs] = useState<ReceivableFollowUpItem[]>([]);
+  // Nhật ký nhắc nợ lưu trên server: GET /office/receivables/:requestId (follow_ups)
+  const {
+    data: receivableData,
+    isLoading: isLoadingFollowUps,
+    isError: isFollowUpsError,
+    error: followUpsError,
+    refetch: refetchFollowUps,
+  } = useReceivableDetail(order.request_id);
+  const recordFollowUpMutation = useRecordFollowUp();
+  const followUpLogs: FollowUpDetailItem[] = receivableData?.follow_ups ?? [];
+
   const [isAddingFollowUp, setIsAddingFollowUp] = useState(false);
-  const [followUpNote, setFollowUpNote] = useState('');
+  const [followUpOutcome, setFollowUpOutcome] = useState('');
+  const [followUpCommitment, setFollowUpCommitment] = useState('');
   const [followUpPromiseDate, setFollowUpPromiseDate] = useState('');
+  const [followUpError, setFollowUpError] = useState('');
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        setFollowUpLogs(JSON.parse(saved) as ReceivableFollowUpItem[]);
-      }
-    } catch {
-      // ignore JSON parse error
-    }
-  }, [storageKey]);
-
-  const handleSaveFollowUp = () => {
-    if (!followUpNote.trim()) {
-      toast.error('Vui lòng nhập nội dung đôn đốc nợ');
-      return;
-    }
-
-    const newItem: ReceivableFollowUpItem = {
-      id: Date.now().toString(),
-      createdAt: new Date().toISOString(),
-      author: user?.fullname || user?.username || 'Quản lý',
-      note: followUpNote.trim(),
-      promiseDate: followUpPromiseDate || undefined,
-    };
-
-    const nextLogs = [newItem, ...followUpLogs];
-    setFollowUpLogs(nextLogs);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(nextLogs));
-    } catch {
-      // ignore
-    }
-
-    toast.success('Đã lưu ghi nhận đôn đốc thu hồi công nợ!');
-    setFollowUpNote('');
+  const resetFollowUpForm = () => {
+    setFollowUpOutcome('');
+    setFollowUpCommitment('');
     setFollowUpPromiseDate('');
-    setIsAddingFollowUp(false);
+    setFollowUpError('');
   };
 
-  const handleDeleteFollowUp = (id: string) => {
-    const nextLogs = followUpLogs.filter((item) => item.id !== id);
-    setFollowUpLogs(nextLogs);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(nextLogs));
-    } catch {
-      // ignore
+  // POST /office/receivables/:requestId/follow-ups (cần quyền request.manage)
+  const handleSaveFollowUp = async () => {
+    const outcome = followUpOutcome.trim();
+    if (!outcome) {
+      setFollowUpError('Vui lòng nhập kết quả liên hệ / đôn đốc nợ.');
+      return;
     }
-    toast.success('Đã xóa ghi nhận đôn đốc.');
+    setFollowUpError('');
+    try {
+      await recordFollowUpMutation.mutateAsync({
+        id: order.request_id,
+        payload: {
+          collection_outcome: outcome,
+          payment_commitment: followUpCommitment.trim() || undefined,
+          promised_payment_date: followUpPromiseDate || undefined,
+        },
+      });
+      toast.success('Đã lưu ghi nhận đôn đốc thu hồi công nợ!');
+      resetFollowUpForm();
+      setIsAddingFollowUp(false);
+    } catch (err) {
+      const apiErr = parseApiError(err);
+      setFollowUpError(apiErr.message || 'Không lưu được nhật ký đôn đốc.');
+    }
   };
 
   const handleCopy = (text: string) => {
@@ -497,14 +494,14 @@ export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) 
         </div>
       </div>
 
-      {/* 5. Receivable Follow-up Log (Đôn đốc thu nợ & Hẹn thanh toán) */}
+      {/* 5. Receivable Follow-up Log (Đôn đốc thu nợ & Hẹn thanh toán) — lưu trên server */}
       <div className="space-y-3 pt-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 font-semibold text-foreground text-xs">
             <PhoneCall className="size-3.5 text-primary" />
             <span>Tiến độ & Nhật ký Đôn đốc Thu nợ ({followUpLogs.length})</span>
           </div>
-          {!isAddingFollowUp && (
+          {canManageReceivable && !isAddingFollowUp && (
             <Button
               variant="outline"
               size="sm"
@@ -518,7 +515,7 @@ export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) 
         </div>
 
         {/* Form add follow-up */}
-        {isAddingFollowUp && (
+        {canManageReceivable && isAddingFollowUp && (
           <div className="p-3.5 rounded-xl border border-primary/30 bg-primary/5 space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-xs text-foreground flex items-center gap-1.5">
@@ -528,7 +525,11 @@ export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) 
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setIsAddingFollowUp(false)}
+                onClick={() => {
+                  resetFollowUpForm();
+                  setIsAddingFollowUp(false);
+                }}
+                disabled={recordFollowUpMutation.isPending}
                 className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
               >
                 Hủy
@@ -537,12 +538,24 @@ export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) 
 
             <div className="space-y-2">
               <div className="space-y-1">
-                <Label className="text-[11px]">Nội dung cuộc gọi / liên hệ *</Label>
+                <Label className="text-[11px]">Kết quả liên hệ *</Label>
                 <Textarea
                   placeholder="Ví dụ: Đã gọi khách nhắc nợ, khách hẹn thanh toán chuyển khoản trước 17h ngày mai..."
-                  value={followUpNote}
-                  onChange={(e) => setFollowUpNote(e.target.value)}
+                  value={followUpOutcome}
+                  onChange={(e) => setFollowUpOutcome(e.target.value)}
+                  maxLength={500}
                   className="text-xs min-h-[60px] bg-background"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">Cam kết thanh toán của khách (Nếu có)</Label>
+                <Textarea
+                  placeholder="Ví dụ: Khách cam kết trả đủ số còn lại bằng chuyển khoản."
+                  value={followUpCommitment}
+                  onChange={(e) => setFollowUpCommitment(e.target.value)}
+                  maxLength={1000}
+                  className="text-xs min-h-[44px] bg-background"
                 />
               </div>
 
@@ -559,20 +572,52 @@ export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) 
                 <div className="flex items-end">
                   <Button
                     size="sm"
-                    onClick={handleSaveFollowUp}
-                    className="h-8 text-xs w-full bg-primary text-primary-foreground font-medium"
+                    onClick={() => void handleSaveFollowUp()}
+                    disabled={recordFollowUpMutation.isPending}
+                    className="h-8 text-xs w-full bg-primary text-primary-foreground font-medium gap-1"
                   >
+                    {recordFollowUpMutation.isPending && (
+                      <Loader2 className="size-3 animate-spin" />
+                    )}
                     Lưu nhật ký đôn đốc
                   </Button>
                 </div>
               </div>
+
+              {followUpError && (
+                <p className="text-[11px] text-destructive flex items-center gap-1">
+                  <AlertCircle className="size-3 shrink-0" />
+                  {followUpError}
+                </p>
+              )}
             </div>
           </div>
         )}
 
         {/* Log list */}
         <div className="rounded-xl border border-border/80 overflow-hidden bg-card">
-          {followUpLogs.length === 0 ? (
+          {isLoadingFollowUps ? (
+            <div className="p-3 space-y-2">
+              <Skeleton className="h-10 w-full rounded-lg" />
+              <Skeleton className="h-10 w-full rounded-lg" />
+            </div>
+          ) : isFollowUpsError ? (
+            <div className="p-6 text-center space-y-2">
+              <AlertCircle className="size-5 mx-auto text-destructive/70" />
+              <p className="text-xs text-muted-foreground">
+                Không tải được nhật ký đôn đốc thu nợ.
+                {followUpsError ? ` ${parseApiError(followUpsError).message}` : ''}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void refetchFollowUps()}
+                className="text-xs h-7"
+              >
+                Thử lại
+              </Button>
+            </div>
+          ) : followUpLogs.length === 0 ? (
             <div className="p-6 text-center text-muted-foreground space-y-1">
               <Calendar className="size-5 mx-auto text-muted-foreground/40" />
               <p className="text-xs">Chưa có lịch sử đôn đốc thu nợ nào cho đơn hàng này.</p>
@@ -583,30 +628,34 @@ export function OrderBillingTab({ order, onOpenPayment }: OrderBillingTabProps) 
           ) : (
             <div className="divide-y divide-border/60">
               {followUpLogs.map((log) => (
-                <div key={log.id} className="p-3 hover:bg-muted/20 flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-foreground text-xs">{log.author}</span>
-                      <span className="text-[11px] text-muted-foreground font-mono">
-                        {new Date(log.createdAt).toLocaleString('vi-VN')}
-                      </span>
-                      {log.promiseDate && (
-                        <Badge variant="outline" className="text-[10px] bg-sky-500/10 text-sky-600 border-sky-500/30">
-                          Hẹn trả: {new Date(log.promiseDate).toLocaleDateString('vi-VN')}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-foreground/90 whitespace-pre-wrap">{log.note}</p>
+                <div key={log.follow_up_id} className="p-3 hover:bg-muted/20 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-foreground text-xs">
+                      {log.recorded_by_name ||
+                        (log.recorded_by ? `#${log.recorded_by}` : '—')}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground font-mono">
+                      {new Date(log.follow_up_at).toLocaleString('vi-VN')}
+                    </span>
+                    {log.promised_payment_date && (
+                      <Badge variant="outline" className="text-[10px] bg-sky-500/10 text-sky-600 border-sky-500/30">
+                        Hẹn trả: {formatYmd(log.promised_payment_date)}
+                      </Badge>
+                    )}
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleDeleteFollowUp(log.id)}
-                    className="size-6 text-muted-foreground hover:text-destructive shrink-0"
-                    title="Xóa ghi nhận"
-                  >
-                    <Trash2 className="size-3" />
-                  </Button>
+                  <p className="text-xs text-foreground/90 whitespace-pre-wrap">
+                    {log.collection_outcome}
+                  </p>
+                  {log.payment_commitment && (
+                    <p className="text-[11px] text-muted-foreground whitespace-pre-wrap">
+                      Cam kết: {log.payment_commitment}
+                    </p>
+                  )}
+                  {log.notes && (
+                    <p className="text-[11px] text-muted-foreground whitespace-pre-wrap">
+                      Ghi chú: {log.notes}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

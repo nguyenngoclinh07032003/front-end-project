@@ -17,9 +17,27 @@ import {
 import { authService } from '@/auth/services/auth-service';
 import { tokenStore } from '@/auth/services/token-store';
 import { hasCustomerRole } from '@/auth/lib/helpers';
-import { apiClient, setAuthCallbacks } from '@/lib/axios.config';
+import { authBroadcast } from '@/auth/services/auth-broadcast';
+import {
+  apiClient,
+  isRefreshRejected,
+  setAuthCallbacks,
+} from '@/lib/axios.config';
 import { queryClient } from '@/providers/query-client';
 import { socketService } from '@/services/socket.service';
+
+/** Thời gian chờ giữa các lần thử refresh lại khi lỗi tạm thời (mạng, 5xx). */
+const REFRESH_RETRY_DELAYS_MS = [5_000, 15_000, 30_000];
+/** Số lần thử lại khôi phục phiên khi khởi động trước khi về trang đăng nhập. */
+const VERIFY_MAX_RETRIES = 3;
+
+const retryDelay = (attempt: number) =>
+  REFRESH_RETRY_DELAYS_MS[
+    Math.min(attempt, REFRESH_RETRY_DELAYS_MS.length - 1)
+  ];
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
@@ -61,24 +79,46 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [clearSession]);
 
-  // Helper to schedule silent refresh
-  const scheduleRefresh = useCallback((expiresIn: number | undefined) => {
-    if (
-      expiresIn === undefined ||
-      !Number.isFinite(expiresIn) ||
-      expiresIn <= 60
-    )
-      return;
-    tokenStore.scheduleSilentRefresh(expiresIn, async () => {
+  // Silent refresh: chỉ xoá phiên khi refresh bị từ chối (400/401).
+  // Lỗi mạng / 5xx (502 khi deploy, 503 SESSION_UNAVAILABLE) -> giữ phiên,
+  // thử lại với backoff 5s, 15s, 30s (tối đa 30s).
+  const runSilentRefresh = useCallback(
+    async (attempt: number): Promise<void> => {
       try {
-        const response = await authService.refresh();
-        scheduleRefresh(response.expiresIn);
+        // onRefreshSuccess (axios.config) tự lên lịch lần refresh kế tiếp.
+        await authService.refresh();
       } catch (error) {
-        console.warn('Scheduled silent refresh failed:', error);
-        clearSession();
+        if (isRefreshRejected(error)) {
+          console.warn('Scheduled silent refresh rejected:', error);
+          clearSession();
+          return;
+        }
+        if (!tokenStore.getAccessToken()) return;
+        const delay = retryDelay(attempt);
+        console.warn(
+          `Scheduled silent refresh failed, retrying in ${delay / 1000}s:`,
+          error,
+        );
+        tokenStore.scheduleRefreshRetry(delay, () =>
+          runSilentRefresh(attempt + 1),
+        );
       }
-    });
-  }, [clearSession]);
+    },
+    [clearSession],
+  );
+
+  const scheduleRefresh = useCallback(
+    (expiresIn: number | undefined) => {
+      if (expiresIn === undefined || !Number.isFinite(expiresIn)) return;
+      if (expiresIn <= 60) {
+        // Token sắp hết hạn (vd. nhận từ tab khác): refresh ngay.
+        tokenStore.scheduleRefreshRetry(0, () => runSilentRefresh(0));
+        return;
+      }
+      tokenStore.scheduleSilentRefresh(expiresIn, () => runSilentRefresh(0));
+    },
+    [runSilentRefresh],
+  );
 
   // Sync user and profile details from backend
   const syncSession = useCallback(async () => {
@@ -131,11 +171,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
   // Initialize app: Restore session via POST /auth/refresh on reload / startup
   const verify = useCallback(async () => {
     try {
-      const refreshRes = await authService.refresh();
-      scheduleRefresh(refreshRes.expiresIn);
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const refreshRes = await authService.refresh();
+          scheduleRefresh(refreshRes.expiresIn);
+          break;
+        } catch (error) {
+          // 400/401: chưa đăng nhập / cookie không hợp lệ -> về đăng nhập.
+          // Lỗi tạm thời: thử lại vài lần trước khi bỏ cuộc.
+          if (isRefreshRejected(error) || attempt >= VERIFY_MAX_RETRIES) {
+            throw error;
+          }
+          await wait(retryDelay(attempt));
+        }
+      }
       await syncSession();
     } catch {
-      // 401: Unauthenticated -> clear in-memory state
       clearSession();
     } finally {
       setLoading(false);
@@ -269,6 +320,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       await authService.logout();
     } finally {
       clearSession();
+      // Báo các tab khác: cookie refresh đã bị thu hồi.
+      authBroadcast.publishLogout();
     }
   };
 
@@ -290,6 +343,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await authService.changePassword({ currentPassword, newPassword });
     // Backend revokes all sessions and clears the refresh cookie on success.
     clearSession();
+    authBroadcast.publishLogout();
   };
 
   const refreshSession = async () => {

@@ -61,7 +61,7 @@ import {
   useAcceptanceRecords,
   useRemoveSupportTechnicianMutation,
 } from '../api/orders.queries';
-import { useServicesQuery } from '../../services/api/services.queries';
+import { useAllServicesQuery } from '../../services/api/services.queries';
 import { calculateOrderWarranty } from '../utils/warranty.utils';
 import { formatVnd } from './orders-table';
 import { OrderBillingTab } from './order-billing-tab';
@@ -263,7 +263,7 @@ export function OrderDetailDialog({
   const { data: acceptanceRecords } = useAcceptanceRecords(
     open && orderId ? orderId : null,
   );
-  const { data: servicesData } = useServicesQuery({ limit: 200 });
+  const { data: servicesData } = useAllServicesQuery({}, open);
 
   const serviceWarrantyMaps = useMemo(() => {
     const byId = new Map<number, number>();

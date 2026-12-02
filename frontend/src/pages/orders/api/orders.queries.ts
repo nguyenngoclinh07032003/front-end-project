@@ -107,6 +107,20 @@ export function useTechnicianCandidates(
   });
 }
 
+/** Lịch sử phân công thợ của một đơn (chỉ văn phòng): GET /office/requests/:id/assignments. */
+export function useRequestAssignments(
+  id: number | string | null | undefined,
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: officeOrderQueryKeys.assignments(id || ''),
+    queryFn: ({ signal }) => officeOrdersApi.assignments(id!, signal),
+    enabled: Boolean(id) && (options?.enabled ?? true),
+    staleTime: 15_000,
+    retry: 1,
+  });
+}
+
 export function useReceiptImage(
   attachmentId: number | string | null | undefined,
   enabled = true,
@@ -133,8 +147,9 @@ export function useAssignOrderTechnician() {
       id: number | string;
       technicianId: number | string;
     }) => officeOrdersApi.assign(id, technicianId),
-    onSuccess: async () => {
+    onSuccess: async (_, { id }) => {
       await Promise.all([
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.assignments(id) }),
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
         qc.invalidateQueries({ queryKey: ['office', 'warranties'] }),
@@ -513,6 +528,7 @@ export function useAssignTeamMutation() {
     }) => officeOrdersApi.assignTeam(id, payload),
     onSuccess: async (_, { id }) => {
       await Promise.all([
+        qc.invalidateQueries({ queryKey: officeOrderQueryKeys.assignments(id) }),
         qc.invalidateQueries({ queryKey: officeOrderQueryKeys.detail(id) }),
         qc.invalidateQueries({ queryKey: officeOrderQueryKeys.all }),
         qc.invalidateQueries({ queryKey: ['dispatch'] }),

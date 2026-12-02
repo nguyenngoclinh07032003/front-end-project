@@ -1,4 +1,5 @@
 import { apiClient, hrmss } from '@/lib/axios.config';
+import { fetchAllPages } from '@/lib/fetch-all-pages';
 import { toBody } from '@/lib/media';
 import {
   AdminServiceDetail,
@@ -98,6 +99,27 @@ export const servicesApi = {
       signal,
     });
     return AdminServiceListSchema.parse(raw);
+  },
+
+  /**
+   * Toàn bộ dịch vụ (GET /services, duyệt mọi trang 100 dòng) cho dropdown / bảng tra cứu.
+   */
+  allServices: async (
+    params: Omit<ServiceListFilterParams, 'page' | 'limit'> = {},
+    signal?: AbortSignal,
+  ): Promise<AdminServiceList> => {
+    const items = await fetchAllPages(
+      async (page, limit) => {
+        const result = await servicesApi.adminList({ ...params, page, limit }, signal);
+        return { items: result.items, totalPages: result.pagination.totalPages };
+      },
+      { signal },
+    );
+    // items đã được parse ở adminList; không parse lại.
+    return {
+      items,
+      pagination: { page: 1, limit: items.length || 1, total: items.length, totalPages: 1 },
+    };
   },
 
   /**
@@ -224,15 +246,20 @@ export const servicesApi = {
   },
 
   /**
-   * Lấy toàn bộ danh mục hoạt động cho dropdown (GET /service-categories?limit=100)
+   * Lấy toàn bộ danh mục hoạt động cho dropdown (GET /service-categories, duyệt mọi trang 100 dòng)
    */
-  activeCategoryOptions: async (signal?: AbortSignal) => {
-    const raw = await hrmss.get<unknown>('/service-categories', {
-      params: { limit: 100, is_active: true },
-      signal,
-    });
-    return CategoryListSchema.parse(raw).items;
-  },
+  activeCategoryOptions: async (signal?: AbortSignal) =>
+    fetchAllPages(
+      async (page, limit) => {
+        const raw = await hrmss.get<unknown>('/service-categories', {
+          params: { page, limit, is_active: true },
+          signal,
+        });
+        const parsed = CategoryListSchema.parse(raw);
+        return { items: parsed.items, totalPages: parsed.pagination.totalPages };
+      },
+      { signal },
+    ),
 
   /**
    * Chi tiết loại dịch vụ (GET /service-categories/:id)

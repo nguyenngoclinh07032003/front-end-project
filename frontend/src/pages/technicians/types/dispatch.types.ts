@@ -102,24 +102,22 @@ export interface ScheduleConflict {
   conflictingAppointmentCode?: string;
 }
 
+/** Một dòng lịch sử điều phối, dựng từ timeline (request_status_history) của chi tiết đơn. */
+/** Một lượt phân công thợ (GET /office/requests/:id/assignments). */
 export interface DispatchLog {
   id: string;
-  appointmentId: string;
-  requestCode: string;
-  action: 'ASSIGN' | 'REASSIGN' | 'UNASSIGN';
-  performedBy: string;
-  timestamp: string;
-  previousTechnicianId?: string | null;
-  previousTechnicianName?: string | null;
-  assignedTechnicianId: string;
-  assignedTechnicianName: string;
-  reason?: string;
-  notification?: {
-    channel: string;
-    sentAt: string;
-    status: NotificationStatus;
-    recipientPhone?: string;
-  };
+  visitNumber: number | null;
+  assignedAt: string;
+  technicianName: string;
+  employeeCode: string;
+  role: 'LEAD' | 'SUPPORT';
+  status: string;
+  source: string;
+  /** null = hệ thống tự gán */
+  assignedByName: string | null;
+  endedAt: string | null;
+  endReason: string | null;
+  officeNote: string | null;
 }
 
 export interface DispatchFilterState {

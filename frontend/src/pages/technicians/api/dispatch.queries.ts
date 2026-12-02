@@ -110,11 +110,19 @@ export function useAppointments(options?: { enabled?: boolean }) {
   });
 }
 
-export function useDispatchLogs() {
+/**
+ * Lịch sử điều phối của một đơn (GET /office/requests/:id/assignments).
+ * Key nằm dưới officeOrders.assignments(id) nên mọi mutation gán / đổi thợ invalidate được.
+ */
+export function useDispatchLogs(
+  requestId: string | null | undefined,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
-    queryKey: dispatchQueryKeys.logs(),
-    queryFn: () => dispatchService.getLogs(),
-    staleTime: 60_000,
+    queryKey: [...queryKeys.officeOrders.assignments(requestId ?? ''), 'dispatch-logs'] as const,
+    queryFn: ({ signal }) => dispatchService.getLogs(String(requestId), signal),
+    enabled: Boolean(requestId) && (options?.enabled ?? true),
+    staleTime: 15_000,
   });
 }
 
@@ -122,8 +130,9 @@ export function useAssignTechnicianMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: dispatchService.assignTechnician,
-    onSuccess: async () => {
+    onSuccess: async (_, { appointmentId }) => {
       await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.assignments(appointmentId) }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
       ]);
@@ -135,8 +144,9 @@ export function useReassignTechnicianMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: dispatchService.reassignTechnician,
-    onSuccess: async () => {
+    onSuccess: async (_, { appointmentId }) => {
       await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.officeOrders.assignments(appointmentId) }),
         qc.invalidateQueries({ queryKey: queryKeys.dispatch.all }),
         qc.invalidateQueries({ queryKey: queryKeys.officeOrders.all }),
       ]);

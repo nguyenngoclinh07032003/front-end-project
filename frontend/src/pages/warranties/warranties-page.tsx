@@ -61,7 +61,7 @@ import { OrderDetailDialog } from '../orders/components/order-detail-dialog';
 import { ReworkDialog } from '../orders/components/rework-dialog';
 import { WarrantyDetailSheet } from './components/warranty-detail-sheet';
 import { calculateOrderWarranty } from '../orders/utils/warranty.utils';
-import { useServicesQuery } from '../services/api/services.queries';
+import { useAllServicesQuery } from '../services/api/services.queries';
 import type { EWarrantyInfo, OfficeRequestItem, MaterialWarrantyItem } from '../orders/types/order.types';
 
 function getOrderMaterialWarranties(order: OfficeRequestItem): MaterialWarrantyItem[] {
@@ -134,7 +134,7 @@ export function WarrantiesPage() {
     refetch: refetchWarranties,
   } = useOfficeWarranties();
 
-  const { data: servicesData } = useServicesQuery({ limit: 200 });
+  const { data: servicesData } = useAllServicesQuery();
 
   const serviceWarrantyMaps = useMemo(() => {
     const byId = new Map<number, number>();

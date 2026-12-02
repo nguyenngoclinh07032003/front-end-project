@@ -28,6 +28,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { UserListItem } from '../types';
 import { resetPasswordSchema } from '../schemas';
 import { useResetUserPassword } from '../api';
+import { generateSecurePassword as generateStrongPassword } from '@/lib/secure-password';
 
 interface Props {
   user: UserListItem | null;
@@ -35,29 +36,6 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
   isSelf?: boolean;
-}
-
-function generateStrongPassword(): string {
-  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const lower = 'abcdefghijkmnopqrstuvwxyz';
-  const digits = '23456789';
-  const symbols = '!@#$%^&*()_+-=';
-  const all = upper + lower + digits + symbols;
-
-  let pwd = '';
-  pwd += upper[Math.floor(Math.random() * upper.length)];
-  pwd += lower[Math.floor(Math.random() * lower.length)];
-  pwd += digits[Math.floor(Math.random() * digits.length)];
-  pwd += symbols[Math.floor(Math.random() * symbols.length)];
-
-  for (let i = 4; i < 14; i++) {
-    pwd += all[Math.floor(Math.random() * all.length)];
-  }
-
-  return pwd
-    .split('')
-    .sort(() => 0.5 - Math.random())
-    .join('');
 }
 
 export function UserResetPasswordDialog({

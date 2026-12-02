@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import {
   ArrowRightLeft,
   Check,
+  History,
   Loader2,
   MapPin,
+  RotateCcw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -27,12 +29,47 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import {
   Appointment,
+  DispatchLog,
   Technician,
 } from '../types/dispatch.types';
 import { CategoryIcon } from '@/pages/services/category-icon';
 import { checkScheduleConflict } from '../utils/conflict-detector';
 import { ConflictWarningBadge } from './conflict-warning-badge';
 import { parseApiError } from '@/lib/api-error';
+import { useDispatchLogs } from '../api/dispatch.queries';
+
+const LOG_ROLE_LABELS: Record<DispatchLog['role'], string> = {
+  LEAD: 'Thợ chính',
+  SUPPORT: 'Thợ phụ',
+};
+
+const LOG_STATUS_META: Record<string, { label: string; className: string }> = {
+  ACTIVE: {
+    label: 'Đang phụ trách',
+    className: 'border-emerald-500/30 text-emerald-600 bg-emerald-500/10',
+  },
+  ENDED: {
+    label: 'Đã kết thúc',
+    className: 'border-border text-muted-foreground bg-muted/40',
+  },
+  CANCELLED: {
+    label: 'Đã hủy',
+    className: 'border-destructive/30 text-destructive bg-destructive/5',
+  },
+};
+
+const formatLogTime = (value: string | null) => {
+  if (!value) return '—';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleString('vi-VN');
+};
+
+/** Người gán: null hoặc nguồn SYSTEM = "Hệ thống"; SELF_ACCEPT = thợ tự nhận. */
+const assignedByLabel = (log: DispatchLog) => {
+  if (log.source === 'SYSTEM' || !log.assignedByName) return 'Hệ thống';
+  if (log.source === 'SELF_ACCEPT') return `${log.assignedByName} (tự nhận)`;
+  return log.assignedByName;
+};
 
 interface ReassignDialogProps {
   open: boolean;
@@ -86,6 +123,15 @@ export function ReassignDialog({
       })
       .sort((a, b) => (a.hasError ? 1 : 0) - (b.hasError ? 1 : 0));
   }, [technicians, appointment, allAppointments]);
+
+  // Lịch sử điều phối lấy từ server (GET /office/requests/:id/assignments), không lưu ở trình duyệt.
+  const {
+    data: dispatchLogs = [],
+    isLoading: isLoadingLogs,
+    isError: isLogsError,
+    isFetching: isFetchingLogs,
+    refetch: refetchLogs,
+  } = useDispatchLogs(appointment?.id, { enabled: open });
 
   if (!appointment) return null;
 
@@ -187,6 +233,108 @@ export function ReassignDialog({
             </Badge>
           </div>
 
+          {/* Dispatch history from server */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold flex items-center gap-1.5">
+              <History className="size-3.5 text-muted-foreground" />
+              Lịch sử điều phối
+            </Label>
+            {isLoadingLogs ? (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="size-3.5 animate-spin" />
+                Đang tải lịch sử...
+              </div>
+            ) : isLogsError ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs">
+                <span className="text-destructive">
+                  Không tải được lịch sử điều phối.
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1.5 text-xs"
+                  onClick={() => void refetchLogs()}
+                  disabled={isFetchingLogs}
+                >
+                  {isFetchingLogs ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <RotateCcw className="size-3" />
+                  )}
+                  Thử lại
+                </Button>
+              </div>
+            ) : dispatchLogs.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Chưa có lịch sử điều phối.
+              </p>
+            ) : (
+              <ul className="rounded-lg border border-border/70 divide-y divide-border/60 max-h-[200px] overflow-y-auto text-xs">
+                {dispatchLogs.map((log) => {
+                  const statusMeta = LOG_STATUS_META[log.status];
+                  return (
+                    <li key={log.id} className="p-2 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-semibold text-foreground truncate">
+                            {log.technicianName}
+                          </span>
+                          {log.employeeCode && (
+                            <span className="text-[11px] text-muted-foreground font-mono shrink-0">
+                              ({log.employeeCode})
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-muted-foreground font-mono shrink-0">
+                          {formatLogTime(log.assignedAt)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] py-0 px-1.5 font-medium ${
+                            log.role === 'LEAD'
+                              ? 'border-primary/30 text-primary bg-primary/5'
+                              : ''
+                          }`}
+                        >
+                          {LOG_ROLE_LABELS[log.role]}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] py-0 px-1.5 font-medium ${statusMeta?.className ?? ''}`}
+                        >
+                          {statusMeta?.label ?? (log.status || '—')}
+                        </Badge>
+                        {log.visitNumber != null && log.visitNumber > 1 && (
+                          <span className="text-[11px] text-muted-foreground">
+                            Lượt {log.visitNumber}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Người gán:{' '}
+                        <span className="text-foreground">{assignedByLabel(log)}</span>
+                      </p>
+                      {(log.endedAt || log.endReason) && (
+                        <p className="text-[11px] text-muted-foreground">
+                          Kết thúc: {log.endedAt ? formatLogTime(log.endedAt) : '—'}
+                          {log.endReason ? ` • ${log.endReason}` : ''}
+                        </p>
+                      )}
+                      {log.officeNote && (
+                        <p className="text-[11px] text-foreground">
+                          <span className="text-muted-foreground">Lý do:</span> {log.officeNote}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
           {/* Reason Selection */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">
@@ -210,6 +358,7 @@ export function ReassignDialog({
                 placeholder="Nhập chi tiết lý do chuyển đổi..."
                 value={customReason}
                 onChange={(e) => setCustomReason(e.target.value)}
+                maxLength={500}
                 className="text-xs min-h-[60px] mt-2"
               />
             )}

@@ -1,11 +1,16 @@
 import { notifyAssignment } from './dispatch-notifications';
 import axios from 'axios';
 import { hrmss } from '@/lib/axios.config';
-import { StaffListSchema } from '@/schemas/resource.schemas';
+import { z } from 'zod';
+import { StaffListItemSchema } from '@/schemas/resource.schemas';
+import { fetchAllPages, fetchAllUsers } from '@/lib/fetch-all-pages';
 import { officeOrdersApi } from '@/pages/orders/api/orders.api';
 import { getOrderTechnicianInfo } from '@/pages/orders/utils/order-technician.utils';
 import { servicesApi } from '@/pages/services/api/services.api';
-import type { OfficeRequestItem } from '@/pages/orders/types/order.types';
+import type {
+  OfficeRequestItem,
+  RequestAssignmentItem,
+} from '@/pages/orders/types/order.types';
 import { isTechnicianRoleName } from '@/pages/users/components/user-create-dialog';
 import { findMatchingCategory } from '@/pages/users/utils/specialty-category-mapper';
 import type { CategoryListItem } from '@/schemas/service-category.schemas';
@@ -22,26 +27,24 @@ import {
   Technician,
 } from '../types/dispatch.types';
 
-const STORAGE_KEYS = {
-  LOGS: 'hrmss_dispatch_logs_v1',
-};
+const StaffItemsSchema = z.array(StaffListItemSchema);
 
-function getFromStorage<T>(key: string, defaultVal: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return defaultVal;
-    return JSON.parse(raw);
-  } catch {
-    return defaultVal;
-  }
-}
-
-function saveToStorage<T>(key: string, val: T): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(val));
-  } catch (err) {
-    console.warn('Failed to save to localStorage', err);
-  }
+/** Lịch sử điều phối dựng từ GET /office/requests/:id/assignments (chỉ văn phòng). */
+function toDispatchLog(item: RequestAssignmentItem): DispatchLog {
+  return {
+    id: String(item.assignment_id),
+    visitNumber: item.visit_number ?? null,
+    assignedAt: item.assigned_at || '',
+    technicianName: item.technician_name || `KTV #${item.technician_id}`,
+    employeeCode: item.employee_code || '',
+    role: item.assignment_role === 'SUPPORT' ? 'SUPPORT' : 'LEAD',
+    status: item.assignment_status || '',
+    source: item.assignment_source || '',
+    assignedByName: item.assigned_by_name ?? null,
+    endedAt: item.ended_at ?? null,
+    endReason: item.end_reason ?? null,
+    officeNote: item.office_note ?? null,
+  };
 }
 
 /**
@@ -265,10 +268,8 @@ export const dispatchService = {
       const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
       const [rawUsers, shifts, dailyScheduleRes] = await Promise.all([
-        hrmss.get<unknown>('/users', {
-          params: { type: 'staff', limit: 100 },
-          signal,
-        }),
+        // Duyệt mọi trang /users (backend giới hạn 100 dòng/trang)
+        fetchAllUsers<unknown>({ type: 'staff' }, { signal }),
         fetchShiftCatalog(signal),
         scheduleShiftsApi
           .getDailySchedule({ date: todayStr }, signal)
@@ -279,7 +280,7 @@ export const dispatchService = {
             return null;
           }),
       ]);
-      const parsed = StaffListSchema.parse(rawUsers);
+      const parsed = { items: StaffItemsSchema.parse(rawUsers) };
 
       // Xác định ca làm việc từ catalog /attendance/shifts
       const activeShifts = shifts.filter((s) => s.isActive);
@@ -383,18 +384,9 @@ export const dispatchService = {
 
       // Trích xuất raw items từ rawUsers nếu backend trả sẵn specialties
       const rawUserMap = new Map<string, any>();
-      if (typeof rawUsers === 'object' && rawUsers !== null) {
-        const rawItems = Array.isArray((rawUsers as any).items)
-          ? (rawUsers as any).items
-          : Array.isArray((rawUsers as any).data?.items)
-          ? (rawUsers as any).data.items
-          : Array.isArray(rawUsers)
-          ? rawUsers
-          : [];
-        for (const item of rawItems) {
-          if (item && item.id != null) {
-            rawUserMap.set(String(item.id), item);
-          }
+      for (const item of rawUsers as Array<{ id?: unknown } | null>) {
+        if (item && item.id != null) {
+          rawUserMap.set(String(item.id), item);
         }
       }
 
@@ -544,8 +536,9 @@ export const dispatchService = {
       if (axios.isCancel(err) || (err as { name?: string })?.name === 'CanceledError') {
         throw err;
       }
+      // Không nuốt lỗi: React Query chuyển sang trạng thái lỗi để bảng điều phối hiện thông báo + "Thử lại".
       console.warn('Lỗi khi tải kỹ thuật viên thật từ /users:', err);
-      return [];
+      throw err;
     }
   },
 
@@ -556,8 +549,19 @@ export const dispatchService = {
       const categories = await servicesApi.activeCategoryOptions(signal).catch(() => []);
 
       // 2. Lấy danh sách đơn hàng thật từ backend
-      const res = await officeOrdersApi.list({ limit: 100 }, signal);
-      const orders = res.items || [];
+      // GET /office/requests/all chưa có bộ lọc theo ngày và status chỉ nhận một nhóm,
+      // nên duyệt mọi trang (tối đa 50 x 100), sắp giờ hẹn mới nhất trước để nếu chạm giới hạn
+      // thì chỉ bỏ các đơn cũ nhất.
+      const orders = await fetchAllPages<OfficeRequestItem>(
+        async (page, limit) => {
+          const res = await officeOrdersApi.list(
+            { page, limit, sort: 'preferred_time', order: 'desc' },
+            signal,
+          );
+          return { items: res.items || [], totalPages: res.pagination?.totalPages };
+        },
+        { signal },
+      );
 
       // 3. Map từng đơn hàng thật thành lịch hẹn điều phối
       return orders.map((order) =>
@@ -567,14 +571,19 @@ export const dispatchService = {
       if (axios.isCancel(err) || (err as { name?: string })?.name === 'CanceledError') {
         throw err;
       }
+      // Không trả [] khi lỗi: bảng trống sẽ khiến người điều phối tưởng không có đơn.
       console.warn('Lỗi khi tải đơn hàng thật cho lịch hẹn:', err);
-      return [];
+      throw err;
     }
   },
 
-  // --- 3. LỊCH SỬ ĐIỀU PHỐI (DISPATCH LOGS) ---
-  getLogs: async (): Promise<DispatchLog[]> => {
-    return getFromStorage<DispatchLog[]>(STORAGE_KEYS.LOGS, []);
+  // --- 3. LỊCH SỬ ĐIỀU PHỐI (GET /office/requests/:id/assignments; backend trả cũ → mới, hiển thị mới nhất trước) ---
+  getLogs: async (
+    requestId: string,
+    signal?: AbortSignal,
+  ): Promise<DispatchLog[]> => {
+    const items = await officeOrdersApi.assignments(requestId, signal);
+    return items.map(toDispatchLog).reverse();
   },
 
   // --- 4. GÁN KỸ THUẬT VIÊN (POST /office/requests/:id/assign) ---
@@ -583,53 +592,26 @@ export const dispatchService = {
     technicianId: string;
     note?: string;
   }): Promise<{ success: boolean; appointmentId: string }> => {
-    // 1. Gửi request phân công trực tiếp lên Backend API thật
-    await officeOrdersApi.assign(params.appointmentId, params.technicianId);
-
-    // 2. Lưu log điều phối vào lịch sử
-    const logs = getFromStorage<DispatchLog[]>(STORAGE_KEYS.LOGS, []);
-    const newLog: DispatchLog = {
-      id: `log_${Date.now()}`,
-      appointmentId: params.appointmentId,
-      requestCode: `YC-${params.appointmentId}`,
-      action: 'ASSIGN',
-      performedBy: 'Văn phòng điều phối',
-      timestamp: new Date().toISOString(),
-      assignedTechnicianId: params.technicianId,
-      assignedTechnicianName: `KTV #${params.technicianId}`,
-      reason: params.note || 'Phân công trực tiếp',
-    };
-    logs.unshift(newLog);
-    saveToStorage(STORAGE_KEYS.LOGS, logs.slice(0, 100));
-
+    // Lý do (nếu có) được backend lưu vào office_note của lượt phân công.
+    await officeOrdersApi.assign(
+      params.appointmentId,
+      params.technicianId,
+      params.note,
+    );
     return { success: true, appointmentId: params.appointmentId };
   },
 
-  // --- 5. ĐIỀU PHỐI LẠI KTV (POST /office/requests/:id/assign) ---
+  // --- 5. ĐIỀU PHỐI LẠI KTV (POST /office/requests/:id/assign, body { technician_id, reason }) ---
   reassignTechnician: async (params: {
     appointmentId: string;
     newTechnicianId: string;
     reason: string;
   }): Promise<{ success: boolean; appointmentId: string }> => {
-    // Gửi request đổi thợ trực tiếp lên Backend API thật
-    await officeOrdersApi.assign(params.appointmentId, params.newTechnicianId);
-
-    // Lưu log điều phối lại
-    const logs = getFromStorage<DispatchLog[]>(STORAGE_KEYS.LOGS, []);
-    const newLog: DispatchLog = {
-      id: `log_${Date.now()}`,
-      appointmentId: params.appointmentId,
-      requestCode: `YC-${params.appointmentId}`,
-      action: 'REASSIGN',
-      performedBy: 'Văn phòng điều phối',
-      timestamp: new Date().toISOString(),
-      assignedTechnicianId: params.newTechnicianId,
-      assignedTechnicianName: `KTV #${params.newTechnicianId}`,
-      reason: params.reason || 'Điều phối lại thợ',
-    };
-    logs.unshift(newLog);
-    saveToStorage(STORAGE_KEYS.LOGS, logs.slice(0, 100));
-
+    await officeOrdersApi.assign(
+      params.appointmentId,
+      params.newTechnicianId,
+      params.reason,
+    );
     return { success: true, appointmentId: params.appointmentId };
   },
 

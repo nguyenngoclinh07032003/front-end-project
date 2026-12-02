@@ -51,6 +51,24 @@ export const tokenStore = {
   },
 
   /**
+   * Hẹn giờ thử refresh lại sau `delayMs` (dùng khi refresh lỗi tạm thời).
+   * Dùng chung timer với silent refresh nên clear()/lịch mới sẽ huỷ nó.
+   */
+  scheduleRefreshRetry(
+    delayMs: number,
+    refreshCallback: () => Promise<void>,
+  ): void {
+    if (refreshTimerId) {
+      clearTimeout(refreshTimerId);
+      refreshTimerId = null;
+    }
+    refreshTimerId = setTimeout(() => {
+      refreshTimerId = null;
+      void refreshCallback();
+    }, Math.max(0, delayMs));
+  },
+
+  /**
    * Clear access token and cancel any scheduled refresh
    */
   clear(): void {

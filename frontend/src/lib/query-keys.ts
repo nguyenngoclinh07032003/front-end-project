@@ -97,6 +97,9 @@ export const queryKeys = {
       ['office-orders', 'candidates', String(id)] as const,
     receipt: (id: number | string) =>
       ['office-orders', 'receipt', String(id)] as const,
+    /** GET /office/requests/:id/assignments (lịch sử phân công thợ) */
+    assignments: (id: number | string) =>
+      ['office-orders', 'assignments', String(id)] as const,
   },
 
   // Dispatch (Điều phối KTV)
@@ -104,7 +107,6 @@ export const queryKeys = {
     ...createResourceKeys('dispatch'),
     technicians: () => ['dispatch', 'technicians'] as const,
     appointments: () => ['dispatch', 'appointments'] as const,
-    logs: () => ['dispatch', 'logs'] as const,
   },
 
   // Dispatch Settings (Cấu hình tự động bắn đơn)

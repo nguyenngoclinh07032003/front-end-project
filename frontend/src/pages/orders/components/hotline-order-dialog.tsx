@@ -38,7 +38,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { useServicesQuery } from '@/pages/services/api/services.queries';
+import { useAllServicesQuery } from '@/pages/services/api/services.queries';
 import { CreateHotlineRequestPayload, PaymentMethod } from '../types/order.types';
 import { formatVnd } from './orders-table';
 
@@ -75,8 +75,8 @@ export function HotlineOrderDialog({
   onSubmit,
   isLoading = false,
 }: HotlineOrderDialogProps) {
-  const { data: servicesData, isLoading: isLoadingServices } = useServicesQuery(
-    { limit: 100, is_active: true },
+  const { data: servicesData, isLoading: isLoadingServices } = useAllServicesQuery(
+    { is_active: true },
     open,
   );
   const services = servicesData?.items || EMPTY_SERVICES;

@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useQuery } from '@tanstack/react-query';
+import { DEFAULT_QUERY_OPTIONS } from '@/hooks/use-api-query';
+import { fetchAllUsers } from '@/lib/fetch-all-pages';
 import { queryKeys } from '@/lib/query-keys';
 import { useDebounce } from '@/hooks/use-debounce';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -54,12 +56,11 @@ export function EmployeeSelect({
   );
 
   // Build query params strictly adhering to UserQueryDto whitelist:
-  // - Default: employmentStatus=active&limit=100&order=asc&sortBy=fullName
+  // - Default: employmentStatus=active&order=asc&sortBy=fullName (tải đủ mọi trang 100 dòng)
   // - When includeInactiveUsers: omit employmentStatus completely
   // - When search: include search=<term>
   const queryParams = useMemo(() => {
     const params: Record<string, any> = {
-      limit: 100,
       order: 'asc',
       sortBy: 'fullName',
     };
@@ -74,24 +75,15 @@ export function EmployeeSelect({
   }, [includeInactiveUsers, debouncedSearch]);
 
   // Fetch users from /users
-  const { data: usersData, isLoading, isFetching } = useApiQuery<any>(
-    queryKeys.users.list({ scope: 'employee-select', ...queryParams }),
-    '/users',
-    {
-      params: queryParams,
-      staleTime: 60 * 1000,
-      enabled: !targetUser,
-    },
-  );
+  const { data: usersData, isLoading, isFetching } = useQuery({
+    queryKey: queryKeys.users.list({ scope: 'employee-select-all', ...queryParams }),
+    queryFn: ({ signal }) => fetchAllUsers<SalaryUser>(queryParams, { signal }),
+    ...DEFAULT_QUERY_OPTIONS,
+    staleTime: 60 * 1000,
+    enabled: !targetUser,
+  });
 
-  // Safely extract users array
-  const users: SalaryUser[] = useMemo(() => {
-    if (Array.isArray(usersData)) return usersData;
-    return usersData?.items || usersData?.data || [];
-  }, [usersData]);
-
-  const totalCount: number =
-    usersData?.meta?.total ?? usersData?.total ?? users.length;
+  const users: SalaryUser[] = useMemo(() => usersData ?? [], [usersData]);
 
   // Active user being displayed
   const displayUser = useMemo(() => {
@@ -310,14 +302,7 @@ export function EmployeeSelect({
             </div>
 
             {/* Truncation / Total Footer */}
-            {users.length >= 100 || totalCount > users.length ? (
-              <div className="p-2 border-t border-border bg-muted/40 text-[11px] text-muted-foreground flex items-center justify-between">
-                <span>Đang hiển thị {users.length} nhân sự</span>
-                <span className="font-medium text-primary">
-                  Gõ để tìm kiếm thêm…
-                </span>
-              </div>
-            ) : users.length > 0 ? (
+            {users.length > 0 ? (
               <div className="p-1.5 border-t border-border/40 text-[10px] text-muted-foreground text-right px-2">
                 Tổng cộng: {users.length} nhân sự
               </div>

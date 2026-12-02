@@ -18,6 +18,8 @@ import type {
   OfficeListFilterParams,
   OfficeRequestItem,
   OfficeRequestListResponse,
+  RequestAssignmentItem,
+  RequestAssignmentListResponse,
   ReplaceMaterialWarrantyPayload,
   RescheduleFollowUpPayload,
   ReworkPayload,
@@ -96,10 +98,29 @@ export function createOfficeOrdersApi(http: OrdersTransport) {
       http.get<TechnicianCandidate[]>(`/office/requests/${id}/candidates`, {
         signal,
       }),
-    assign: (id: number | string, technicianId: number | string) =>
-      http.post<OfficeRequestItem>(`/office/requests/${id}/assign`, {
+    /** GET /office/requests/:id/assignments — lịch sử phân công (chỉ văn phòng), cũ → mới. */
+    assignments: async (
+      id: number | string,
+      signal?: AbortSignal,
+    ): Promise<RequestAssignmentItem[]> => {
+      const res = await http.get<RequestAssignmentListResponse>(
+        `/office/requests/${id}/assignments`,
+        { signal },
+      );
+      return Array.isArray(res?.items) ? res.items : [];
+    },
+    /** POST /office/requests/:id/assign — `reason` (≤500 ký tự) được backend ghi vào lịch sử trạng thái. */
+    assign: (
+      id: number | string,
+      technicianId: number | string,
+      reason?: string | null,
+    ) => {
+      const cleanReason = reason?.trim().slice(0, 500);
+      return http.post<OfficeRequestItem>(`/office/requests/${id}/assign`, {
         technician_id: Number(technicianId),
-      }),
+        ...(cleanReason ? { reason: cleanReason } : {}),
+      });
+    },
     confirmPayment: (id: number | string, payload: ConfirmPaymentPayload) =>
       http.post<{ request_status: string }>(
         `/office/requests/${id}/payments/confirm`,

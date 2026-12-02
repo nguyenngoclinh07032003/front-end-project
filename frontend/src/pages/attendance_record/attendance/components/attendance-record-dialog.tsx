@@ -31,7 +31,9 @@ import {
   User,
   UserCheck,
 } from 'lucide-react';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useQuery } from '@tanstack/react-query';
+import { DEFAULT_QUERY_OPTIONS } from '@/hooks/use-api-query';
+import { fetchAllUsers } from '@/lib/fetch-all-pages';
 import { queryKeys } from '@/lib/query-keys';
 import { Shift } from '@/pages/attendance_record/shifts';
 import { useShifts } from '@/pages/attendance_record/shifts/api';
@@ -102,21 +104,17 @@ export function AttendanceRecordDialog({
   const [dayOffConfirmCount, setDayOffConfirmCount] = useState<number | null>(null);
 
   // Fetch employees list
-  const { data: usersData } = useApiQuery<any>(
-    queryKeys.users.list({ scope: 'attendance-select', limit: 100, employmentStatus: 'active' }),
-    '/users',
-    {
-      params: { limit: 100, employmentStatus: 'active' },
-      staleTime: 5 * 60 * 1000,
-      enabled: open,
-    },
-  );
+  // Tải đủ mọi trang (backend giới hạn 100 dòng/trang)
+  const { data: usersData } = useQuery({
+    queryKey: queryKeys.users.list({ scope: 'attendance-select-all', employmentStatus: 'active' }),
+    queryFn: ({ signal }) =>
+      fetchAllUsers<UserOption>({ employmentStatus: 'active' }, { signal }),
+    ...DEFAULT_QUERY_OPTIONS,
+    staleTime: 5 * 60 * 1000,
+    enabled: open,
+  });
 
-  // Safely extract users array
-  const users: UserOption[] = useMemo(() => {
-    if (Array.isArray(usersData)) return usersData;
-    return usersData?.items || usersData?.data || [];
-  }, [usersData]);
+  const users: UserOption[] = useMemo(() => usersData ?? [], [usersData]);
 
   // Office only users for bulk matrix
   const officeUsers: UserOption[] = useMemo(() => {

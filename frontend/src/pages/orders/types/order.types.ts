@@ -451,6 +451,31 @@ export interface WarrantyDecisionResponse {
   warning?: 'APPROVED_OUT_OF_WARRANTY' | string;
 }
 
+// Lịch sử phân công thợ (chỉ văn phòng): GET /office/requests/:id/assignments, cũ → mới
+export interface RequestAssignmentItem {
+  assignment_id: number;
+  visit_id: number;
+  visit_number?: number | null;
+  technician_id: number;
+  technician_name: string;
+  employee_code: string;
+  assignment_role: 'LEAD' | 'SUPPORT';
+  assignment_status: 'ACTIVE' | 'ENDED' | 'CANCELLED' | (string & {});
+  /** MANAGER | SELF_ACCEPT | SYSTEM */
+  assignment_source: string;
+  assigned_by_id: number | null;
+  assigned_by_name: string | null;
+  assigned_at: string;
+  ended_at: string | null;
+  end_reason: string | null;
+  /** Lý do văn phòng nhập khi gán / đổi thợ */
+  office_note: string | null;
+}
+
+export interface RequestAssignmentListResponse {
+  items: RequestAssignmentItem[];
+}
+
 // Candidate for assignment
 export interface TechnicianCandidate {
   technician_id: number;

@@ -10,6 +10,7 @@ import {
 } from '@/partials/common/toolbar';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,7 +45,7 @@ import { TechnicianWorkloadList } from './components/technician-workload-list';
 import { isSpecialtyMatchingCategory } from '@/pages/users/utils/specialty-category-mapper';
 import { UnassignedAppointments } from './components/unassigned-appointments';
 import { Appointment, Technician } from './types/dispatch.types';
-import { ShieldAlert, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, RefreshCw, ShieldAlert, Users, Wrench } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
 import { PERMISSIONS } from '@/config/permissions';
 import { formatDispatchReason } from './labels';
@@ -105,6 +106,9 @@ export function TechniciansDispatchPage() {
   const {
     data: technicians = [],
     isLoading: isTechsLoading,
+    isError: isTechsError,
+    error: techsError,
+    isFetching: isTechsFetching,
     refetch: refetchTechs,
   } = useTechnicians({
     enabled: canReadUsers,
@@ -112,6 +116,9 @@ export function TechniciansDispatchPage() {
   const {
     data: appointments = [],
     isLoading: isApptsLoading,
+    isError: isApptsError,
+    error: apptsError,
+    isFetching: isApptsFetching,
     refetch: refetchAppts,
   } = useAppointments({
     enabled: canManageRequests || canReadRequests,
@@ -401,6 +408,20 @@ export function TechniciansDispatchPage() {
   };
 
   const isLoading = isTechsLoading || isApptsLoading;
+  // Lỗi tải dữ liệu: hiện thông báo + nút "Thử lại" thay vì bảng trống (dễ hiểu nhầm là không có đơn).
+  const loadErrors = [
+    isTechsError ? `Kỹ thuật viên: ${parseApiError(techsError).message}` : null,
+    isApptsError ? `Lịch hẹn: ${parseApiError(apptsError).message}` : null,
+  ].filter((m): m is string => Boolean(m));
+  const isRetrying = isTechsFetching || isApptsFetching;
+  // Còn dữ liệu cũ (lỗi ở lần làm mới nền) thì vẫn giữ bảng, chỉ hiện thông báo.
+  const hideBoard =
+    (isTechsError && technicians.length === 0) ||
+    (isApptsError && appointments.length === 0);
+  const handleRetryLoad = () => {
+    if (isTechsError) void refetchTechs();
+    if (isApptsError) void refetchAppts();
+  };
 
   if (!canReadUsers && !canManageRequests && !canReadRequests) {
     return (
@@ -502,7 +523,37 @@ export function TechniciansDispatchPage() {
         canRead={canReadRequests}
       />
 
+      {loadErrors.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4"
+        >
+          <AlertTriangle className="size-5 text-destructive shrink-0" />
+          <div className="flex-1 min-w-0 space-y-0.5">
+            <p className="text-sm font-semibold text-destructive">
+              Không tải được dữ liệu điều phối
+            </p>
+            {loadErrors.map((msg) => (
+              <p key={msg} className="text-xs text-muted-foreground break-words">
+                {msg}
+              </p>
+            ))}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRetryLoad}
+            disabled={isRetrying}
+            className="shrink-0"
+          >
+            <RefreshCw className={cn('size-3.5', isRetrying && 'animate-spin')} />
+            Thử lại
+          </Button>
+        </div>
+      )}
+
       {/* 4. Main 2-Column Workspace Grid */}
+      {!hideBoard && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Column: Workload KTV List */}
         <div className="lg:col-span-8 flex flex-col gap-4">
@@ -587,6 +638,8 @@ export function TechniciansDispatchPage() {
           </Card>
         </div>
       </div>
+
+      )}
 
       {/* 5. Modals & Dialogs */}
       {/* A. Assign Dialog */}

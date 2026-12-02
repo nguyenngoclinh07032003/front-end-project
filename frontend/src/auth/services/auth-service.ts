@@ -12,7 +12,7 @@ import {
   TwoFactorStatusResponse,
   UserProfile,
 } from '@/auth/lib/models';
-import { api, apiClient, refreshTokensSingleFlight } from '@/lib/axios.config';
+import { api, apiClient, refreshSessionSingleFlight } from '@/lib/axios.config';
 import {
   normalizeLogin,
   normalizeMe,
@@ -121,8 +121,7 @@ export const authService = {
    * Sends the httpOnly refresh_token cookie automatically
    */
   async refresh(): Promise<RefreshResponse> {
-    const accessToken = await refreshTokensSingleFlight();
-    return { accessToken };
+    return refreshSessionSingleFlight();
   },
 
   /**
