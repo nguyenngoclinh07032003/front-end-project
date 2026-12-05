@@ -3,12 +3,16 @@ import { useAuth } from '@/auth/context/auth-context';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertCircle,
+  ArrowBigUpDash,
   ArrowLeft,
   Clock,
   Eye,
   EyeOff,
   LoaderCircleIcon,
+  Lock,
+  LogIn,
   ShieldCheck,
+  User,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -27,11 +31,30 @@ import { Input } from '@/components/ui/input';
 import { parseApiError } from '@/lib/api-error';
 import { getSigninSchema, SigninSchemaType } from '../forms/signin-schema';
 
+const REMEMBERED_IDENTIFIER_KEY = 'hrmss_remembered_identifier';
+
+function getSafeNextPath(rawNext: string | null): string {
+  if (!rawNext || !rawNext.startsWith('/') || rawNext.startsWith('//')) {
+    return '/';
+  }
+  return rawNext;
+}
+
+function getRememberedIdentifier(): string {
+  try {
+    return localStorage.getItem(REMEMBERED_IDENTIFIER_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
 export function SignInPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { login, login2fa } = useAuth();
+  const rememberedIdentifier = getRememberedIdentifier();
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -46,7 +69,7 @@ export function SignInPage() {
   const form = useForm<SigninSchemaType>({
     resolver: zodResolver(getSigninSchema()),
     defaultValues: {
-      identifier: '',
+      identifier: rememberedIdentifier,
       password: '',
       rememberMe: true,
     },
@@ -86,8 +109,21 @@ export function SignInPage() {
       setIsProcessing(true);
       setErrorMessage(null);
 
-      // Sign in using InJ Auth Context
-      const result = await login(values.identifier.trim(), values.password, 'web');
+      const normalizedIdentifier = values.identifier.trim();
+
+      // Save or clear remembered identifier (never stores password)
+      try {
+        if (values.rememberMe) {
+          localStorage.setItem(REMEMBERED_IDENTIFIER_KEY, normalizedIdentifier);
+        } else {
+          localStorage.removeItem(REMEMBERED_IDENTIFIER_KEY);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
+      // Sign in using Auth Context
+      const result = await login(normalizedIdentifier, values.password, 'web');
 
       // Check if 2FA is required before touching accessToken
       if (result && 'twoFactorRequired' in result && result.twoFactorRequired) {
@@ -99,9 +135,8 @@ export function SignInPage() {
         return;
       }
 
-      // If 2FA not required, navigate to 'next' destination or default to home dashboard
-      const nextPath = searchParams.get('next') || '/';
-      navigate(nextPath, { replace: true });
+      // If 2FA not required, navigate to safe 'next' destination or default dashboard
+      navigate(getSafeNextPath(searchParams.get('next')), { replace: true });
     } catch (err: any) {
       if (err?.message === 'CUSTOMER_ROLE_BLOCKED') {
         navigate('/error/404', { replace: true });
@@ -151,9 +186,8 @@ export function SignInPage() {
       // Submit 2FA code (TOTP 6 digits or 10-character recovery code)
       await login2fa(twoFactorChallenge.challengeToken, twoFactorCode.trim());
 
-      // If successful, navigate to destination
-      const nextPath = searchParams.get('next') || '/';
-      navigate(nextPath, { replace: true });
+      // If successful, navigate to safe destination
+      navigate(getSafeNextPath(searchParams.get('next')), { replace: true });
     } catch (err: any) {
       if (err?.message === 'CUSTOMER_ROLE_BLOCKED') {
         navigate('/error/404', { replace: true });
@@ -193,10 +227,18 @@ export function SignInPage() {
         </div>
 
         {/* Countdown timer alert */}
-        <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground bg-muted/40 py-2 px-3 rounded-md border border-border/50">
-          <Clock className="size-3.5 text-primary" />
+        <div
+          className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
+            twoFactorSecondsLeft <= 30
+              ? 'border-destructive/30 bg-destructive/10 text-destructive'
+              : twoFactorSecondsLeft <= 60
+                ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                : 'border-border/60 bg-muted/40 text-muted-foreground'
+          }`}
+        >
+          <Clock className="size-3.5 shrink-0" />
           <span>Phiên xác thực hết hạn sau:</span>
-          <span className="font-semibold text-foreground font-mono text-xs">
+          <span className="font-mono text-xs font-semibold">
             {formatCountdown(twoFactorSecondsLeft)}
           </span>
         </div>
@@ -229,7 +271,7 @@ export function SignInPage() {
               inputMode="numeric"
               autoComplete="one-time-code"
               autoFocus
-              className="text-center font-mono tracking-widest text-base"
+              className="h-11 text-center font-mono tracking-widest text-base"
               disabled={isProcessing}
             />
             <p className="text-xs text-muted-foreground">
@@ -237,10 +279,10 @@ export function SignInPage() {
             </p>
           </div>
 
-          <div className="space-y-2 pt-2">
+          <div className="space-y-2.5 pt-2">
             <Button
               type="submit"
-              className="w-full"
+              className="h-10 w-full font-medium"
               disabled={isProcessing || !twoFactorCode.trim()}
             >
               {isProcessing ? (
@@ -255,7 +297,7 @@ export function SignInPage() {
             <Button
               type="button"
               variant="outline"
-              className="w-full gap-1.5 cursor-pointer"
+              className="h-10 w-full gap-1.5 cursor-pointer"
               disabled={isProcessing}
               onClick={() => {
                 setTwoFactorChallenge(null);
@@ -279,10 +321,12 @@ export function SignInPage() {
         onSubmit={form.handleSubmit(onSubmit)}
         className="block w-full space-y-5"
       >
-        <div className="text-center space-y-1 pb-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Đăng Nhập</h1>
+        <div className="text-center space-y-1.5 pb-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Đăng nhập
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Nhập thông tin xác thực của bạn để truy cập tài khoản
+            Dành cho quản trị viên, điều phối viên và nhân sự HRMSS
           </p>
         </div>
 
@@ -306,13 +350,22 @@ export function SignInPage() {
             <FormItem>
               <FormLabel>Email hoặc tên đăng nhập</FormLabel>
               <FormControl>
-                <Input
-                  placeholder="Nhập email hoặc tên đăng nhập"
-                  type="text"
-                  autoComplete="username"
-                  autoFocus
-                  {...field}
-                />
+                <div className="relative">
+                  <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" />
+                  <Input
+                    placeholder="Nhập email hoặc tên đăng nhập"
+                    type="text"
+                    autoComplete="username"
+                    autoFocus={!rememberedIdentifier}
+                    disabled={isProcessing}
+                    className="h-10 ps-9"
+                    {...field}
+                    onChange={(e) => {
+                      if (errorMessage) setErrorMessage(null);
+                      field.onChange(e);
+                    }}
+                  />
+                </div>
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -325,26 +378,48 @@ export function SignInPage() {
           render={({ field }) => (
             <FormItem>
               <div className="flex justify-between items-center gap-2.5">
-                <FormLabel>Mật Khẩu</FormLabel>
+                <FormLabel>Mật khẩu</FormLabel>
+                {capsLockOn && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                    <ArrowBigUpDash className="size-3" />
+                    Caps Lock đang bật
+                  </span>
+                )}
               </div>
               <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" />
                 <Input
-                  placeholder="Nhập mật khẩu..."
+                  placeholder="Nhập mật khẩu"
                   type={passwordVisible ? 'text' : 'password'}
                   autoComplete="current-password"
+                  autoFocus={Boolean(rememberedIdentifier)}
+                  disabled={isProcessing}
+                  className="h-10 ps-9 pe-10"
                   {...field}
+                  onChange={(e) => {
+                    if (errorMessage) setErrorMessage(null);
+                    field.onChange(e);
+                  }}
+                  onKeyUp={(e) => setCapsLockOn(e.getModifierState('CapsLock'))}
+                  onBlur={(e) => {
+                    setCapsLockOn(false);
+                    field.onBlur();
+                    void e;
+                  }}
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   mode="icon"
+                  tabIndex={-1}
+                  title={passwordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   onClick={() => setPasswordVisible(!passwordVisible)}
-                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                  className="absolute right-0 top-0 h-full px-3 py-2 text-muted-foreground hover:bg-transparent hover:text-foreground"
                 >
                   {passwordVisible ? (
-                    <EyeOff className="text-muted-foreground" />
+                    <EyeOff className="size-4" />
                   ) : (
-                    <Eye className="text-muted-foreground" />
+                    <Eye className="size-4" />
                   )}
                 </Button>
               </div>
@@ -364,10 +439,11 @@ export function SignInPage() {
                     <Checkbox
                       checked={field.value}
                       onCheckedChange={field.onChange}
+                      disabled={isProcessing}
                     />
                   </FormControl>
-                  <FormLabel className="text-sm font-normal cursor-pointer">
-                    Ghi nhớ tài khoản
+                  <FormLabel className="text-sm font-normal text-muted-foreground cursor-pointer hover:text-foreground">
+                    Ghi nhớ tên đăng nhập
                   </FormLabel>
                 </div>
               </div>
@@ -375,16 +451,26 @@ export function SignInPage() {
           )}
         />
 
-        <Button type="submit" className="w-full" disabled={isProcessing}>
+        <Button
+          type="submit"
+          className="h-10 w-full font-medium shadow-xs"
+          disabled={isProcessing}
+        >
           {isProcessing ? (
             <span className="flex items-center gap-2">
-              <LoaderCircleIcon className="h-4 w-4 animate-spin" /> Signing
-              in...
+              <LoaderCircleIcon className="h-4 w-4 animate-spin" /> Đang đăng nhập...
             </span>
           ) : (
-            'Đăng Nhập'
+            <span className="flex items-center gap-2">
+              <LogIn className="size-4" />
+              Đăng nhập
+            </span>
           )}
         </Button>
+
+        <p className="pt-1 text-center text-xs text-muted-foreground">
+          Quên mật khẩu hoặc cần cấp tài khoản? Liên hệ quản trị viên hệ thống.
+        </p>
       </form>
     </Form>
   );

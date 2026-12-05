@@ -4,6 +4,7 @@ import { Outlet, useLocation } from 'react-router';
 import { formatPageTitle, getPageInfo } from '@/config/page-titles';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useSettings } from '@/providers/settings-provider';
+import { ErrorBoundary } from '@/components/common/error-boundary';
 import { Footer } from './components/footer';
 import { Header } from './components/header';
 import { Sidebar } from './components/sidebar';
@@ -65,7 +66,9 @@ export function Demo1Layout() {
         <Header />
 
         <main className="grow pt-5" role="content">
-          <Outlet />
+          <ErrorBoundary key={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
 
         <Footer />

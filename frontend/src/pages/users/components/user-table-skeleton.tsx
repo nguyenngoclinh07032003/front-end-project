@@ -58,7 +58,7 @@ export function UserTableSkeleton() {
                   Last Login
                 </th>
                 <th className="py-2.5 px-4 w-[45px] min-w-[40px] max-w-[50px] text-center font-bold text-foreground text-xs uppercase tracking-wider">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">Thao tác</span>
                 </th>
               </tr>
             </thead>

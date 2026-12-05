@@ -43,7 +43,7 @@ export function RolesCard({ roles = [], className }: RolesCardProps) {
               ))}
             </div>
             <p className="text-[12px] text-muted-foreground">
-              Để thay đổi vai trò hoặc phân quyền, vui lòng truy cập trang Quản lý Vai trò & Quyền hạn.
+              Liên hệ quản trị viên nếu bạn cần điều chỉnh vai trò hoặc quyền truy cập.
             </p>
           </div>
         )}

@@ -330,7 +330,7 @@ export function SalaryConfigPage() {
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="text-[10px] bg-blue-500/5 text-blue-600 border-blue-500/20 hidden sm:inline-flex">
+          <Badge variant="outline" className="text-[10px] bg-blue-500/5 text-blue-600 dark:text-blue-400 border-blue-500/20 hidden sm:inline-flex">
             Toàn công ty
           </Badge>
         </div>
@@ -356,7 +356,7 @@ export function SalaryConfigPage() {
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="text-[10px] bg-emerald-500/5 text-emerald-600 border-emerald-500/20 hidden sm:inline-flex">
+          <Badge variant="outline" className="text-[10px] bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hidden sm:inline-flex">
             Theo chức vụ
           </Badge>
         </div>

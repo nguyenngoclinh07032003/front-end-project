@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { Container } from '@/components/common/container';
 import {
+  Toolbar,
+  ToolbarActions,
+  ToolbarDescription,
+  ToolbarHeading,
+  ToolbarPageTitle,
+} from '@/partials/common/toolbar';
+import {
   Card,
   CardContent,
   } from '@/components/ui/card';
@@ -75,13 +82,13 @@ export function ActivityLogsPage() {
         );
       case 'WARN':
         return (
-          <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 border-amber-500/30">
+          <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
             WARN
           </Badge>
         );
       default:
         return (
-          <Badge variant="outline" className="text-[10px] bg-sky-500/10 text-sky-600 border-sky-500/30">
+          <Badge variant="outline" className="text-[10px] bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/30">
             INFO
           </Badge>
         );
@@ -91,20 +98,15 @@ export function ActivityLogsPage() {
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       {/* 1. Header Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-border/60">
-        <div>
-          <div className="flex items-center gap-2">
-            <Activity className="size-5 text-primary" />
-            <h1 className="text-xl font-bold text-foreground">
-              Nhật Ký Thao Tác Hệ Thống (Audit Logs)
-            </h1>
-          </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
+      <Toolbar>
+        <ToolbarHeading>
+          <ToolbarPageTitle text="Nhật ký thao tác hệ thống" />
+          <ToolbarDescription>
             Theo dõi, tra cứu lịch sử thao tác vận hành và xác thực tài khoản của toàn hệ thống
-          </p>
-        </div>
+          </ToolbarDescription>
+        </ToolbarHeading>
 
-        <div className="flex items-center gap-2">
+        <ToolbarActions>
           <Button
             variant="outline"
             size="sm"
@@ -115,8 +117,8 @@ export function ActivityLogsPage() {
             <RefreshCw className={`size-3.5 ${query.isFetching ? 'animate-spin' : ''}`} />
             Làm mới
           </Button>
-        </div>
-      </div>
+        </ToolbarActions>
+      </Toolbar>
 
       {/* 2. Retention Banner */}
       <div className="px-4 py-2.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-muted-foreground flex items-center justify-between gap-2">

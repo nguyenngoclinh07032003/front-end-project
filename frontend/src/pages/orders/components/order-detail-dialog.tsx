@@ -28,7 +28,6 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { extractApiErrorMessage } from '@/lib/api-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -66,6 +65,7 @@ import { formatVnd } from './orders-table';
 import { OrderBillingTab } from './order-billing-tab';
 import { OrderRecordsTab } from './order-records-tab';
 import { WarrantyCard } from './warranty-card';
+import { ConfirmDeleteDialog } from '@/components/common/confirm-delete-dialog';
 import { ProcedureProgressCard } from '@/components/common/procedure-progress-card';
 import { MaterialWarrantyDialog } from './material-warranty-dialog';
 import { FollowUpDialog } from './follow-up-dialog';
@@ -252,6 +252,10 @@ export function OrderDetailDialog({
   });
 
   const [copiedSerial, setCopiedSerial] = useState<string | null>(null);
+  const [supportTechToRemove, setSupportTechToRemove] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
 
   const handleCopySerial = (serial: string) => {
     void navigator.clipboard.writeText(serial);
@@ -350,25 +354,46 @@ export function OrderDetailDialog({
         {/* Sheet Body containing Tab Navigation */}
         <SheetBody className="grow overflow-hidden p-0 flex flex-col">
           <Tabs defaultValue="general" className="flex flex-col flex-1 overflow-hidden">
-            <div className="px-5 pt-2.5 border-b border-border bg-muted/10 shrink-0">
-            <TabsList className="bg-muted/50 p-1">
-              <TabsTrigger value="general" className="text-xs gap-1.5">
-                <FileText className="size-3.5" />
-                Chi tiết & Tiến trình
-              </TabsTrigger>
-              <TabsTrigger value="billing" className="text-xs gap-1.5">
-                <DollarSign className="size-3.5" />
-                Hóa đơn & Thanh toán
-              </TabsTrigger>
-              <TabsTrigger value="records" className="text-xs gap-1.5">
-                <FileCheck className="size-3.5" />
-                Biên bản & Hóa đơn
-              </TabsTrigger>
-            </TabsList>
-          </div>
+            <div className="px-5 pt-2.5 border-b border-border bg-muted/10 shrink-0 overflow-x-auto">
+              <TabsList className="bg-muted/50 p-1 w-max min-w-full sm:w-auto">
+                <TabsTrigger value="general" className="text-xs gap-1.5 whitespace-nowrap">
+                  <FileText className="size-3.5" />
+                  Chi tiết đơn
+                </TabsTrigger>
+                <TabsTrigger value="progress" className="text-xs gap-1.5 whitespace-nowrap">
+                  <Clock className="size-3.5" />
+                  Tiến trình
+                  {order.procedure &&
+                  !Array.isArray(order.procedure) &&
+                  'progress_percent' in order.procedure ? (
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] py-0 px-1.5 h-4 bg-primary/10 text-primary border-primary/25 font-mono"
+                    >
+                      {order.procedure.progress_percent}%
+                    </Badge>
+                  ) : order.timeline && order.timeline.length > 0 ? (
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] py-0 px-1.5 h-4 bg-muted text-muted-foreground font-mono"
+                    >
+                      {order.timeline.length}
+                    </Badge>
+                  ) : null}
+                </TabsTrigger>
+                <TabsTrigger value="billing" className="text-xs gap-1.5 whitespace-nowrap">
+                  <DollarSign className="size-3.5" />
+                  Thanh toán
+                </TabsTrigger>
+                <TabsTrigger value="records" className="text-xs gap-1.5 whitespace-nowrap">
+                  <FileCheck className="size-3.5" />
+                  Biên bản & Hóa đơn
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
-          {/* Tab 1: Chi tiết & Tiến trình */}
-          <TabsContent value="general" className="flex-1 overflow-y-auto p-5 space-y-5 text-xs m-0">
+          {/* Tab 1: Chi tiết đơn */}
+          <TabsContent value="general" className="flex-1 overflow-y-auto p-5 space-y-4 text-xs m-0">
             {/* 1. Customer & Technician Info Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {/* Customer Box */}
@@ -539,25 +564,9 @@ export function OrderDetailDialog({
                                       variant="ghost"
                                       className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
                                       disabled={removeSupportTechMutation.isPending}
-                                      onClick={async () => {
-                                        if (
-                                          window.confirm(
-                                            `Bạn có chắc muốn gỡ thợ phụ ${sName} khỏi đơn này?`,
-                                          )
-                                        ) {
-                                          try {
-                                            await removeSupportTechMutation.mutateAsync({
-                                              requestId: order.request_id,
-                                              supportId: sId,
-                                            });
-                                            toast.success('Đã gỡ thợ phụ khỏi đơn hàng');
-                                          } catch (err) {
-                                            toast.error('Không thể gỡ thợ phụ', {
-                                              description: extractApiErrorMessage(err),
-                                            });
-                                          }
-                                        }
-                                      }}
+                                      onClick={() =>
+                                        setSupportTechToRemove({ id: sId, name: sName })
+                                      }
                                       title="Gỡ thợ phụ"
                                     >
                                       <Trash2 className="size-3" />
@@ -739,51 +748,6 @@ export function OrderDetailDialog({
               />
             );
           })()}
-
-          {/* 2.0.5 Tiến độ thực hiện quy trình kỹ thuật */}
-          {order.procedure &&
-            !Array.isArray(order.procedure) &&
-            'services' in order.procedure &&
-            order.procedure.services.length > 0 && (
-              <ProcedureProgressCard procedure={order.procedure} />
-            )}
-
-          {/* 2.1 Lượt đến nhà / Khảo sát (Visits) nếu có */}
-          {Boolean(order.visits && order.visits.length > 0) && (
-            <div className="space-y-2">
-              <span className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
-                <MapPin className="size-3.5 text-primary" />
-                Lượt đến nhà & Khảo sát ({order.visits?.length})
-              </span>
-              <div className="rounded-xl border border-border/80 p-3 bg-card space-y-2">
-                {order.visits?.map((visit, idx) => (
-                  <div key={idx} className="flex flex-col gap-1 pb-2 border-b border-border/40 last:border-b-0 last:pb-0 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-foreground">
-                        Lượt #{idx + 1}
-                      </span>
-                      {visit.visit_status && (
-                        <Badge variant="outline" className="text-[10px] py-0">
-                          {visit.visit_status}
-                        </Badge>
-                      )}
-                    </div>
-                    {visit.scheduled_start && (
-                      <div className="text-[11px] text-muted-foreground font-mono">
-                        Thời gian: {new Date(visit.scheduled_start).toLocaleString('vi-VN')}
-                        {visit.scheduled_end && ` - ${new Date(visit.scheduled_end).toLocaleTimeString('vi-VN')}`}
-                      </div>
-                    )}
-                    {visit.work_performed && (
-                      <p className="text-[11px] text-foreground/90">
-                        Nội dung thực hiện: {visit.work_performed}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* 3. Chi tiết Báo giá & Linh kiện mua ngoài (nếu có) */}
           {Boolean(order.quotations && order.quotations.length > 0) && (
@@ -1156,12 +1120,60 @@ export function OrderDetailDialog({
               </div>
             </div>
           )}
+        </TabsContent>
 
-          {/* 6. Stepper Timeline Lịch sử trạng thái (SUC-026) */}
+        {/* Tab 2: Tiến trình (Quy trình kỹ thuật, Lượt đến nhà & Timeline) */}
+        <TabsContent value="progress" className="flex-1 overflow-y-auto p-5 space-y-4 text-xs m-0">
+          {/* 2.1 Tiến độ thực hiện quy trình kỹ thuật */}
+          {order.procedure &&
+            !Array.isArray(order.procedure) &&
+            'services' in order.procedure &&
+            order.procedure.services.length > 0 && (
+              <ProcedureProgressCard procedure={order.procedure} />
+            )}
+
+          {/* 2.2 Lượt đến nhà / Khảo sát (Visits) nếu có */}
+          {Boolean(order.visits && order.visits.length > 0) && (
+            <div className="space-y-2">
+              <span className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
+                <MapPin className="size-3.5 text-primary" />
+                Lượt đến nhà & Khảo sát ({order.visits?.length})
+              </span>
+              <div className="rounded-xl border border-border/80 p-3 bg-card space-y-2">
+                {order.visits?.map((visit, idx) => (
+                  <div key={idx} className="flex flex-col gap-1 pb-2 border-b border-border/40 last:border-b-0 last:pb-0 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-foreground">
+                        Lượt #{idx + 1}
+                      </span>
+                      {visit.visit_status && (
+                        <Badge variant="outline" className="text-[10px] py-0">
+                          {visit.visit_status}
+                        </Badge>
+                      )}
+                    </div>
+                    {visit.scheduled_start && (
+                      <div className="text-[11px] text-muted-foreground font-mono">
+                        Thời gian: {new Date(visit.scheduled_start).toLocaleString('vi-VN')}
+                        {visit.scheduled_end && ` - ${new Date(visit.scheduled_end).toLocaleTimeString('vi-VN')}`}
+                      </div>
+                    )}
+                    {visit.work_performed && (
+                      <p className="text-[11px] text-foreground/90">
+                        Nội dung thực hiện: {visit.work_performed}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 2.3 Stepper Timeline Lịch sử trạng thái (SUC-026) */}
           <div className="space-y-2">
             <span className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
               <Clock className="size-3.5 text-primary" />
-              Tiến trình & Lịch sử trạng thái (Timeline)
+              Lịch sử trạng thái (Timeline)
             </span>
             {order.timeline && order.timeline.length > 0 ? (
               <div className="rounded-xl border border-border/80 p-4 space-y-4 bg-card">
@@ -1202,12 +1214,14 @@ export function OrderDetailDialog({
                 })}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">Chưa có lịch sử tiến trình.</p>
+              <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                Chưa có lịch sử tiến trình cho đơn hàng này.
+              </div>
             )}
           </div>
         </TabsContent>
 
-        {/* Tab 2: Hóa đơn & Đối soát thanh toán */}
+        {/* Tab 3: Hóa đơn & Đối soát thanh toán */}
         <TabsContent value="billing" className="flex-1 overflow-y-auto p-5 text-xs m-0">
           <OrderBillingTab order={order} onOpenPayment={onOpenPayment} />
         </TabsContent>
@@ -1392,6 +1406,30 @@ export function OrderDetailDialog({
       order={order}
       mode={followUpState.mode}
     />
+
+    <ConfirmDeleteDialog
+      open={Boolean(supportTechToRemove)}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) setSupportTechToRemove(null);
+      }}
+      title="Gỡ thợ phụ khỏi đơn hàng"
+      subtitle={`Mã đơn: #${order.request_code || order.request_id}`}
+      confirmLabel="Xác nhận gỡ"
+      warning="Thợ phụ sẽ không còn được phân công hỗ trợ đơn dịch vụ này."
+      successMessage="Đã gỡ thợ phụ khỏi đơn hàng"
+      onConfirm={async () => {
+        if (!supportTechToRemove) return;
+        await removeSupportTechMutation.mutateAsync({
+          requestId: order.request_id,
+          supportId: supportTechToRemove.id,
+        });
+      }}
+    >
+      <p className="text-foreground">
+        Bạn có chắc muốn gỡ thợ phụ{' '}
+        <strong>{supportTechToRemove?.name}</strong> khỏi đơn này không?
+      </p>
+    </ConfirmDeleteDialog>
   </>
   );
 }

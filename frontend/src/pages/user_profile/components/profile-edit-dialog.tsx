@@ -19,6 +19,7 @@ import { AlertCircle, Image as ImageIcon, Info, Loader2, Upload, UserCog, X } fr
 import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/context/auth-context';
+import { PERMISSIONS } from '@/config/permissions';
 import { mediaUrl } from '@/lib/media';
 import {
   profileFormSchema,
@@ -44,7 +45,7 @@ export function ProfileEditDialog({
   onSuccess,
 }: ProfileEditDialogProps) {
   const { can, refreshProfile } = useAuth();
-  const canEditAll = can('users:update');
+  const canEditAll = can(PERMISSIONS.USER_UPDATE) || can(PERMISSIONS.USER_MANAGE);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { mutateAsync: updateMyProfile } = useUpdateMyProfile();
   const { mutateAsync: updateUserProfile } = useUpdateUserProfile();
@@ -300,7 +301,10 @@ export function ProfileEditDialog({
                 <Label htmlFor="phone">Số điện thoại</Label>
                 <Input
                   id="phone"
-                  placeholder="0912345678"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={15}
+                  placeholder="0912 345 678"
                   {...form.register('phone')}
                 />
                 {form.formState.errors.phone && (
@@ -351,76 +355,69 @@ export function ProfileEditDialog({
             </div>
           </div>
 
-          {/* Section: Sensitive fields (Editable if canEditAll, Read-only if lacking permission) */}
-          <div className="space-y-3 pt-2 border-t border-border/60">
-            <div className="flex items-center justify-between">
+          {/* Section: Sensitive fields (Only editable when having user.update / user.manage) */}
+          {canEditAll ? (
+            <div className="space-y-3 pt-2 border-t border-border/60">
               <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Thông tin định danh & Ngân hàng
               </h4>
-              {!canEditAll && (
-                <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1">
-                  <Info className="size-3" />
-                  Chỉ đọc
-                </span>
-              )}
-            </div>
 
-            {!canEditAll && (
-              <p className="text-[11px] text-muted-foreground italic">
-                Liên hệ bộ phận nhân sự để thay đổi những thông tin này.
-              </p>
-            )}
-
-            <div className="space-y-1">
-              <Label htmlFor="idCardNumber">Số CMND / CCCD</Label>
-              <Input
-                id="idCardNumber"
-                placeholder="001234567890"
-                disabled={!canEditAll}
-                className={!canEditAll ? 'bg-muted/50 text-muted-foreground cursor-not-allowed' : ''}
-                {...form.register('idCardNumber')}
-              />
-              {canEditAll && form.formState.errors.idCardNumber && (
-                <p className="text-xs text-destructive">
-                  {form.formState.errors.idCardNumber.message}
-                </p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="bankAccount">Số tài khoản ngân hàng</Label>
+                <Label htmlFor="idCardNumber">Số CMND / CCCD</Label>
                 <Input
-                  id="bankAccount"
-                  placeholder="190012345678"
-                  disabled={!canEditAll}
-                  className={!canEditAll ? 'bg-muted/50 text-muted-foreground cursor-not-allowed' : ''}
-                  {...form.register('bankAccount')}
+                  id="idCardNumber"
+                  inputMode="numeric"
+                  maxLength={15}
+                  placeholder="001234567890"
+                  {...form.register('idCardNumber')}
                 />
-                {canEditAll && form.formState.errors.bankAccount && (
+                {form.formState.errors.idCardNumber && (
                   <p className="text-xs text-destructive">
-                    {form.formState.errors.bankAccount.message}
+                    {form.formState.errors.idCardNumber.message}
                   </p>
                 )}
               </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="bankName">Tên ngân hàng</Label>
-                <Input
-                  id="bankName"
-                  placeholder="Vietcombank, MB Bank..."
-                  disabled={!canEditAll}
-                  className={!canEditAll ? 'bg-muted/50 text-muted-foreground cursor-not-allowed' : ''}
-                  {...form.register('bankName')}
-                />
-                {canEditAll && form.formState.errors.bankName && (
-                  <p className="text-xs text-destructive">
-                    {form.formState.errors.bankName.message}
-                  </p>
-                )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="bankAccount">Số tài khoản ngân hàng</Label>
+                  <Input
+                    id="bankAccount"
+                    inputMode="numeric"
+                    maxLength={35}
+                    placeholder="190012345678"
+                    {...form.register('bankAccount')}
+                  />
+                  {form.formState.errors.bankAccount && (
+                    <p className="text-xs text-destructive">
+                      {form.formState.errors.bankAccount.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="bankName">Tên ngân hàng</Label>
+                  <Input
+                    id="bankName"
+                    placeholder="Vietcombank, MB Bank..."
+                    {...form.register('bankName')}
+                  />
+                  {form.formState.errors.bankName && (
+                    <p className="text-xs text-destructive">
+                      {form.formState.errors.bankName.message}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+              <Info className="size-3.5 shrink-0 text-primary" />
+              <span>
+                Để cập nhật số CMND/CCCD hoặc tài khoản ngân hàng, vui lòng liên hệ bộ phận nhân sự.
+              </span>
+            </div>
+          )}
 
           <DialogFooter className="pt-3">
             <Button

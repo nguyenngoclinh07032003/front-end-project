@@ -47,7 +47,7 @@ export function IconPickerModal({
       <DialogTrigger asChild>
         {trigger || (
           <Button type="button" variant="outline" className="px-3 shrink-0">
-            Select Icon
+            Chọn biểu tượng
           </Button>
         )}
       </DialogTrigger>
@@ -61,11 +61,10 @@ export function IconPickerModal({
 
         <div className="flex flex-col gap-4 overflow-hidden grow">
           <Input
-            placeholder="Search icons... (e.g., home, user)"
+            placeholder="Tìm biểu tượng... (VD: home, user, wrench)"
             value={search}
-            variant="lg"
             onChange={(e) => setSearch(e.target.value)}
-            className="h-16"
+            className="h-10"
           />
 
           <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 gap-2 overflow-y-auto p-1 pb-4 min-h-[300px] content-start">
@@ -86,14 +85,13 @@ export function IconPickerModal({
                 </button>
               ))
             ) : (
-              <div className="col-span-full text-center text-muted-foreground py-8">
-                No icons found.
+              <div className="col-span-full text-center text-muted-foreground py-8 text-sm">
+                Không tìm thấy biểu tượng phù hợp.
               </div>
             )}
           </div>
           <div className="text-xs text-muted-foreground text-center">
-            Showing up to 200 results. Please enter a keyword for a specific
-            search.
+            Hiển thị tối đa 200 kết quả. Nhập từ khóa để tìm nhanh biểu tượng cần dùng.
           </div>
         </div>
       </DialogContent>

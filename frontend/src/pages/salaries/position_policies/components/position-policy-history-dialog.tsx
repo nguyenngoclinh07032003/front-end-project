@@ -10,12 +10,11 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { ConfirmDeleteDialog } from '@/components/common/confirm-delete-dialog';
 import { History, Loader2, Plus, Trash2 } from 'lucide-react';
 import { usePositionPolicyHistory, useDeletePositionPolicy } from '../api';
 import { formatSalaryDate, formatSalaryDateTime } from '../../common/formatters';
 import type { PositionCurrentPolicyRow, PositionPolicy } from '../types';
-import { extractApiErrorMessage } from '@/lib/api-error';
-import { toast } from 'sonner';
 
 interface Props {
   open: boolean;
@@ -41,28 +40,7 @@ export function PositionPolicyHistoryDialog({
   );
 
   const deleteMutation = useDeletePositionPolicy();
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-
-  const handleDelete = async (item: PositionPolicy) => {
-    if (!window.confirm(`Bạn có chắc muốn xóa bản ghi chính sách có hiệu lực từ ${item.effectiveDate}?`)) {
-      return;
-    }
-    setDeletingId(item.id);
-    try {
-      await deleteMutation.mutateAsync(item.id);
-      toast.success('Đã xóa bản ghi chính sách.');
-      void refetch();
-    } catch (err: unknown) {
-      toast.error(
-        extractApiErrorMessage(
-          err,
-          'Không thể xóa bản ghi chính sách (có thể đã bị chốt lương).',
-        ),
-      );
-    } finally {
-      setDeletingId(null);
-    }
-  };
+  const [policyToDelete, setPolicyToDelete] = useState<PositionPolicy | null>(null);
 
   if (!positionRow) return null;
 
@@ -140,8 +118,8 @@ export function PositionPolicyHistoryDialog({
                       variant="ghost"
                       size="sm"
                       className="size-6 p-0 text-muted-foreground hover:text-destructive"
-                      disabled={deletingId === item.id}
-                      onClick={() => handleDelete(item)}
+                      disabled={deleteMutation.isPending}
+                      onClick={() => setPolicyToDelete(item)}
                       title="Xóa bản ghi này"
                     >
                       <Trash2 className="size-3" />
@@ -197,6 +175,32 @@ export function PositionPolicyHistoryDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      <ConfirmDeleteDialog
+        open={Boolean(policyToDelete)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setPolicyToDelete(null);
+        }}
+        title="Xóa bản ghi chính sách lương"
+        subtitle={`Chức vụ: ${positionRow.position.name}`}
+        warning="Bản ghi đã bị chốt trong bảng lương sẽ không thể xóa. Thao tác này không thể hoàn tác."
+        successMessage="Đã xóa bản ghi chính sách."
+        onConfirm={async () => {
+          if (!policyToDelete) return;
+          await deleteMutation.mutateAsync(policyToDelete.id);
+        }}
+        onSuccess={() => {
+          void refetch();
+        }}
+      >
+        <p className="text-foreground">
+          Bạn có chắc muốn xóa bản ghi chính sách có hiệu lực từ{' '}
+          <strong>
+            {policyToDelete ? formatSalaryDate(policyToDelete.effectiveDate) : ''}
+          </strong>
+          ?
+        </p>
+      </ConfirmDeleteDialog>
     </Dialog>
   );
 }

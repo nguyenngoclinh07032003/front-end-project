@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -41,7 +40,7 @@ export function SecurityCard({
           </div>
         </CardHeader>
 
-        <CardContent className="pt-4 flex-1 flex flex-col justify-between space-y-4">
+        <CardContent className="pt-4">
           <div className="divide-y divide-border/40 space-y-3">
             {/* Section 1: Password */}
             <div className="flex items-center justify-between pt-1 pb-3 gap-3">
@@ -67,16 +66,16 @@ export function SecurityCard({
             </div>
 
             {/* Section 2: Email Verification */}
-            <div className="flex items-center justify-between pt-3 pb-3 gap-3">
-              <div className="space-y-0.5">
+            <div className="flex items-center justify-between pt-3 pb-1 gap-3">
+              <div className="space-y-0.5 min-w-0">
                 <div className="flex items-center gap-2">
-                  <Mail className="size-4 text-muted-foreground" />
+                  <Mail className="size-4 text-muted-foreground shrink-0" />
                   <span className="text-sm font-semibold text-foreground">
                     Địa chỉ Email
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground font-mono">
-                  {user.email}
+                <p className="text-xs text-muted-foreground font-mono truncate">
+                  {user.email || 'Chưa cập nhật email'}
                 </p>
               </div>
               <div className="shrink-0">
@@ -85,29 +84,6 @@ export function SecurityCard({
                   onVerifyClick={() => setEmailDialogOpen(true)}
                   canVerify={true}
                 />
-              </div>
-            </div>
-
-            {/* Section 3: Two-Factor Authentication (2FA) */}
-            <div className="pt-3 pb-1 space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <Shield className="size-4 text-muted-foreground" />
-                    <span className="text-sm font-semibold text-foreground">
-                      Xác thực hai lớp (2FA)
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className="text-[11px] text-muted-foreground bg-muted/30"
-                    >
-                      Chưa hỗ trợ
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Tính năng xác thực 2 lớp (2FA) hiện chưa được hỗ trợ trên hệ thống máy chủ.
-                  </p>
-                </div>
               </div>
             </div>
           </div>

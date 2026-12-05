@@ -4,11 +4,13 @@ import { PERMISSIONS } from '@/config/permissions';
 import { NotificationsSheet } from '@/partials/topbar/notifications-sheet';
 import { UserDropdownMenu } from '@/partials/topbar/user-dropdown-menu';
 import {
+  Activity,
   BarChart3,
   CalendarCheck,
   CalendarDays,
   ChevronRight,
   ClipboardList,
+  Clock,
   Contact,
   FolderTree,
   LayoutDashboard,
@@ -18,6 +20,7 @@ import {
   PanelLeft,
   PanelLeftClose,
   Search,
+  Settings2,
   Shield,
   ShieldCheck,
   Sun,
@@ -106,7 +109,7 @@ export function Header() {
     user?.fullname ||
     (user?.first_name && user?.last_name
       ? `${user.first_name} ${user.last_name}`
-      : user?.username || 'User');
+      : user?.username || 'Người dùng');
 
   return (
     <>
@@ -121,7 +124,7 @@ export function Header() {
                 mode="icon"
                 size="icon"
                 className="lg:hidden size-9 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
-                title="Toggle Menu"
+                title="Mở menu điều hướng"
               >
                 <Menu className="size-5" />
               </Button>
@@ -166,7 +169,7 @@ export function Header() {
             size="icon"
             className="hidden lg:flex size-9 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
             onClick={handleToggleSidebar}
-            title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={isCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
           >
             {isCollapsed ? (
               <PanelLeft className="size-4.5" />
@@ -191,11 +194,11 @@ export function Header() {
             type="button"
             onClick={() => setSearchOpen(true)}
             className="hidden md:flex items-center gap-2 px-3 py-1.5 text-xs text-muted-foreground bg-muted/40 hover:bg-muted/70 hover:text-foreground rounded-lg border border-border/60 transition-all w-44 lg:w-60 justify-between ms-2 shrink-0"
-            title="Search anything (Ctrl+K)"
+            title="Tìm kiếm nhanh (Ctrl+K)"
           >
             <span className="flex items-center gap-2 truncate">
               <Search className="size-3.5 shrink-0 text-muted-foreground/80" />
-              <span className="truncate">Search...</span>
+              <span className="truncate">Tìm kiếm nhanh...</span>
             </span>
             <kbd className="pointer-events-none inline-flex h-4 select-none items-center gap-0.5 rounded border border-border bg-background px-1.5 font-mono text-3xs font-medium text-muted-foreground shrink-0">
               ⌘K
@@ -212,7 +215,7 @@ export function Header() {
             size="icon"
             onClick={() => setSearchOpen(true)}
             className="md:hidden size-9 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
-            title="Search (Ctrl+K)"
+            title="Tìm kiếm nhanh (Ctrl+K)"
           >
             <Search className="size-4.5" />
           </Button>
@@ -312,6 +315,15 @@ export function Header() {
                 <span>Điều phối & Lịch hẹn</span>
               </CommandItem>
             )}
+            {(can(PERMISSIONS.REQUEST_READ_ALL) || can(PERMISSIONS.REQUEST_MANAGE)) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/schedule')}
+                className="cursor-pointer"
+              >
+                <Clock className="size-4 me-2 text-muted-foreground" />
+                <span>Lịch đội thợ &amp; Ca trực</span>
+              </CommandItem>
+            )}
             {can(PERMISSIONS.REQUEST_MANAGE) && (
               <CommandItem
                 onSelect={() => handleCommandNavigate('/admin/warranties')}
@@ -348,6 +360,15 @@ export function Header() {
                 <span>Quản lý dịch vụ</span>
               </CommandItem>
             )}
+            {can(PERMISSIONS.ATTENDANCE_CLOCK_OWN) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/attendance/me')}
+                className="cursor-pointer"
+              >
+                <Clock className="size-4 me-2 text-muted-foreground" />
+                <span>Chấm công cá nhân</span>
+              </CommandItem>
+            )}
             {(can(PERMISSIONS.ATTENDANCE_CLOCK_OWN) || can(PERMISSIONS.ATTENDANCE_READ_ALL)) && (
               <CommandItem
                 onSelect={() => handleCommandNavigate('/attendance')}
@@ -355,6 +376,15 @@ export function Header() {
               >
                 <CalendarDays className="size-4 me-2 text-muted-foreground" />
                 <span>Bảng chấm công</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.SALARY_CONFIG_READ) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/salaries/config')}
+                className="cursor-pointer"
+              >
+                <Settings2 className="size-4 me-2 text-muted-foreground" />
+                <span>Cấu hình lương</span>
               </CommandItem>
             )}
             {can(PERMISSIONS.PAYROLL_READ) && (
@@ -377,7 +407,7 @@ export function Header() {
             )}
             {can(PERMISSIONS.USER_READ_ALL) && (
               <CommandItem
-                onSelect={() => handleCommandNavigate('/admin/users')}
+                onSelect={() => handleCommandNavigate('/admin/employees')}
                 className="cursor-pointer"
               >
                 <Users className="size-4 me-2 text-muted-foreground" />
@@ -400,6 +430,15 @@ export function Header() {
               >
                 <FolderTree className="size-4 me-2 text-muted-foreground" />
                 <span>Quản lý menu</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.ACCOUNT_READ) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/activity-logs')}
+                className="cursor-pointer"
+              >
+                <Activity className="size-4 me-2 text-muted-foreground" />
+                <span>Nhật ký hệ thống</span>
               </CommandItem>
             )}
             <CommandItem

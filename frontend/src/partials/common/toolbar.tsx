@@ -11,7 +11,7 @@ const Toolbar = ({ children }: { children: ReactNode }) => {
 };
 
 const ToolbarActions = ({ children }: { children: ReactNode }) => {
-  return <div className="flex items-center gap-2.5">{children}</div>;
+  return <div className="flex flex-wrap items-center gap-2.5">{children}</div>;
 };
 
 const ToolbarPageTitle = ({ text }: { text?: string }) => {
@@ -19,7 +19,7 @@ const ToolbarPageTitle = ({ text }: { text?: string }) => {
   const pageInfo = getPageInfo(pathname);
 
   return (
-    <h1 className="text-xl font-medium leading-none text-mono">
+    <h1 className="text-xl font-semibold tracking-tight leading-snug text-mono">
       {text ?? pageInfo.title}
     </h1>
   );
@@ -34,7 +34,7 @@ const ToolbarDescription = ({ children }: { children: ReactNode }) => {
 };
 
 const ToolbarHeading = ({ children }: { children: ReactNode }) => {
-  return <div className="flex flex-col justify-center gap-2">{children}</div>;
+  return <div className="flex min-w-0 flex-col justify-center gap-1.5">{children}</div>;
 };
 
 export {

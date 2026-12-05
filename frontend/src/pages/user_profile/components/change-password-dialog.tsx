@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { AlertTriangle, KeyRound, Loader2 } from 'lucide-react';
+import { AlertTriangle, Check, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { changePasswordSchema, ChangePasswordFormValues } from '../schemas';
@@ -30,6 +30,9 @@ export function ChangePasswordDialog({
 }: ChangePasswordDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const { mutateAsync: changePassword } = useChangePassword();
 
   const form = useForm<ChangePasswordFormValues>({
@@ -70,10 +73,21 @@ export function ChangePasswordDialog({
     }
   };
 
+  const newPasswordValue = form.watch('newPassword') || '';
+  const passwordRules = [
+    { label: 'Ít nhất 8 ký tự', ok: newPasswordValue.length >= 8 },
+    { label: 'Có chữ hoa (A-Z)', ok: /[A-Z]/.test(newPasswordValue) },
+    { label: 'Có chữ thường (a-z)', ok: /[a-z]/.test(newPasswordValue) },
+    { label: 'Có chữ số (0-9)', ok: /[0-9]/.test(newPasswordValue) },
+  ];
+
   const handleClose = (isOpen: boolean) => {
     if (!isOpen) {
       form.reset();
       setServerError(null);
+      setShowCurrent(false);
+      setShowNew(false);
+      setShowConfirm(false);
     }
     onOpenChange(isOpen);
   };
@@ -113,12 +127,25 @@ export function ChangePasswordDialog({
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="currentPassword">Mật khẩu hiện tại</Label>
-            <Input
-              id="currentPassword"
-              type="password"
-              placeholder="••••••••"
-              {...form.register('currentPassword')}
-            />
+            <div className="relative">
+              <Input
+                id="currentPassword"
+                type={showCurrent ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder="Nhập mật khẩu hiện tại"
+                className="pe-9"
+                {...form.register('currentPassword')}
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => setShowCurrent((v) => !v)}
+                className="absolute inset-y-0 end-0 px-2.5 flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
+                title={showCurrent ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
             {form.formState.errors.currentPassword && (
               <p className="text-xs text-destructive">
                 {form.formState.errors.currentPassword.message}
@@ -128,12 +155,46 @@ export function ChangePasswordDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="newPassword">Mật khẩu mới (8–64 ký tự)</Label>
-            <Input
-              id="newPassword"
-              type="password"
-              placeholder="••••••••••••"
-              {...form.register('newPassword')}
-            />
+            <div className="relative">
+              <Input
+                id="newPassword"
+                type={showNew ? 'text' : 'password'}
+                autoComplete="new-password"
+                placeholder="Nhập mật khẩu mới"
+                className="pe-9"
+                {...form.register('newPassword')}
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => setShowNew((v) => !v)}
+                className="absolute inset-y-0 end-0 px-2.5 flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
+                title={showNew ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
+            {newPasswordValue.length > 0 && (
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                {passwordRules.map((rule) => (
+                  <div
+                    key={rule.label}
+                    className={`flex items-center gap-1.5 text-[11px] ${
+                      rule.ok
+                        ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                        : 'text-muted-foreground'
+                    }`}
+                  >
+                    <Check
+                      className={`size-3 shrink-0 ${
+                        rule.ok ? 'opacity-100' : 'opacity-30'
+                      }`}
+                    />
+                    <span>{rule.label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
             {form.formState.errors.newPassword && (
               <p className="text-xs text-destructive">
                 {form.formState.errors.newPassword.message}
@@ -143,12 +204,25 @@ export function ChangePasswordDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="confirmPassword">Xác nhận mật khẩu mới</Label>
-            <Input
-              id="confirmPassword"
-              type="password"
-              placeholder="••••••••••••"
-              {...form.register('confirmPassword')}
-            />
+            <div className="relative">
+              <Input
+                id="confirmPassword"
+                type={showConfirm ? 'text' : 'password'}
+                autoComplete="new-password"
+                placeholder="Nhập lại mật khẩu mới"
+                className="pe-9"
+                {...form.register('confirmPassword')}
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => setShowConfirm((v) => !v)}
+                className="absolute inset-y-0 end-0 px-2.5 flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
+                title={showConfirm ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                {showConfirm ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
             {form.formState.errors.confirmPassword && (
               <p className="text-xs text-destructive">
                 {form.formState.errors.confirmPassword.message}

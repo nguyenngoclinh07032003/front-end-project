@@ -1,15 +1,30 @@
 import { z } from 'zod';
 import { getChangePasswordSchema } from '@/auth/forms/change-password-schema';
 
+function normalizePhoneInput(val: string): string {
+  const cleaned = val.trim().replace(/[\s.-]+/g, '');
+  if (cleaned.startsWith('+84')) return `0${cleaned.slice(3)}`;
+  if (cleaned.startsWith('84') && cleaned.length === 11) return `0${cleaned.slice(2)}`;
+  return cleaned;
+}
+
+function normalizeWhitespace(val: string): string {
+  return val.trim().replace(/\s+/g, ' ');
+}
+
 export const profileFormSchema = z.object({
   phone: z
     .string()
-    .trim()
-    .regex(
-      /^(0|\+84)[0-9]{9,11}$/,
-      'Số điện thoại phải bắt đầu bằng 0 hoặc +84 và gồm 9-11 chữ số',
+    .transform((val) => normalizePhoneInput(val))
+    .pipe(
+      z
+        .string()
+        .regex(
+          /^0[0-9]{9,10}$/,
+          'Số điện thoại không hợp lệ (gồm 10–11 chữ số, bắt đầu bằng 0 hoặc +84)',
+        )
+        .or(z.literal('')),
     )
-    .or(z.literal(''))
     .nullable()
     .optional(),
   avatarUrl: z
@@ -21,35 +36,46 @@ export const profileFormSchema = z.object({
     .optional(),
   idCardNumber: z
     .string()
-    .trim()
-    .regex(/^([0-9]{9}|[0-9]{12})$/, 'CMND/CCCD phải đúng 9 hoặc 12 chữ số')
-    .or(z.literal(''))
+    .transform((val) => val.trim().replace(/[\s-]+/g, ''))
+    .pipe(
+      z
+        .string()
+        .regex(/^([0-9]{9}|[0-9]{12})$/, 'CMND/CCCD phải đúng 9 hoặc 12 chữ số')
+        .or(z.literal('')),
+    )
     .nullable()
     .optional(),
   dateOfBirth: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày sinh phải có định dạng YYYY-MM-DD')
-    .or(z.literal(''))
+    .refine(
+      (val) => {
+        if (!val) return true;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
+        const d = new Date(`${val}T00:00:00`);
+        if (isNaN(d.getTime())) return false;
+        const now = new Date();
+        return d <= now && d.getFullYear() >= 1900;
+      },
+      'Ngày sinh không hợp lệ (không được vượt quá ngày hiện tại)',
+    )
     .nullable()
     .optional(),
   address: z
     .string()
-    .trim()
-    .max(500, 'Địa chỉ không vượt quá 500 ký tự')
-    .or(z.literal(''))
+    .transform((val) => normalizeWhitespace(val))
+    .pipe(z.string().max(500, 'Địa chỉ không vượt quá 500 ký tự'))
     .nullable()
     .optional(),
   bankAccount: z
     .string()
-    .trim()
-    .transform((val) => val.replace(/[\s-]+/g, ''))
+    .transform((val) => val.trim().replace(/[\s.-]+/g, ''))
     .pipe(
       z
         .string()
         .regex(
           /^[0-9]{6,30}$/,
-          'Số tài khoản ngân hàng chỉ gồm chữ số (6-30 ký tự)',
+          'Số tài khoản ngân hàng chỉ gồm chữ số (6–30 ký tự)',
         )
         .or(z.literal('')),
     )
@@ -57,9 +83,8 @@ export const profileFormSchema = z.object({
     .optional(),
   bankName: z
     .string()
-    .trim()
-    .max(100, 'Tên ngân hàng không vượt quá 100 ký tự')
-    .or(z.literal(''))
+    .transform((val) => normalizeWhitespace(val))
+    .pipe(z.string().max(100, 'Tên ngân hàng không vượt quá 100 ký tự'))
     .nullable()
     .optional(),
 });
@@ -108,10 +133,10 @@ export function sanitizeProfilePayload(
   }
 
   const base = {
-    phone: sanitizeValue(values.phone),
+    phone: values.phone ? sanitizeValue(normalizePhoneInput(values.phone)) : null,
     avatarUrl: sanitizeValue(values.avatarUrl),
     dateOfBirth: formattedDob,
-    address: sanitizeValue(values.address),
+    address: values.address ? sanitizeValue(normalizeWhitespace(values.address)) : null,
   };
 
   if (!canEditAll) {
@@ -120,16 +145,19 @@ export function sanitizeProfilePayload(
   }
 
   // With users:update permission, can update all 7 fields
+  const cleanIdCard = values.idCardNumber
+    ? sanitizeValue(values.idCardNumber.replace(/[\s-]+/g, ''))
+    : null;
   const cleanBankAccount = values.bankAccount
-    ? sanitizeValue(values.bankAccount.replace(/[\s-]+/g, ''))
+    ? sanitizeValue(values.bankAccount.replace(/[\s.-]+/g, ''))
     : null;
 
   return {
     profile: {
       ...base,
-      idCardNumber: sanitizeValue(values.idCardNumber),
+      idCardNumber: cleanIdCard,
       bankAccount: cleanBankAccount,
-      bankName: sanitizeValue(values.bankName),
+      bankName: values.bankName ? sanitizeValue(normalizeWhitespace(values.bankName)) : null,
     },
   };
 }

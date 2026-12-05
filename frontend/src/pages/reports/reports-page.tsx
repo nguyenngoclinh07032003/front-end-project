@@ -38,7 +38,6 @@ import {
   CheckCircle2,
   XCircle,
   RefreshCw,
-  ExternalLink,
   ChevronLeft,
   ChevronRight,
   MapPin,
@@ -711,14 +710,29 @@ export function ReportsPage() {
                               </th>
                             )}
                             <th className="py-2.5 px-4 text-center font-semibold">Trạng thái</th>
-                            <th className="py-2.5 px-4 text-right font-semibold">Chi tiết</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border/60">
-                          {jobsList.map((job) => (
-                            <tr key={job.request_id} className="hover:bg-muted/20">
-                              <td className="py-2.5 px-4 font-mono font-bold text-foreground">
-                                {job.request_code || `#${job.request_id}`}
+                          {jobsList.map((job) => {
+                            const isLoadingRow = loadingDetailId === job.request_id;
+                            return (
+                            <tr
+                              key={job.request_id}
+                              onClick={() => {
+                                if (!isLoadingRow) void handleOpenDetail(job.request_id);
+                              }}
+                              title="Nhấn để xem chi tiết đơn hàng"
+                              className={`group cursor-pointer transition-colors hover:bg-muted/40 ${
+                                isLoadingRow ? 'opacity-60 pointer-events-none' : ''
+                              }`}
+                            >
+                              <td className="py-2.5 px-4 font-mono font-bold text-primary group-hover:underline">
+                                <span className="inline-flex items-center gap-1.5">
+                                  {isLoadingRow && (
+                                    <RefreshCw className="size-3 animate-spin text-muted-foreground" />
+                                  )}
+                                  {job.request_code || `#${job.request_id}`}
+                                </span>
                               </td>
                               <td className="py-2.5 px-4">
                                 <div className="font-semibold text-foreground">{job.contact_name}</div>
@@ -760,20 +774,9 @@ export function ReportsPage() {
                                   {job.request_status}
                                 </Badge>
                               </td>
-                              <td className="py-2.5 px-4 text-right">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={loadingDetailId === job.request_id}
-                                  onClick={() => handleOpenDetail(job.request_id)}
-                                  className="h-7 text-xs gap-1"
-                                >
-                                  <ExternalLink className="size-3" />
-                                  Xem
-                                </Button>
-                              </td>
                             </tr>
-                          ))}
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

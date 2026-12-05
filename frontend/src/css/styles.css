@@ -19,6 +19,14 @@
   html,
   body {
     font-family: var(--font-sans, 'Inter', sans-serif);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Ensure consistent vertical digit alignment across all financial & operational tables */
+  table td,
+  table th {
+    font-variant-numeric: tabular-nums;
   }
 
   /* Global sleek scrollbar styling matching Metronic design system */
@@ -51,7 +59,6 @@
 @import './components/apexcharts.css';
 @import './components/leaflet.css';
 @import './components/rating.css';
-@import './components/image-input.css';
 @import './components/scrollable.css';
 
 /* Demos */

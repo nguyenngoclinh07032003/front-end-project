@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Loader2,
   Plus,
   RefreshCw,
   ShieldAlert,
@@ -15,6 +14,7 @@ import {
   Users,
   } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Container } from '@/components/common/container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -183,9 +183,9 @@ export function TeamSchedulePage({ standalone = true }: TeamSchedulePageProps) {
       ) : (
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarPageTitle text="Lịch Đội Thợ & Ca Làm Việc" />
+            <ToolbarPageTitle text="Lịch đội thợ & Ca làm việc" />
             <ToolbarDescription>
-              Theo dõi ca trực, lịch nghỉ phép và công việc thực tế trong ngày của toàn bộ đội ngũ kỹ thuật viên (SUC-038).
+              Theo dõi ca trực, lịch nghỉ phép và công việc thực tế trong ngày của toàn bộ đội ngũ kỹ thuật viên.
             </ToolbarDescription>
           </ToolbarHeading>
 
@@ -257,14 +257,14 @@ export function TeamSchedulePage({ standalone = true }: TeamSchedulePageProps) {
               <strong>{stats.totalTechs}</strong> thợ có lịch
             </span>
           </Badge>
-          <Badge variant="outline" className="gap-1.5 py-1 px-2.5 bg-emerald-500/10 text-emerald-600 border-emerald-500/30">
+          <Badge variant="outline" className="gap-1.5 py-1 px-2.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
             <CheckCircle2 className="size-3" />
             <span>
               <strong>{stats.availableShifts}</strong> ca làm việc
             </span>
           </Badge>
           {stats.unavailableShifts > 0 && (
-            <Badge variant="outline" className="gap-1.5 py-1 px-2.5 bg-amber-500/10 text-amber-600 border-amber-500/30">
+            <Badge variant="outline" className="gap-1.5 py-1 px-2.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
               <Clock className="size-3" />
               <span>
                 <strong>{stats.unavailableShifts}</strong> ca nghỉ/bận
@@ -300,18 +300,18 @@ export function TeamSchedulePage({ standalone = true }: TeamSchedulePageProps) {
               <Clock className="size-4 text-primary" />
               Biểu đồ phân bổ ca trực & Công việc (24 giờ)
             </CardTitle>
-            <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
               <div className="flex items-center gap-1">
                 <div className="size-2.5 rounded bg-emerald-500" />
-                <span>Ca làm việc (AVAILABLE)</span>
+                <span>Ca làm việc</span>
               </div>
               <div className="flex items-center gap-1">
                 <div className="size-2.5 rounded bg-amber-500" />
-                <span>Nghỉ/Bận (UNAVAILABLE)</span>
+                <span>Nghỉ / Bận</span>
               </div>
               <div className="flex items-center gap-1">
                 <div className="size-2.5 rounded bg-sky-500" />
-                <span>Công việc (Jobs)</span>
+                <span>Công việc</span>
               </div>
             </div>
           </div>
@@ -319,9 +319,19 @@ export function TeamSchedulePage({ standalone = true }: TeamSchedulePageProps) {
 
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center p-16 text-muted-foreground gap-2">
-              <Loader2 className="size-6 animate-spin text-primary" />
-              <span className="text-xs">Đang tải lịch trình đội ngũ kỹ thuật viên...</span>
+            <div className="divide-y divide-border/60 p-4 space-y-3">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-4 pt-3 first:pt-0">
+                  <div className="flex items-center gap-2.5 w-44 shrink-0">
+                    <Skeleton className="size-8 rounded-full" />
+                    <div className="space-y-1.5 flex-1">
+                      <Skeleton className="h-3.5 w-28" />
+                      <Skeleton className="h-2.5 w-20" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-8 flex-1 rounded-md" />
+                </div>
+              ))}
             </div>
           ) : isError ? (
             <div className="p-8 text-center text-xs text-destructive flex flex-col items-center gap-2">

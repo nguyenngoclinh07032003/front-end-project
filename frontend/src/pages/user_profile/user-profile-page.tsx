@@ -33,8 +33,10 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
   const isMyProfile = mode === 'my_profile';
 
   // Permission checks
-  const canViewAdmin = isMyProfile || can('users:view');
-  const canUpdate = isMyProfile || can('users:update');
+  const canViewAdmin =
+    isMyProfile || can(PERMISSIONS.USER_READ_ALL) || can(PERMISSIONS.USER_MANAGE);
+  const canUpdate =
+    isMyProfile || can(PERMISSIONS.USER_UPDATE) || can(PERMISSIONS.USER_MANAGE);
 
   // Query profile data
   const myProfileQuery = useMyProfile({ enabled: isMyProfile });
@@ -103,7 +105,7 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate('/users')}
+              onClick={() => navigate('/admin/users')}
               className="gap-2"
             >
               <ArrowLeft className="size-4" />
@@ -152,7 +154,7 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => navigate('/users')}
+                  onClick={() => navigate('/admin/users')}
                   className="gap-1.5"
                 >
                   <ArrowLeft className="size-3.5" />
@@ -198,23 +200,23 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
         />
       )}
 
-      {/* 2. TWO-COLUMN GRID: Perfectly balanced and equal heights at bottom */}
+      {/* 2. TWO-COLUMN GRID: Balanced layout */}
       {isMyProfile ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-          {/* Left Column: Personal Info, Work Info, Roles */}
-          <div className="flex flex-col gap-6 h-full">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {/* Left Column: Personal Info & Work Info */}
+          <div className="flex flex-col gap-6">
             <PersonalInfoCard
               user={user}
               onAddInfoClick={() => setEditDialogOpen(true)}
               canEdit={canUpdate}
             />
             <WorkInfoCard user={user} position={resolvedPosition} />
-            <RolesCard roles={resolvedRoles} className="flex-1" />
           </div>
 
-          {/* Right Column: Security (Password + Email) */}
-          <div className="flex flex-col gap-6 h-full">
+          {/* Right Column: Security & Roles */}
+          <div className="flex flex-col gap-6">
             <SecurityCard user={user} />
+            <RolesCard roles={resolvedRoles} />
           </div>
         </div>
       ) : (
