@@ -217,7 +217,7 @@ test('warranty.utils: resolves warranty duration when service catalog defines wa
         subtotal: 350000,
       },
     ],
-    updated_at: '2026-12-01T08:00:00.000Z',
+    updated_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
   };
 
   // Catalog dịch vụ cấu hình 90 ngày bảo hành cho service_id: 20
@@ -235,5 +235,5 @@ test('warranty.utils: resolves warranty duration when service catalog defines wa
   assert.ok(w !== null);
   assert.equal(w?.status, 'VALID');
   assert.equal(w?.warranty_days, 90);
-  assert.ok(w?.remaining_days! > 85);
+  assert.ok(w?.remaining_days! >= 87 && w?.remaining_days! <= 90);
 });
