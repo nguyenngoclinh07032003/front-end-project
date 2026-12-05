@@ -3,6 +3,7 @@ import {
   Card,
   CardContent,
 } from '@/components/ui/card';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -278,7 +279,7 @@ export function EmployeeSalaryPolicyTable() {
             Không thể tải dữ liệu chính sách nhân sự
           </h3>
           <p className="text-xs text-muted-foreground max-w-sm">
-            {(allowancesError as any)?.response?.data?.message || 'Lỗi kết nối máy chủ.'}
+            {extractApiErrorMessage(allowancesError, 'Lỗi kết nối máy chủ.')}
           </p>
           <Button variant="outline" size="sm" onClick={handleRefetchAll} className="text-xs gap-1.5 mt-2">
             <RefreshCw className="size-3" />

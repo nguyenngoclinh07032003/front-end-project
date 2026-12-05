@@ -26,6 +26,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { useEnableTwoFactor, useSetupTwoFactor } from '../api';
 import { TwoFactorSetupResponse } from '../types';
@@ -80,7 +81,7 @@ export function TwoFactorSetupDialog({
         setSetupError('Xác thực hai lớp đã được bật trên tài khoản này.');
       } else {
         setSetupError(
-          data?.message || 'Không thể tạo phiên thiết lập 2FA. Vui lòng thử lại.',
+          extractApiErrorMessage(err, 'Không thể tạo phiên thiết lập 2FA. Vui lòng thử lại.'),
         );
       }
     } finally {
@@ -165,17 +166,18 @@ export function TwoFactorSetupDialog({
             'Phiên thiết lập đã quá 10 phút. Vui lòng bấm Thiết lập lại để lấy mã QR mới.',
           );
         } else if (data?.code === 'INVALID_TWO_FACTOR_CODE') {
-          // Display verbatim message from backend (which explains phone clock drift)
           setVerifyError(
-            data?.message ||
+            extractApiErrorMessage(
+              err,
               'Mã xác thực không hợp lệ. Vui lòng kiểm tra lại thời gian trên điện thoại của bạn.',
+            ),
           );
         } else {
-          setVerifyError(data?.message || 'Không thể kích hoạt xác thực hai lớp.');
+          setVerifyError(extractApiErrorMessage(err, 'Không thể kích hoạt xác thực hai lớp.'));
         }
       } else {
         setVerifyError(
-          data?.message || 'Đã có lỗi xảy ra. Vui lòng thử lại sau.',
+          extractApiErrorMessage(err, 'Đã có lỗi xảy ra. Vui lòng thử lại sau.'),
         );
       }
     } finally {

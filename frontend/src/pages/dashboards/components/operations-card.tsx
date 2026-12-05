@@ -1,22 +1,90 @@
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { useMemo, useState } from 'react';
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-  CartesianGrid,
-} from 'recharts';
-import { TrendingUp, CheckCircle, PlusCircle, AlertCircle, ShoppingBag } from 'lucide-react';
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '@/components/ui/chart';
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import {
+  TrendingUp,
+  CheckCircle,
+  PlusCircle,
+  AlertCircle,
+  ShoppingBag,
+} from 'lucide-react';
 import type { DashboardOperationsBlock } from '../types/dashboard.types';
 
 interface OperationsCardProps {
   operations?: DashboardOperationsBlock;
 }
 
+const chartConfig = {
+  created: {
+    label: 'Tạo mới',
+    color: 'hsl(199 89% 48%)',
+  },
+  completed: {
+    label: 'Hoàn thành',
+    color: 'hsl(160 84% 39%)',
+  },
+  cancelled: {
+    label: 'Hủy',
+    color: 'hsl(0 84% 60%)',
+  },
+} satisfies ChartConfig;
+
+type MetricFilter = 'all' | 'created' | 'completed' | 'cancelled';
+
+function formatShortDate(dateStr: string): string {
+  const parts = dateStr.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}` : dateStr;
+}
+
+function formatFullDate(dateStr: string): string {
+  const parts = dateStr.split('-');
+  return parts.length === 3 ? `Ngày ${parts[2]}/${parts[1]}/${parts[0]}` : dateStr;
+}
+
 export function OperationsCard({ operations }: OperationsCardProps) {
+  const dailyData = useMemo(
+    () =>
+      (operations?.daily || []).map((d) => ({
+        date: d.date,
+        created: d.created ?? 0,
+        completed: d.completed ?? 0,
+        cancelled: d.cancelled ?? 0,
+      })),
+    [operations?.daily],
+  );
+
+  const [timeRange, setTimeRange] = useState<'all' | '7d' | '5d' | '3d'>('all');
+  const [activeMetric, setActiveMetric] = useState<MetricFilter>('all');
+
+  const filteredData = useMemo(() => {
+    if (dailyData.length === 0) return [];
+    if (timeRange === '3d') return dailyData.slice(-3);
+    if (timeRange === '5d') return dailyData.slice(-5);
+    if (timeRange === '7d') return dailyData.slice(-7);
+    return dailyData;
+  }, [dailyData, timeRange]);
+
   if (!operations) return null;
 
   const todayCreated = operations.today?.created ?? 0;
@@ -26,18 +94,6 @@ export function OperationsCard({ operations }: OperationsCardProps) {
   const last7Cancelled = operations.last_7_days?.cancelled ?? 0;
   const openTotal = operations.open_now?.total ?? 0;
 
-  const chartData = (operations.daily || []).map((d) => {
-    // format YYYY-MM-DD to DD/MM
-    const parts = d.date.split('-');
-    const label = parts.length === 3 ? `${parts[2]}/${parts[1]}` : d.date;
-    return {
-      date: label,
-      'Tạo mới': d.created ?? 0,
-      'Hoàn thành': d.completed ?? 0,
-      'Hủy': d.cancelled ?? 0,
-    };
-  });
-
   return (
     <Card className="border border-border/80 shadow-sm">
       <CardHeader className="p-4 pb-2">
@@ -45,10 +101,10 @@ export function OperationsCard({ operations }: OperationsCardProps) {
           <div>
             <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <TrendingUp className="size-4 text-primary" />
-              Chỉ số Vận hành Dịch vụ (Operations)
+              Chỉ số Vận hành Dịch vụ
             </CardTitle>
             <CardDescription className="text-xs">
-              Thống kê sản lượng đơn hàng hôm nay và diễn biến 7 ngày qua
+              Thống kê sản lượng đơn hàng hôm nay và diễn biến theo ngày
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -109,33 +165,180 @@ export function OperationsCard({ operations }: OperationsCardProps) {
           </div>
         </div>
 
-        {/* 7-Day Chart */}
-        {chartData.length > 0 && (
-          <div className="space-y-2 pt-2">
-            <div className="text-xs font-semibold text-foreground">
-              Biểu đồ sản lượng đơn hàng 7 ngày gần nhất
+        {/* shadcn Area Chart - Interactive */}
+        {dailyData.length > 0 && (
+          <div className="rounded-xl border border-border/70 bg-card/50 pt-3 pb-2 px-3 sm:px-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-border/50 pb-3">
+              <div>
+                <h4 className="text-xs font-semibold text-foreground">
+                  Biểu đồ sản lượng đơn hàng theo ngày
+                </h4>
+                <p className="text-[11px] text-muted-foreground">
+                  Di chuột vào biểu đồ để xem chi tiết từng ngày
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Interactive series toggle */}
+                <div className="inline-flex items-center rounded-lg border border-border/70 bg-muted/30 p-0.5 text-[11px]">
+                  {(
+                    [
+                      { key: 'all', label: 'Tất cả' },
+                      { key: 'created', label: 'Tạo mới' },
+                      { key: 'completed', label: 'Hoàn thành' },
+                      { key: 'cancelled', label: 'Hủy' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setActiveMetric(item.key)}
+                      className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                        activeMetric === item.key
+                          ? 'bg-background text-foreground shadow-2xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Interactive time-range select */}
+                {dailyData.length > 3 && (
+                  <Select
+                    value={timeRange}
+                    onValueChange={(v) => setTimeRange(v as 'all' | '7d' | '5d' | '3d')}
+                  >
+                    <SelectTrigger
+                      className="h-7 w-[138px] rounded-lg text-xs"
+                      aria-label="Chọn khoảng thời gian"
+                    >
+                      <SelectValue placeholder="Toàn kỳ" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      <SelectItem value="all" className="rounded-lg text-xs">
+                        Toàn bộ ({dailyData.length} ngày)
+                      </SelectItem>
+                      {dailyData.length > 7 && (
+                        <SelectItem value="7d" className="rounded-lg text-xs">
+                          7 ngày gần nhất
+                        </SelectItem>
+                      )}
+                      {dailyData.length > 5 && (
+                        <SelectItem value="5d" className="rounded-lg text-xs">
+                          5 ngày gần nhất
+                        </SelectItem>
+                      )}
+                      <SelectItem value="3d" className="rounded-lg text-xs">
+                        3 ngày gần nhất
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
             </div>
-            <div className="h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" vertical={false} />
-                  <XAxis dataKey="date" tickLine={false} tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tickLine={false} tick={{ fontSize: 11 }} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'hsl(var(--card))',
-                      borderColor: 'hsl(var(--border))',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                    }}
+
+            <ChartContainer
+              config={chartConfig}
+              className="aspect-auto h-[250px] w-full"
+            >
+              <AreaChart
+                data={filteredData}
+                margin={{ top: 10, right: 10, left: -16, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="fillCreated" x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="5%"
+                      stopColor="var(--color-created)"
+                      stopOpacity={0.75}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor="var(--color-created)"
+                      stopOpacity={0.05}
+                    />
+                  </linearGradient>
+                  <linearGradient id="fillCompleted" x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="5%"
+                      stopColor="var(--color-completed)"
+                      stopOpacity={0.75}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor="var(--color-completed)"
+                      stopOpacity={0.05}
+                    />
+                  </linearGradient>
+                  <linearGradient id="fillCancelled" x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="5%"
+                      stopColor="var(--color-cancelled)"
+                      stopOpacity={0.65}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor="var(--color-cancelled)"
+                      stopOpacity={0.05}
+                    />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                  minTickGap={20}
+                  tickFormatter={(value) => formatShortDate(String(value))}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                />
+                <ChartTooltip
+                  cursor={false}
+                  content={
+                    <ChartTooltipContent
+                      labelFormatter={(value) => formatFullDate(String(value))}
+                      indicator="dot"
+                    />
+                  }
+                />
+                {(activeMetric === 'all' || activeMetric === 'cancelled') && (
+                  <Area
+                    dataKey="cancelled"
+                    type="monotone"
+                    fill="url(#fillCancelled)"
+                    stroke="var(--color-cancelled)"
+                    strokeWidth={2}
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
-                  <Bar dataKey="Tạo mới" fill="#0284c7" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Hoàn thành" fill="#10b981" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Hủy" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+                )}
+                {(activeMetric === 'all' || activeMetric === 'completed') && (
+                  <Area
+                    dataKey="completed"
+                    type="monotone"
+                    fill="url(#fillCompleted)"
+                    stroke="var(--color-completed)"
+                    strokeWidth={2}
+                  />
+                )}
+                {(activeMetric === 'all' || activeMetric === 'created') && (
+                  <Area
+                    dataKey="created"
+                    type="monotone"
+                    fill="url(#fillCreated)"
+                    stroke="var(--color-created)"
+                    strokeWidth={2}
+                  />
+                )}
+                <ChartLegend content={<ChartLegendContent />} />
+              </AreaChart>
+            </ChartContainer>
           </div>
         )}
       </CardContent>

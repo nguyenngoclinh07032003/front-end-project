@@ -24,6 +24,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { parseApiError } from '@/lib/api-error';
 import { getSigninSchema, SigninSchemaType } from '../forms/signin-schema';
 
 export function SignInPage() {
@@ -111,6 +112,7 @@ export function SignInPage() {
 
       const status = err?.response?.status;
       const data = err?.response?.data;
+      const parsed = parseApiError(err);
 
       if (status === 401) {
         setErrorMessage('Email hoặc mật khẩu không đúng');
@@ -121,20 +123,16 @@ export function SignInPage() {
         } else if (code === 'ACCOUNT_INACTIVE') {
           setErrorMessage('Tài khoản đã ngừng hoạt động, vui lòng liên hệ quản trị viên.');
         } else {
-          setErrorMessage(data?.message || 'Từ chối truy cập vào tài khoản này.');
+          setErrorMessage(parsed.message || 'Từ chối truy cập vào tài khoản này.');
         }
       } else if (status === 429) {
         setErrorMessage(
           'Quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau vài phút.',
         );
-      } else if (status === 400 && Array.isArray(data?.message)) {
-        setErrorMessage(data.message.join(', '));
       } else if (status >= 500) {
         setErrorMessage('Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.');
       } else {
-        setErrorMessage(
-          data?.message || err?.message || 'Đăng nhập thất bại. Vui lòng thử lại.',
-        );
+        setErrorMessage(parsed.message || 'Đăng nhập thất bại. Vui lòng thử lại.');
       }
     } finally {
       setIsProcessing(false);
@@ -172,9 +170,8 @@ export function SignInPage() {
         setTwoFactorChallenge(null);
         setTwoFactorCode('');
       } else {
-        setErrorMessage(
-          err?.response?.data?.message || 'Xác thực không thành công. Vui lòng thử lại.',
-        );
+        const parsed = parseApiError(err);
+        setErrorMessage(parsed.message || 'Xác thực không thành công. Vui lòng thử lại.');
       }
     } finally {
       setIsProcessing(false);

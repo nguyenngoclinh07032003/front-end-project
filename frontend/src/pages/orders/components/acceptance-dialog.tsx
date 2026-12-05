@@ -25,7 +25,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { OfficeRequestItem } from '../types/order.types';
 import { useOfficeOrderBill } from '../api/orders.queries';
-import { calculateOrderWarranty } from '../utils/warranty.utils';
 import { formatVnd } from './orders-table';
 
 interface AcceptanceDialogProps {
@@ -74,13 +73,14 @@ export function AcceptanceDialog({
     }, 0) ||
     0;
 
-  const calculatedWarranty = calculateOrderWarranty(order, true);
-  const isNoWarranty =
-    order.warranty === null ||
-    calculatedWarranty?.status === 'NO_WARRANTY' ||
-    (order.warranty ? (order.warranty.warranty_days || 0) <= 0 : (calculatedWarranty?.warranty_days || 0) <= 0);
-  const warrantyDays = isNoWarranty ? 0 : (order.warranty?.warranty_days || calculatedWarranty?.warranty_days || 0);
-  const warrantyCode = order.warranty?.warranty_code || calculatedWarranty?.warranty_code || `BH-${order.request_code}`;
+  const hasBackendWarranty = Boolean(
+    order.warranty &&
+      order.warranty.status !== 'NO_WARRANTY' &&
+      ((order.warranty.warranty_days || 0) > 0 || Boolean(order.warranty.expires_at)),
+  );
+  const isNoWarranty = !hasBackendWarranty;
+  const warrantyDays = hasBackendWarranty ? (order.warranty?.warranty_days || 0) : 0;
+  const warrantyCode = order.warranty?.warranty_code || `BH-${order.request_code}`;
 
   const handleSubmit = async () => {
     if (!isPaid) {

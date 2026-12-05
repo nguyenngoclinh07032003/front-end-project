@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -94,8 +95,8 @@ export function AttendanceCellDialog({
       });
       toast.success('Đã cập nhật trạng thái ngày làm việc.');
       onSuccess?.();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi lưu thông tin ngày.');
+    } catch (err: unknown) {
+      toast.error(extractApiErrorMessage(err, 'Có lỗi xảy ra khi lưu thông tin ngày.'));
     }
   };
 
@@ -111,8 +112,8 @@ export function AttendanceCellDialog({
       });
       toast.success(`Đã duyệt ca "${shift.shiftName}".`);
       onSuccess?.();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi duyệt ca.');
+    } catch (err: unknown) {
+      toast.error(extractApiErrorMessage(err, 'Có lỗi xảy ra khi duyệt ca.'));
     }
   };
 
@@ -128,8 +129,8 @@ export function AttendanceCellDialog({
       });
       toast.success(`Đã gỡ ca "${shift.shiftName}".`);
       onSuccess?.();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi gỡ ca.');
+    } catch (err: unknown) {
+      toast.error(extractApiErrorMessage(err, 'Có lỗi xảy ra khi gỡ ca.'));
     }
   };
 

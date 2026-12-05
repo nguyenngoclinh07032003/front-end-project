@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/auth/context/auth-context';
 import { authService } from '@/auth/services/auth-service';
 import { api } from '@/lib/axios.config';
+import { parseApiError } from '@/lib/api-error';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -187,9 +188,8 @@ export function OnboardingPage({ isModal = false }: OnboardingPageProps) {
       if (status === 429) {
         setEmailError('Bạn đã thao tác quá nhiều lần. Vui lòng thử lại sau một phút.');
       } else {
-        setEmailError(
-          err?.response?.data?.message || 'Không thể gửi mã xác thực. Vui lòng thử lại.',
-        );
+        const parsed = parseApiError(err);
+        setEmailError(parsed.message || 'Không thể gửi mã xác thực. Vui lòng thử lại.');
       }
     } finally {
       setIsUpdatingEmail(false);
@@ -226,9 +226,8 @@ export function OnboardingPage({ isModal = false }: OnboardingPageProps) {
       if (status === 429) {
         setEmailError('Bạn đã thao tác quá nhiều lần. Vui lòng thử lại sau một phút.');
       } else {
-        setEmailError(
-          err?.response?.data?.message || 'Không thể gửi mã xác thực. Vui lòng thử lại.',
-        );
+        const parsed = parseApiError(err);
+        setEmailError(parsed.message || 'Không thể gửi mã xác thực. Vui lòng thử lại.');
       }
     }
   };
@@ -255,9 +254,8 @@ export function OnboardingPage({ isModal = false }: OnboardingPageProps) {
       } else if (status === 422 || code === 'INVALID_VERIFICATION_CODE') {
         setEmailError('Mã không đúng hoặc đã hết hạn. Vui lòng kiểm tra lại.');
       } else {
-        setEmailError(
-          err?.response?.data?.message || 'Mã xác thực không hợp lệ. Vui lòng thử lại.',
-        );
+        const parsed = parseApiError(err);
+        setEmailError(parsed.message || 'Mã xác thực không hợp lệ. Vui lòng thử lại.');
       }
     } finally {
       setIsSubmittingCode(false);
@@ -278,17 +276,14 @@ export function OnboardingPage({ isModal = false }: OnboardingPageProps) {
       navigate('/auth/signin', { replace: true });
     } catch (err: any) {
       const status = err?.response?.status;
-      const data = err?.response?.data;
+      const parsed = parseApiError(err);
 
       if (status === 429) {
         setPasswordError('Bạn đã thao tác quá nhiều lần. Thử lại sau một phút.');
-      } else if (status === 401) {
+      } else if (parsed.code === 'INVALID_CURRENT_PASSWORD' || status === 401) {
         setPasswordError('Mật khẩu hiện tại không chính xác.');
-      } else if (data?.message) {
-        const msg = Array.isArray(data.message) ? data.message.join(', ') : data.message;
-        setPasswordError(msg);
       } else {
-        setPasswordError('Không thể đổi mật khẩu. Vui lòng kiểm tra lại.');
+        setPasswordError(parsed.message || 'Không thể đổi mật khẩu. Vui lòng kiểm tra lại.');
       }
     } finally {
       setIsSubmittingPassword(false);

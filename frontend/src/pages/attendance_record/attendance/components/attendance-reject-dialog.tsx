@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -71,13 +72,8 @@ export function AttendanceRejectDialog({ target, open, onOpenChange, onSuccess }
       );
       onOpenChange(false);
       onSuccess?.();
-    } catch (err: any) {
-      const respData = err?.response?.data;
-      if (respData?.code === 'ATTENDANCE_LOCKED') {
-        toast.error('Ngày này đã bị chốt sổ lương, không thể thay đổi quyết định duyệt.');
-      } else {
-        toast.error(respData?.message || 'Có lỗi xảy ra khi từ chối ca làm việc.');
-      }
+    } catch (err: unknown) {
+      toast.error(extractApiErrorMessage(err, 'Có lỗi xảy ra khi từ chối ca làm việc.'));
     }
   };
 

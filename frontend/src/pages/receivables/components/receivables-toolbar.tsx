@@ -128,7 +128,13 @@ export function ReceivablesToolbar({
         >
           <span>Quá hạn</span>
           {overdueCount > 0 && (
-            <Badge className="bg-white/20 text-white text-[10px] py-0 px-1.5 h-4 border-none">
+            <Badge
+              className={`text-[10px] py-0 px-1.5 h-4 border-none ${
+                overdueFilter === 'overdue'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+              }`}
+            >
               {overdueCount}
             </Badge>
           )}

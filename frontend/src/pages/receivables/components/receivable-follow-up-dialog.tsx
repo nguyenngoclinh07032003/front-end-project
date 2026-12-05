@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PhoneCall, Loader2, Calendar, FileText } from 'lucide-react';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -77,24 +78,20 @@ export function ReceivableFollowUpDialog({
       setNewDueDate('');
       if (onSuccess) onSuccess();
     } catch (err: unknown) {
-      const errorData = (err as { response?: { status?: number; data?: { code?: string; message?: string; errors?: Array<{ field?: string; message?: string }> } } })?.response;
-      if (errorData?.status === 409 || errorData?.data?.code === 'NOT_RECEIVABLE') {
-        toast.error('Đơn này không còn công nợ');
+      const parsed = parseApiError(err);
+      if (parsed.code === 'NOT_RECEIVABLE') {
+        toast.error(parsed.message || 'Đơn này không còn công nợ');
         onOpenChange(false);
         if (onSuccess) onSuccess();
         return;
       }
 
-      if (errorData?.status === 400 && errorData?.data?.errors?.length) {
-        const errorsMap: Record<string, string> = {};
-        errorData.data.errors.forEach((e) => {
-          if (e.field) errorsMap[e.field] = e.message || 'Lỗi không hợp lệ';
-        });
-        setFieldErrors(errorsMap);
+      if (parsed.errors && Object.keys(parsed.errors).length > 0) {
+        setFieldErrors(parsed.errors);
         return;
       }
 
-      toast.error(errorData?.data?.message || 'Có lỗi xảy ra khi ghi nhận đôn đốc.');
+      toast.error(parsed.message || 'Có lỗi xảy ra khi ghi nhận đôn đốc.');
     }
   };
 

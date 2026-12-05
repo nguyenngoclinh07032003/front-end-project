@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ShieldAlert, ShieldCheck, XCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -35,7 +36,12 @@ export function WarrantyDecisionDialog({
   const [note, setNote] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
 
-  const isOriginalExpired = order?.original_warranty?.status === 'OUT_OF_WARRANTY';
+  const isOriginalNoWarranty =
+    order?.original_warranty === null ||
+    order?.original_warranty?.status === 'NO_WARRANTY';
+  const isOriginalExpired =
+    isOriginalNoWarranty ||
+    order?.original_warranty?.status === 'OUT_OF_WARRANTY';
   const expiresAtFormatted = order?.original_warranty?.expires_at
     ? new Date(order.original_warranty.expires_at).toLocaleDateString('vi-VN')
     : '';
@@ -43,7 +49,13 @@ export function WarrantyDecisionDialog({
   useEffect(() => {
     if (open && order) {
       setFieldError(null);
-      if (order.original_warranty?.status === 'OUT_OF_WARRANTY') {
+      if (
+        order.original_warranty === null ||
+        order.original_warranty?.status === 'NO_WARRANTY'
+      ) {
+        setDecision('REJECTED');
+        setNote('Từ chối bảo hành: đơn gốc không có bảo hành dịch vụ');
+      } else if (order.original_warranty?.status === 'OUT_OF_WARRANTY') {
         // Đơn gốc đã hết hạn: mặc định chọn Từ chối và điền sẵn lý do
         setDecision('REJECTED');
         setNote(
@@ -89,7 +101,7 @@ export function WarrantyDecisionDialog({
       });
 
       if (res && typeof res === 'object' && 'warning' in res && res.warning === 'APPROVED_OUT_OF_WARRANTY') {
-        toast.warning('Đã duyệt ngoại lệ (đơn gốc đã hết hạn bảo hành)');
+        toast.warning('Đã duyệt ngoại lệ (đơn gốc đã hết hạn hoặc không có bảo hành dịch vụ)');
       } else {
         toast.success(
           decision === 'APPROVED'
@@ -100,23 +112,19 @@ export function WarrantyDecisionDialog({
       onOpenChange(false);
       setNote('');
     } catch (err: unknown) {
-      const errorData = (err as { response?: { status?: number; data?: { code?: string; message?: string; errors?: Array<{ field?: string; message?: string }> } } })?.response;
-      if (errorData?.status === 409 || errorData?.data?.code === 'NOT_WARRANTY_PENDING') {
-        toast.error('Đơn đã được xử lý từ trước');
+      const parsed = parseApiError(err);
+      if (parsed.code === 'NOT_WARRANTY_PENDING') {
+        toast.error(parsed.message || 'Đơn đã được xử lý từ trước');
         onOpenChange(false);
         return;
       }
 
-      if (errorData?.status === 400 && errorData?.data?.errors?.length) {
-        const noteErr = errorData.data.errors.find((x) => x.field === 'note');
-        if (noteErr?.message) {
-          setFieldError(noteErr.message);
-          return;
-        }
+      if (parsed.errors?.note) {
+        setFieldError(parsed.errors.note);
+        return;
       }
 
-      const msg = errorData?.data?.message;
-      setFieldError(msg || 'Có lỗi xảy ra khi xử lý quyết định bảo hành.');
+      setFieldError(parsed.message || 'Có lỗi xảy ra khi xử lý quyết định bảo hành.');
     }
   };
 

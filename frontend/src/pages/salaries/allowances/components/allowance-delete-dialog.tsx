@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { useDeleteAllowance } from '../../api';
 import { PayrollLockDetails, SalaryUser } from '../../common/types';
@@ -71,7 +72,7 @@ export function AllowanceDeleteDialog({
         return;
       }
       toast.error(
-        data?.message || 'Có lỗi xảy ra khi xóa bản ghi phụ cấp trách nhiệm.',
+        extractApiErrorMessage(err, 'Có lỗi xảy ra khi xóa bản ghi phụ cấp trách nhiệm.'),
       );
     }
   };

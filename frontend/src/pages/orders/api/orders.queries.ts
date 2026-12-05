@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { LOCAL_ERROR_META } from '@/hooks/use-invalidate';
 export { queryKeys };
 import {
   AcceptancePayload,
@@ -183,6 +184,7 @@ export function useAcceptanceOrder() {
   const qc = useQueryClient();
   return useMutation({
     retry: false,
+    meta: LOCAL_ERROR_META,
     mutationFn: ({
       id,
       payload,
@@ -222,6 +224,7 @@ export function useCreateHotlineOrder() {
   const qc = useQueryClient();
   return useMutation({
     retry: false,
+    meta: LOCAL_ERROR_META,
     mutationFn: (payload: CreateHotlineRequestPayload) =>
       officeOrdersApi.createHotline(payload),
     onSuccess: async () => {
@@ -238,6 +241,7 @@ export function useCreateReworkOrder() {
   const qc = useQueryClient();
   return useMutation({
     retry: false,
+    meta: LOCAL_ERROR_META,
     mutationFn: ({
       id,
       payload,
@@ -259,6 +263,7 @@ export function useWarrantyDecision() {
   const qc = useQueryClient();
   return useMutation({
     retry: false,
+    meta: LOCAL_ERROR_META,
     mutationFn: ({
       id,
       payload,
@@ -316,6 +321,7 @@ export function useAcceptanceRecords(
 export function useCreateAcceptanceRecord() {
   const qc = useQueryClient();
   return useMutation({
+    meta: LOCAL_ERROR_META,
     mutationFn: ({
       id,
       payload,
@@ -340,6 +346,7 @@ export function useCreateAcceptanceRecord() {
 export function useUpdateAcceptanceRecord() {
   const qc = useQueryClient();
   return useMutation({
+    meta: LOCAL_ERROR_META,
     mutationFn: ({
       id,
       recordId,
@@ -418,6 +425,7 @@ export function useUpdateInvoice() {
 export function useScheduleFollowUpMutation() {
   const qc = useQueryClient();
   return useMutation({
+    meta: LOCAL_ERROR_META,
     mutationFn: ({
       id,
       payload,
@@ -438,6 +446,7 @@ export function useScheduleFollowUpMutation() {
 export function useRescheduleFollowUpMutation() {
   const qc = useQueryClient();
   return useMutation({
+    meta: LOCAL_ERROR_META,
     mutationFn: ({
       id,
       payload,

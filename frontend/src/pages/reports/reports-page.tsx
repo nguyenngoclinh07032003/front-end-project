@@ -14,6 +14,21 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '@/components/ui/chart';
+import {
   BarChart3,
   Calendar,
   TrendingUp,
@@ -28,16 +43,7 @@ import {
   ChevronRight,
   MapPin,
 } from 'lucide-react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-  CartesianGrid,
-} from 'recharts';
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import {
   useReportsSummary,
   useReportsTechnicians,
@@ -55,8 +61,37 @@ function formatDateInput(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+function formatShortDate(dateStr: string): string {
+  const parts = dateStr.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}` : dateStr;
+}
+
+function formatFullDate(dateStr: string): string {
+  const parts = dateStr.split('-');
+  return parts.length === 3 ? `Ngày ${parts[2]}/${parts[1]}/${parts[0]}` : dateStr;
+}
+
+const reportChartConfig = {
+  created: {
+    label: 'Tạo mới',
+    color: 'hsl(199 89% 48%)',
+  },
+  completed: {
+    label: 'Hoàn thành',
+    color: 'hsl(160 84% 39%)',
+  },
+  cancelled: {
+    label: 'Hủy',
+    color: 'hsl(0 84% 60%)',
+  },
+} satisfies ChartConfig;
+
+type ReportMetricFilter = 'all' | 'created' | 'completed' | 'cancelled';
+
 export function ReportsPage() {
   const [receiptId, setReceiptId] = useState<number | null>(null);
+  const [chartTimeRange, setChartTimeRange] = useState<'all' | '30d' | '14d' | '7d'>('all');
+  const [chartMetric, setChartMetric] = useState<ReportMetricFilter>('all');
   // Default: 30 days ago to today
   const defaultTo = useMemo(() => formatDateInput(new Date()), []);
   const defaultFrom = useMemo(() => {
@@ -127,16 +162,24 @@ export function ReportsPage() {
     setFrom(formatDateInput(start));
   };
 
-  const chartData = (summaryQuery.data?.daily || []).map((d) => {
-    const parts = d.date.split('-');
-    const label = parts.length === 3 ? `${parts[2]}/${parts[1]}` : d.date;
-    return {
-      date: label,
-      'Tạo mới': d.created ?? 0,
-      'Hoàn thành': d.completed ?? 0,
-      'Hủy': d.cancelled ?? 0,
-    };
-  });
+  const chartData = useMemo(
+    () =>
+      (summaryQuery.data?.daily || []).map((d) => ({
+        date: d.date,
+        created: d.created ?? 0,
+        completed: d.completed ?? 0,
+        cancelled: d.cancelled ?? 0,
+      })),
+    [summaryQuery.data?.daily],
+  );
+
+  const filteredChartData = useMemo(() => {
+    if (chartData.length === 0) return [];
+    if (chartTimeRange === '7d') return chartData.slice(-7);
+    if (chartTimeRange === '14d') return chartData.slice(-14);
+    if (chartTimeRange === '30d') return chartData.slice(-30);
+    return chartData;
+  }, [chartData, chartTimeRange]);
 
   // Calculate metrics defensively
   const totalCreated = summaryQuery.data?.requests?.created ?? 0;
@@ -309,33 +352,179 @@ export function ReportsPage() {
                 {/* Chart & Breakdowns */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                   <Card className="lg:col-span-8 border border-border/80">
-                    <CardHeader className="p-4 pb-2">
-                      <CardTitle className="text-sm font-semibold">
-                        Diễn biến sản lượng hàng ngày ({summaryQuery.data.period?.from} → {summaryQuery.data.period?.to})
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4">
-                      <div className="h-72 w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" vertical={false} />
-                            <XAxis dataKey="date" tickLine={false} tick={{ fontSize: 11 }} />
-                            <YAxis allowDecimals={false} tickLine={false} tick={{ fontSize: 11 }} />
-                            <Tooltip
-                              contentStyle={{
-                                backgroundColor: 'hsl(var(--card))',
-                                borderColor: 'hsl(var(--border))',
-                                borderRadius: '8px',
-                                fontSize: '12px',
-                              }}
-                            />
-                            <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
-                            <Bar dataKey="Tạo mới" fill="#0284c7" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="Hoàn thành" fill="#10b981" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="Hủy" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                          </BarChart>
-                        </ResponsiveContainer>
+                    <CardHeader className="p-4 pb-3 border-b border-border/50">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div>
+                          <CardTitle className="text-sm font-semibold">
+                            Diễn biến sản lượng hàng ngày ({summaryQuery.data.period?.from} → {summaryQuery.data.period?.to})
+                          </CardTitle>
+                          <CardDescription className="text-[11px]">
+                            Di chuột vào biểu đồ để xem chi tiết số lượng đơn từng ngày
+                          </CardDescription>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="inline-flex items-center rounded-lg border border-border/70 bg-muted/30 p-0.5 text-[11px]">
+                            {(
+                              [
+                                { key: 'all', label: 'Tất cả' },
+                                { key: 'created', label: 'Tạo mới' },
+                                { key: 'completed', label: 'Hoàn thành' },
+                                { key: 'cancelled', label: 'Hủy' },
+                              ] as const
+                            ).map((item) => (
+                              <button
+                                key={item.key}
+                                type="button"
+                                onClick={() => setChartMetric(item.key)}
+                                className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                                  chartMetric === item.key
+                                    ? 'bg-background text-foreground shadow-2xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                              >
+                                {item.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {chartData.length > 7 && (
+                            <Select
+                              value={chartTimeRange}
+                              onValueChange={(v) =>
+                                setChartTimeRange(v as 'all' | '30d' | '14d' | '7d')
+                              }
+                            >
+                              <SelectTrigger
+                                className="h-7 w-[140px] rounded-lg text-xs"
+                                aria-label="Chọn khoảng hiển thị"
+                              >
+                                <SelectValue placeholder="Toàn kỳ" />
+                              </SelectTrigger>
+                              <SelectContent className="rounded-xl">
+                                <SelectItem value="all" className="rounded-lg text-xs">
+                                  Toàn kỳ ({chartData.length} ngày)
+                                </SelectItem>
+                                {chartData.length > 30 && (
+                                  <SelectItem value="30d" className="rounded-lg text-xs">
+                                    30 ngày gần nhất
+                                  </SelectItem>
+                                )}
+                                {chartData.length > 14 && (
+                                  <SelectItem value="14d" className="rounded-lg text-xs">
+                                    14 ngày gần nhất
+                                  </SelectItem>
+                                )}
+                                <SelectItem value="7d" className="rounded-lg text-xs">
+                                  7 ngày gần nhất
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                          )}
+                        </div>
                       </div>
+                    </CardHeader>
+                    <CardContent className="p-4 pt-3">
+                      <ChartContainer
+                        config={reportChartConfig}
+                        className="aspect-auto h-72 w-full"
+                      >
+                        <AreaChart
+                          data={filteredChartData}
+                          margin={{ top: 10, right: 10, left: -16, bottom: 0 }}
+                        >
+                          <defs>
+                            <linearGradient id="reportFillCreated" x1="0" y1="0" x2="0" y2="1">
+                              <stop
+                                offset="5%"
+                                stopColor="var(--color-created)"
+                                stopOpacity={0.75}
+                              />
+                              <stop
+                                offset="95%"
+                                stopColor="var(--color-created)"
+                                stopOpacity={0.05}
+                              />
+                            </linearGradient>
+                            <linearGradient id="reportFillCompleted" x1="0" y1="0" x2="0" y2="1">
+                              <stop
+                                offset="5%"
+                                stopColor="var(--color-completed)"
+                                stopOpacity={0.75}
+                              />
+                              <stop
+                                offset="95%"
+                                stopColor="var(--color-completed)"
+                                stopOpacity={0.05}
+                              />
+                            </linearGradient>
+                            <linearGradient id="reportFillCancelled" x1="0" y1="0" x2="0" y2="1">
+                              <stop
+                                offset="5%"
+                                stopColor="var(--color-cancelled)"
+                                stopOpacity={0.65}
+                              />
+                              <stop
+                                offset="95%"
+                                stopColor="var(--color-cancelled)"
+                                stopOpacity={0.05}
+                              />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid vertical={false} />
+                          <XAxis
+                            dataKey="date"
+                            tickLine={false}
+                            axisLine={false}
+                            tickMargin={8}
+                            minTickGap={24}
+                            tickFormatter={(value) => formatShortDate(String(value))}
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tickLine={false}
+                            axisLine={false}
+                            tickMargin={8}
+                          />
+                          <ChartTooltip
+                            cursor={false}
+                            content={
+                              <ChartTooltipContent
+                                labelFormatter={(value) => formatFullDate(String(value))}
+                                indicator="dot"
+                              />
+                            }
+                          />
+                          {(chartMetric === 'all' || chartMetric === 'cancelled') && (
+                            <Area
+                              dataKey="cancelled"
+                              type="monotone"
+                              fill="url(#reportFillCancelled)"
+                              stroke="var(--color-cancelled)"
+                              strokeWidth={2}
+                            />
+                          )}
+                          {(chartMetric === 'all' || chartMetric === 'completed') && (
+                            <Area
+                              dataKey="completed"
+                              type="monotone"
+                              fill="url(#reportFillCompleted)"
+                              stroke="var(--color-completed)"
+                              strokeWidth={2}
+                            />
+                          )}
+                          {(chartMetric === 'all' || chartMetric === 'created') && (
+                            <Area
+                              dataKey="created"
+                              type="monotone"
+                              fill="url(#reportFillCreated)"
+                              stroke="var(--color-created)"
+                              strokeWidth={2}
+                            />
+                          )}
+                          <ChartLegend content={<ChartLegendContent />} />
+                        </AreaChart>
+                      </ChartContainer>
                     </CardContent>
                   </Card>
 

@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Loader2, Lock, Undo2 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { useDeleteAttendanceBonus } from '../../api';
 import { AttendanceBonusItem, formatBonusAmount } from '../types';
@@ -53,12 +54,13 @@ export function AttendanceBonusDeleteDialog({
       const status = err?.response?.status;
       const respData = err?.response?.data;
       const errCode = respData?.code || respData?.errorCode;
-      const message = respData?.message;
 
       if (status === 422 && errCode === 'ATTENDANCE_BONUS_LOCKED_BY_PAYROLL') {
         setLockedError(
-          message ||
+          extractApiErrorMessage(
+            err,
             'Kỳ lương chứa ngày hiệu lực của mức thưởng này đã được chốt sổ. Không thể xoá bỏ dữ liệu đã chốt.',
+          ),
         );
         return;
       }
@@ -68,7 +70,7 @@ export function AttendanceBonusDeleteDialog({
         return;
       }
 
-      toast.error(message || 'Có lỗi xảy ra khi bỏ mức riêng. Vui lòng thử lại.');
+      toast.error(extractApiErrorMessage(err, 'Có lỗi xảy ra khi bỏ mức riêng. Vui lòng thử lại.'));
     }
   };
 

@@ -27,19 +27,49 @@ import { Textarea } from '@/components/ui/textarea';
 import { OfficeRequestItem, ReworkPayload } from '../types/order.types';
 import { checkReworkEligibility } from '../utils/rework.utils';
 
-const getTodayDateString = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
+const formatDateString = (d: Date) => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+};
+
+const getTodayDateString = () => formatDateString(new Date());
+
+const getMaxDateString = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 6);
+  return formatDateString(d);
+};
+
+const getDefaultBookingSlot = () => {
+  const now = new Date();
+  const target = new Date(now.getTime() + 60 * 60 * 1000); // +60 phút (> 45 phút)
+  const mins = target.getMinutes();
+  const roundedMins = Math.ceil(mins / 15) * 15;
+  target.setMinutes(roundedMins, 0, 0);
+
+  const h = target.getHours();
+  if (h < 8) {
+    return { date: formatDateString(now), start: '09:00', end: '11:00' };
+  }
+  if (h > 19 || (h === 19 && target.getMinutes() > 0)) {
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return { date: formatDateString(tomorrow), start: '09:00', end: '11:00' };
+  }
+  const start = `${String(h).padStart(2, '0')}:${String(target.getMinutes()).padStart(2, '0')}`;
+  const endH = Math.min(h + 2, 20);
+  const endM = endH === 20 ? 0 : target.getMinutes();
+  const end = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+  return { date: formatDateString(target), start, end };
 };
 
 interface ReworkDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order: OfficeRequestItem | null;
-  onConfirmRework: (id: number | string, payload: ReworkPayload) => Promise<void>;
+  onConfirmRework: (id: number | string, payload: ReworkPayload) => Promise<unknown>;
   isLoading?: boolean;
 }
 
@@ -50,9 +80,10 @@ export function ReworkDialog({
   onConfirmRework,
   isLoading = false,
 }: ReworkDialogProps) {
-  const [preferredDate, setPreferredDate] = useState(getTodayDateString);
-  const [startTime, setStartTime] = useState('09:00');
-  const [endTime, setEndTime] = useState('11:00');
+  const initialSlot = getDefaultBookingSlot();
+  const [preferredDate, setPreferredDate] = useState(initialSlot.date);
+  const [startTime, setStartTime] = useState(initialSlot.start);
+  const [endTime, setEndTime] = useState(initialSlot.end);
   const [note, setNote] = useState('');
   const [allowNonWorkingDay, setAllowNonWorkingDay] = useState(false);
   const [allowOutsideWindow, setAllowOutsideWindow] = useState(false);
@@ -73,13 +104,18 @@ export function ReworkDialog({
 
   useEffect(() => {
     if (open) {
-      setPreferredDate(getTodayDateString());
+      const slot = getDefaultBookingSlot();
+      setPreferredDate(slot.date);
+      setStartTime(slot.start);
+      setEndTime(slot.end);
     }
   }, [open]);
 
   if (!order) return null;
 
   const originalTech = order.assigned_technician;
+  const minDate = getTodayDateString();
+  const maxDate = getMaxDateString();
 
   const getBookingWarning = () => {
     if (!preferredDate || !startTime) return null;
@@ -92,18 +128,32 @@ export function ReworkDialog({
     const startDateTime = new Date(`${preferredDate}T${startTime}:00`);
     const now = new Date();
     const diffMinutes = (startDateTime.getTime() - now.getTime()) / (1000 * 60);
-    if (diffMinutes >= 0 && diffMinutes < 45) {
+    if (diffMinutes < 0) {
+      return 'Lịch hẹn nằm trong quá khứ. Vui lòng chọn giờ trong tương lai hoặc bật đặc cách "Vượt khung giờ nhận lịch".';
+    }
+    if (diffMinutes < 45) {
       return 'Lịch hẹn cách hiện tại dưới 45 phút. Cần bật đặc cách "Vượt khung giờ nhận lịch".';
     }
     const maxDays = new Date();
-    maxDays.setDate(maxDays.getDate() + 7);
+    maxDays.setDate(maxDays.getDate() + 6);
     maxDays.setHours(23, 59, 59, 999);
     if (startDateTime > maxDays) {
-      return 'Lịch hẹn xa hơn 7 ngày tới. Cần bật đặc cách "Vượt khung giờ nhận lịch".';
+      return 'Lịch hẹn xa hơn 7 ngày (tính cả hôm nay). Cần bật đặc cách "Vượt khung giờ nhận lịch".';
     }
     return null;
   };
   const bookingWarning = getBookingWarning();
+
+  const extractReworkCode = (res: unknown): string | null => {
+    if (!res || typeof res !== 'object') return null;
+    const r = res as Record<string, unknown>;
+    if (typeof r.request_code === 'string' && r.request_code) return r.request_code;
+    const nested = (r.rework_request || r.request || r.data) as Record<string, unknown> | undefined;
+    if (nested && typeof nested.request_code === 'string' && nested.request_code) {
+      return nested.request_code;
+    }
+    return null;
+  };
 
   const handleSubmit = async () => {
     if (!note.trim()) {
@@ -112,17 +162,18 @@ export function ReworkDialog({
     }
 
     const payload: ReworkPayload = {
-      preferred_time: `${preferredDate}T${startTime}:00.000Z`,
-      preferred_time_end: `${preferredDate}T${endTime}:00.000Z`,
+      preferred_time: new Date(`${preferredDate}T${startTime}:00`).toISOString(),
+      preferred_time_end: new Date(`${preferredDate}T${endTime}:00`).toISOString(),
       note: note.trim(),
       allow_non_working_day: allowNonWorkingDay || undefined,
       allow_outside_booking_window: allowOutsideWindow || undefined,
     };
 
     try {
-      await onConfirmRework(order.request_id, payload);
+      const res = await onConfirmRework(order.request_id, payload);
+      const createdCode = extractReworkCode(res);
       toast.success(
-        `Đã tạo đơn khắc phục KP-... và ưu tiên cử lại KTV ${originalTech?.technician_name || 'gốc'}!`,
+        `Đã tạo đơn khắc phục${createdCode ? ` ${createdCode}` : ''} và ưu tiên cử lại KTV ${originalTech?.technician_name || 'gốc'}!`,
       );
       onOpenChange(false);
       setNote('');
@@ -163,12 +214,13 @@ export function ReworkDialog({
     if (!holidayWarning.pendingPayload) return;
     try {
       const flag = holidayWarning.flagToEnable || 'allow_outside_booking_window';
-      await onConfirmRework(order.request_id, {
+      const res = await onConfirmRework(order.request_id, {
         ...holidayWarning.pendingPayload,
         [flag]: true,
       });
+      const createdCode = extractReworkCode(res);
       toast.success(
-        `Đã tạo đơn khắc phục khẩn cấp ngoài giờ và ưu tiên cử lại KTV ${originalTech?.technician_name || 'gốc'}!`,
+        `Đã tạo đơn khắc phục${createdCode ? ` ${createdCode}` : ''} ngoài giờ và ưu tiên cử lại KTV ${originalTech?.technician_name || 'gốc'}!`,
       );
       setHolidayWarning({ open: false, title: '', message: '', pendingPayload: null });
       onOpenChange(false);
@@ -230,6 +282,8 @@ export function ReworkDialog({
               <Input
                 type="date"
                 value={preferredDate}
+                min={minDate}
+                max={maxDate}
                 onChange={(e) => setPreferredDate(e.target.value)}
                 className="h-9 text-xs cursor-pointer font-mono"
               />
@@ -240,6 +294,8 @@ export function ReworkDialog({
                 <Input
                   type="time"
                   value={startTime}
+                  min="08:00"
+                  max="20:00"
                   onChange={(e) => setStartTime(e.target.value)}
                   className="h-9 text-xs"
                 />
@@ -247,6 +303,8 @@ export function ReworkDialog({
                 <Input
                   type="time"
                   value={endTime}
+                  min="08:00"
+                  max="20:00"
                   onChange={(e) => setEndTime(e.target.value)}
                   className="h-9 text-xs"
                 />
@@ -338,7 +396,7 @@ export function ReworkDialog({
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
             <AlertTriangle className="size-5" />
-            Lịch khắc phục vào ngày nghỉ / ngày lễ
+            {holidayWarning.title || 'Lịch khắc phục vào ngày nghỉ / ngày lễ'}
           </AlertDialogTitle>
           <AlertDialogDescription className="text-xs">
             {holidayWarning.message ||

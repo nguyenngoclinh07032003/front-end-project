@@ -61,22 +61,20 @@ export function ChangePasswordPage() {
     } catch (e) {
       const parsed = parseApiError(e);
       setError(parsed.message);
-      const errors: unknown = parsed.errors;
-      if (Array.isArray(errors)) {
+      const fieldErrors = parsed.errors;
+      if (fieldErrors && typeof fieldErrors === 'object' && !Array.isArray(fieldErrors)) {
         const mapping: Record<string, keyof ChangePasswordSchemaType> = {
           current_password: 'currentPassword',
+          currentPassword: 'currentPassword',
           new_password: 'newPassword',
+          newPassword: 'newPassword',
           confirm_password: 'confirmPassword',
+          confirmPassword: 'confirmPassword',
         };
-        for (const entry of errors) {
-          if (
-            entry &&
-            typeof entry === 'object' &&
-            'field' in entry &&
-            'message' in entry
-          ) {
-            const name = mapping[String(entry.field)];
-            if (name) form.setError(name, { message: String(entry.message) });
+        for (const [field, message] of Object.entries(fieldErrors)) {
+          const name = mapping[field];
+          if (name && message) {
+            form.setError(name, { message: String(message) });
           }
         }
       }

@@ -3,6 +3,7 @@ import {
   Card,
   CardContent,
 } from '@/components/ui/card';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -225,9 +226,10 @@ export function ShiftRateTable() {
                 Không thể tải dữ liệu đơn giá ca
               </h3>
               <p className="text-xs text-muted-foreground max-w-md">
-                {(error as any)?.response?.data?.message ||
-                  (error as any)?.message ||
-                  'Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại.'}
+                {extractApiErrorMessage(
+                  error,
+                  'Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại.',
+                )}
               </p>
             </div>
             <Button

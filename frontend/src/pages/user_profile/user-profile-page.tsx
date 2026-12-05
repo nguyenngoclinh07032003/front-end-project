@@ -8,6 +8,8 @@ import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { Helmet } from 'react-helmet-async';
 import { formatPageTitle } from '@/config/page-titles';
+import { extractApiErrorMessage } from '@/lib/api-error';
+import { PERMISSIONS } from '@/config/permissions';
 import { AccountProfileHero } from './components/account-profile-hero';
 import { EmailVerificationDialog } from './components/email-verification-dialog';
 import { PersonalInfoCard } from './components/personal-info-card';
@@ -48,8 +50,9 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
     refetch,
   } = isMyProfile ? myProfileQuery : userProfileQuery;
 
-  // Query job positions for position lookup
-  const { data: positions = [] } = usePositions();
+  // Query job positions for position lookup only if user has permission
+  const canReadPositions = can(PERMISSIONS.POSITION_MANAGE) || can(PERMISSIONS.USER_READ_ALL);
+  const { data: positions = [] } = usePositions({ enabled: canReadPositions });
 
   // Smooth skeleton delay to prevent UI flicker
   const { showInitialSkeleton } = useMinDelay({
@@ -130,8 +133,10 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
             <AlertCircle className="size-10 text-destructive mx-auto" />
             <h2 className="text-lg font-bold">Không tìm thấy hồ sơ người dùng</h2>
             <p className="text-sm text-muted-foreground">
-              {(error as any)?.response?.data?.message ||
-                'Đã xảy ra lỗi khi tải thông tin hồ sơ người dùng.'}
+              {extractApiErrorMessage(
+                error,
+                'Đã xảy ra lỗi khi tải thông tin hồ sơ người dùng.',
+              )}
             </p>
             <div className="flex justify-center gap-2 pt-2">
               <Button

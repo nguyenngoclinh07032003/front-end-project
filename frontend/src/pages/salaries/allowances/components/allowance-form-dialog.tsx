@@ -23,6 +23,7 @@ import {
   Plus,
   Save,
 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Link } from 'react-router';
 import { useCreateAllowance, useUpdateAllowance } from '../../api';
@@ -165,7 +166,7 @@ export function AllowanceFormDialog({
         return;
       }
 
-      toast.error(resData?.message || 'Không thể lưu mức phụ cấp mới.');
+      toast.error(extractApiErrorMessage(err, 'Không thể lưu mức phụ cấp mới.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -213,7 +214,7 @@ export function AllowanceFormDialog({
         return;
       }
 
-      toast.error(resData?.message || 'Không thể cập nhật sửa lỗi mức phụ cấp.');
+      toast.error(extractApiErrorMessage(err, 'Không thể cập nhật sửa lỗi mức phụ cấp.'));
     } finally {
       setIsSubmitting(false);
     }

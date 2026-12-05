@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Card, CardFooter, CardTable } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -111,13 +112,8 @@ export function AttendanceApprovalsTable({ isActive }: AttendanceApprovalsTableP
         entryId,
       });
       toast.success(`Đã duyệt ca "${item.shift.shiftName}" của ${item.user.fullName}.`);
-    } catch (err: any) {
-      const code = err?.response?.data?.code;
-      if (code === 'CANNOT_REVIEW_OWN') {
-        toast.error('Không thể tự duyệt ca của mình.');
-      } else {
-        toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi duyệt ca.');
-      }
+    } catch (err: unknown) {
+      toast.error(extractApiErrorMessage(err, 'Có lỗi xảy ra khi duyệt ca.'));
     } finally {
       setProcessingId(null);
     }

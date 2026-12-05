@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useSalaryHistory, type SalaryHistoryResource } from '../../api';
 import { Badge } from '@/components/ui/badge';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -181,9 +182,10 @@ export function SalaryHistoryDialog({
                 Không thể tải lịch sử
               </p>
               <p className="text-xs text-muted-foreground max-w-sm">
-                {(error as any)?.response?.data?.message ||
-                  (error as any)?.message ||
-                  'Đã xảy ra lỗi khi tải dữ liệu lịch sử từ máy chủ.'}
+                {extractApiErrorMessage(
+                  error,
+                  'Đã xảy ra lỗi khi tải dữ liệu lịch sử từ máy chủ.',
+                )}
               </p>
               <Button
                 type="button"

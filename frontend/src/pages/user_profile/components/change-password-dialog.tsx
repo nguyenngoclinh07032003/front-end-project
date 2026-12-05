@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AlertTriangle, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { changePasswordSchema, ChangePasswordFormValues } from '../schemas';
 import { useChangePassword } from '../api';
 
@@ -55,18 +56,14 @@ export function ChangePasswordDialog({
       onOpenChange(false);
     } catch (err: any) {
       const status = err?.response?.status;
-      const data = err?.response?.data;
+      const parsed = parseApiError(err);
 
-      // STRICT ERROR SPECIFICATION
       if (status === 429) {
         setServerError('Bạn đã thao tác quá nhiều lần. Thử lại sau một phút.');
-      } else if (status === 401) {
+      } else if (parsed.code === 'INVALID_CURRENT_PASSWORD' || status === 401) {
         setServerError('Mật khẩu hiện tại không đúng.');
-      } else if (data?.message) {
-        const msg = Array.isArray(data.message) ? data.message.join(', ') : data.message;
-        setServerError(msg);
       } else {
-        setServerError('Không thể đổi mật khẩu. Vui lòng thử lại sau.');
+        setServerError(parsed.message || 'Không thể đổi mật khẩu. Vui lòng thử lại sau.');
       }
     } finally {
       setIsSubmitting(false);

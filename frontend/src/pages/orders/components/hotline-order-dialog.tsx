@@ -49,12 +49,42 @@ interface HotlineOrderDialogProps {
   isLoading?: boolean;
 }
 
-const getTodayDateString = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
+const formatDateString = (d: Date) => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+};
+
+const getTodayDateString = () => formatDateString(new Date());
+
+const getMaxDateString = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 6);
+  return formatDateString(d);
+};
+
+const getDefaultBookingSlot = () => {
+  const now = new Date();
+  const target = new Date(now.getTime() + 60 * 60 * 1000);
+  const mins = target.getMinutes();
+  const roundedMins = Math.ceil(mins / 15) * 15;
+  target.setMinutes(roundedMins, 0, 0);
+
+  const h = target.getHours();
+  if (h < 8) {
+    return { date: formatDateString(now), start: '09:00', end: '11:00' };
+  }
+  if (h > 19 || (h === 19 && target.getMinutes() > 0)) {
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return { date: formatDateString(tomorrow), start: '09:00', end: '11:00' };
+  }
+  const start = `${String(h).padStart(2, '0')}:${String(target.getMinutes()).padStart(2, '0')}`;
+  const endH = Math.min(h + 2, 20);
+  const endM = endH === 20 ? 0 : target.getMinutes();
+  const end = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+  return { date: formatDateString(target), start, end };
 };
 
 function toIsoDateTime(dateStr: string, timeStr: string): string {
@@ -84,10 +114,11 @@ export function HotlineOrderDialog({
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
+  const initialSlot = getDefaultBookingSlot();
   const [selectedServiceId, setSelectedServiceId] = useState<string>('');
-  const [preferredDate, setPreferredDate] = useState(getTodayDateString);
-  const [startTime, setStartTime] = useState('09:00');
-  const [endTime, setEndTime] = useState('11:00');
+  const [preferredDate, setPreferredDate] = useState(initialSlot.date);
+  const [startTime, setStartTime] = useState(initialSlot.start);
+  const [endTime, setEndTime] = useState(initialSlot.end);
   const [problem, setProblem] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [allowNonWorkingDay, setAllowNonWorkingDay] = useState(false);
@@ -110,7 +141,10 @@ export function HotlineOrderDialog({
       if (services.length > 0 && !selectedServiceId) {
         setSelectedServiceId(String(services[0].service_id));
       }
-      setPreferredDate(getTodayDateString());
+      const slot = getDefaultBookingSlot();
+      setPreferredDate(slot.date);
+      setStartTime(slot.start);
+      setEndTime(slot.end);
     }
   }, [open, services.length, selectedServiceId]);
 
@@ -225,6 +259,9 @@ export function HotlineOrderDialog({
     }
   };
 
+  const minDate = getTodayDateString();
+  const maxDate = getMaxDateString();
+
   const getBookingWarning = () => {
     if (!preferredDate || !startTime) return null;
     const [h, m] = startTime.split(':').map(Number);
@@ -236,14 +273,17 @@ export function HotlineOrderDialog({
     const startDateTime = new Date(`${preferredDate}T${startTime}:00`);
     const now = new Date();
     const diffMinutes = (startDateTime.getTime() - now.getTime()) / (1000 * 60);
-    if (diffMinutes >= 0 && diffMinutes < 45) {
+    if (diffMinutes < 0) {
+      return 'Lịch hẹn nằm trong quá khứ. Vui lòng chọn giờ trong tương lai hoặc bật đặc cách "Vượt khung giờ nhận lịch".';
+    }
+    if (diffMinutes < 45) {
       return 'Lịch hẹn cách hiện tại dưới 45 phút. Cần bật đặc cách "Vượt khung giờ nhận lịch".';
     }
     const maxDays = new Date();
-    maxDays.setDate(maxDays.getDate() + 7);
+    maxDays.setDate(maxDays.getDate() + 6);
     maxDays.setHours(23, 59, 59, 999);
     if (startDateTime > maxDays) {
-      return 'Lịch hẹn xa hơn 7 ngày tới. Cần bật đặc cách "Vượt khung giờ nhận lịch".';
+      return 'Lịch hẹn xa hơn 7 ngày (tính cả hôm nay). Cần bật đặc cách "Vượt khung giờ nhận lịch".';
     }
     return null;
   };
@@ -362,6 +402,8 @@ export function HotlineOrderDialog({
               <Input
                 type="date"
                 value={preferredDate}
+                min={minDate}
+                max={maxDate}
                 onChange={(e) => setPreferredDate(e.target.value)}
                 className="h-9 text-xs cursor-pointer font-mono"
               />
@@ -372,6 +414,8 @@ export function HotlineOrderDialog({
               <Input
                 type="time"
                 value={startTime}
+                min="08:00"
+                max="20:00"
                 onChange={(e) => setStartTime(e.target.value)}
                 className="h-9 text-xs font-mono"
               />
@@ -382,6 +426,8 @@ export function HotlineOrderDialog({
               <Input
                 type="time"
                 value={endTime}
+                min="08:00"
+                max="20:00"
                 onChange={(e) => setEndTime(e.target.value)}
                 className="h-9 text-xs font-mono"
               />

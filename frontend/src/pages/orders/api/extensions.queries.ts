@@ -5,6 +5,8 @@ import type {
   ExtensionListParams,
 } from '../types/extension.types';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
+import { LOCAL_ERROR_META } from '@/hooks/use-invalidate';
 
 // Flag ghi nhớ xem Backend VPS đã hỗ trợ endpoint /extensions hay chưa (tránh spam khi VPS chưa deploy bản 18/11)
 let isExtensionsEndpointAvailable = true;
@@ -68,6 +70,7 @@ export function useExtensionDecisionMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: LOCAL_ERROR_META,
     mutationFn: ({
       requestId,
       payload,
@@ -84,12 +87,11 @@ export function useExtensionDecisionMutation() {
       queryClient.invalidateQueries({ queryKey: extensionQueryKeys.all });
       queryClient.invalidateQueries({ queryKey: ['office', 'orders'] });
     },
-    onError: (err: any) => {
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.errors?.[0]?.message ||
-        'Không thể xử lý quyết định gia hạn. Vui lòng thử lại!';
-      toast.error(msg);
+    onError: (err: unknown) => {
+      const parsed = parseApiError(err);
+      toast.error(
+        parsed.message || 'Không thể xử lý quyết định gia hạn. Vui lòng thử lại!',
+      );
     },
   });
 }

@@ -60,8 +60,6 @@ import { WarrantyDecisionDialog } from '../orders/components/warranty-decision-d
 import { OrderDetailDialog } from '../orders/components/order-detail-dialog';
 import { ReworkDialog } from '../orders/components/rework-dialog';
 import { WarrantyDetailSheet } from './components/warranty-detail-sheet';
-import { calculateOrderWarranty } from '../orders/utils/warranty.utils';
-import { useAllServicesQuery } from '../services/api/services.queries';
 import type { EWarrantyInfo, OfficeRequestItem, MaterialWarrantyItem } from '../orders/types/order.types';
 
 function getOrderMaterialWarranties(order: OfficeRequestItem): MaterialWarrantyItem[] {
@@ -133,27 +131,6 @@ export function WarrantiesPage() {
     isLoading: isLoadingWarranties,
     refetch: refetchWarranties,
   } = useOfficeWarranties();
-
-  const { data: servicesData } = useAllServicesQuery();
-
-  const serviceWarrantyMaps = useMemo(() => {
-    const byId = new Map<number, number>();
-    const byName = new Map<string, number>();
-
-    servicesData?.items?.forEach((svc) => {
-      const days = svc.warranty_days;
-      if (days && days > 0) {
-        if (svc.service_id) {
-          byId.set(Number(svc.service_id), days);
-        }
-        if (svc.service_name) {
-          byName.set(svc.service_name.trim().toLowerCase(), days);
-        }
-      }
-    });
-
-    return { byId, byName };
-  }, [servicesData?.items]);
 
   const warrantyMutation = useWarrantyDecision();
   const createReworkMutation = useCreateReworkOrder();
@@ -240,11 +217,6 @@ export function WarrantiesPage() {
         const diff = new Date(expiresAt).getTime() - new Date(startsAt).getTime();
         if (diff > 0) wDays = Math.round(diff / (1000 * 60 * 60 * 24));
       }
-      if (!wDays && orderMatch) {
-        const calc = calculateOrderWarranty(orderMatch, true, serviceWarrantyMaps);
-        if (calc?.warranty_days) wDays = calc.warranty_days;
-        if (!expiresAt && calc?.expires_at) expiresAt = calc.expires_at;
-      }
 
       let remDays = (nestedW.remaining_days ?? raw.remaining_days) as number | undefined;
       if (remDays === undefined || remDays === null) {
@@ -306,88 +278,18 @@ export function WarrantiesPage() {
       list.push({ order: synthOrder, warranty: wObj });
     }
 
-    // 2. Dữ liệu từ allItems (GET /office/requests/all)
+    // 2. Bổ sung bảo hành linh kiện kèm theo đơn (nếu chưa có trong danh sách từ GET /office/warranties)
     for (const item of allItems) {
       const reqKey = `req-${item.request_id}`;
       const codeKey = `code-${item.request_code.toLowerCase()}`;
       const itemCode = (item.warranty?.warranty_code || `BH-${item.request_code}`).toLowerCase();
       if (seenCodes.has(reqKey) || seenCodes.has(codeKey) || seenCodes.has(itemCode)) continue;
 
-      // 2.1 Ưu tiên item.warranty từ Backend
-      if (
-        item.warranty &&
-        item.warranty.status !== 'NO_WARRANTY' &&
-        ((item.warranty.warranty_days || 0) > 0 || Boolean(item.warranty.expires_at) || Boolean(item.warranty_end_date))
-      ) {
-        seenCodes.add(itemCode);
-        seenCodes.add(reqKey);
-        seenCodes.add(codeKey);
-        const startsAt = item.warranty.starts_at || item.warranty_start_date || item.updated_at;
-        const expiresAt = item.warranty.expires_at || item.warranty_end_date || null;
-        let wDays = item.warranty.warranty_days || 0;
-        if (!wDays && startsAt && expiresAt) {
-          const diff = new Date(expiresAt).getTime() - new Date(startsAt).getTime();
-          if (diff > 0) wDays = Math.round(diff / (1000 * 60 * 60 * 24));
-        }
-        if (!wDays) {
-          const calc = calculateOrderWarranty(item, true, serviceWarrantyMaps);
-          if (calc?.warranty_days) wDays = calc.warranty_days;
-        }
-        let remDays = item.warranty.remaining_days;
-        if (remDays === undefined || remDays === null) {
-          if (expiresAt) {
-            remDays = Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
-          } else {
-            remDays = wDays;
-          }
-        }
-        list.push({
-          order: item,
-          warranty: {
-            ...item.warranty,
-            warranty_days: wDays,
-            starts_at: startsAt,
-            expires_at: expiresAt,
-            remaining_days: remDays,
-          },
-        });
-        continue;
-      }
-
-      // 2.1.b Trường hợp Backend trả về trường phẳng warranty_start_date / warranty_end_date
-      if (item.warranty_start_date || item.warranty_end_date) {
-        const calculatedW = calculateOrderWarranty(item, true, serviceWarrantyMaps);
-        if (
-          calculatedW &&
-          calculatedW.status !== 'NO_WARRANTY' &&
-          ((calculatedW.warranty_days || 0) > 0 || Boolean(calculatedW.expires_at))
-        ) {
-          seenCodes.add(itemCode);
-          seenCodes.add(reqKey);
-          seenCodes.add(codeKey);
-          list.push({ order: item, warranty: calculatedW });
-          continue;
-        }
-      }
-
-      // 2.2 Ưu tiên original_warranty từ đơn bảo hành gốc
-      if (
-        item.original_warranty &&
-        item.original_warranty.status !== 'NO_WARRANTY' &&
-        ((item.original_warranty.warranty_days || 0) > 0 || Boolean(item.original_warranty.expires_at))
-      ) {
-        seenCodes.add(itemCode);
-        seenCodes.add(reqKey);
-        seenCodes.add(codeKey);
-        list.push({ order: item, warranty: item.original_warranty });
-        continue;
-      }
-
-      // 2.3 Kiểm tra bảo hành linh kiện kèm theo đơn
       const mats = getOrderMaterialWarranties(item);
       if (mats.length > 0) {
         const firstMat = mats[0];
-        const matDays = (firstMat.warranty_months || 0) * 30 || firstMat.warranty_days || 90;
+        const matDays = (firstMat.warranty_months || 0) * 30 || firstMat.warranty_days || 0;
+        if (matDays <= 0 && !firstMat.expires_at) continue;
         const matCode = firstMat.serial_number ? `LK-${firstMat.serial_number}` : `BH-${item.request_code}`;
         seenCodes.add(matCode.toLowerCase());
         seenCodes.add(reqKey);
@@ -404,27 +306,11 @@ export function WarrantiesPage() {
             terms: `Bảo hành linh kiện: ${firstMat.material_name || firstMat.serial_number || 'Linh kiện thay thế'}`,
           },
         });
-        continue;
-      }
-
-      // 2.4 Tính toán fallback nếu đơn đã COMPLETED và có dịch vụ sửa chữa có bảo hành
-      if (item.request_status === 'COMPLETED' || item.status_label === 'Hoàn thành') {
-        const calculatedW = calculateOrderWarranty(item, true, serviceWarrantyMaps);
-        if (
-          calculatedW &&
-          calculatedW.status !== 'NO_WARRANTY' &&
-          ((calculatedW.warranty_days || 0) > 0 || Boolean(calculatedW.expires_at))
-        ) {
-          seenCodes.add(itemCode);
-          seenCodes.add(reqKey);
-          seenCodes.add(codeKey);
-          list.push({ order: item, warranty: calculatedW });
-        }
       }
     }
 
     return list;
-  }, [allItems, warrantiesData, serviceWarrantyMaps]);
+  }, [allItems, warrantiesData]);
 
   // 2. Lọc theo từ khóa tìm kiếm (hỗ trợ cả mã có tiền tố BH-, LK- và mã đơn REQ-)
   const filteredReviewItems = useMemo(() => {
@@ -1250,10 +1136,9 @@ export function WarrantiesPage() {
         order={warrantyDecisionOrder}
         isLoading={warrantyMutation.isPending}
         onConfirmDecision={async (id, payload) => {
-          await warrantyMutation.mutateAsync({ id, payload });
-          toast.success('Đã lưu quyết định xử lý bảo hành thành công!');
-          setIsDecisionOpen(false);
+          const res = await warrantyMutation.mutateAsync({ id, payload });
           void refetch();
+          return res;
         }}
       />
 
@@ -1263,8 +1148,9 @@ export function WarrantiesPage() {
         order={reworkOrder}
         isLoading={createReworkMutation.isPending}
         onConfirmRework={async (id, payload) => {
-          await createReworkMutation.mutateAsync({ id, payload });
+          const res = await createReworkMutation.mutateAsync({ id, payload });
           void refetch();
+          return res;
         }}
       />
 

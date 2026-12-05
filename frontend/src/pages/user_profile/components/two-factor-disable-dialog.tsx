@@ -18,6 +18,7 @@ import {
   Loader2,
   ShieldOff,
 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { useDisableTwoFactor } from '../api';
 
@@ -65,15 +66,14 @@ export function TwoFactorDisableDialog({
     } catch (err: any) {
       console.error('Disable 2FA error:', err);
       const status = err?.response?.status;
-      const data = err?.response?.data;
 
       if (status === 401 || status === 422) {
         setErrorMessage(
-          data?.message || 'Mật khẩu hoặc mã xác thực không chính xác.',
+          extractApiErrorMessage(err, 'Mật khẩu hoặc mã xác thực không chính xác.'),
         );
       } else {
         setErrorMessage(
-          data?.message || 'Không thể tắt xác thực hai lớp. Vui lòng thử lại sau.',
+          extractApiErrorMessage(err, 'Không thể tắt xác thực hai lớp. Vui lòng thử lại sau.'),
         );
       }
     } finally {

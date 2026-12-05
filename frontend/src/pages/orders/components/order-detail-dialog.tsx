@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import {
   AlertTriangle,
   Ban,
+  CalendarClock,
   Check,
   Clock,
   Copy,
@@ -61,13 +62,13 @@ import {
   useAcceptanceRecords,
   useRemoveSupportTechnicianMutation,
 } from '../api/orders.queries';
-import { useAllServicesQuery } from '../../services/api/services.queries';
-import { calculateOrderWarranty } from '../utils/warranty.utils';
 import { formatVnd } from './orders-table';
 import { OrderBillingTab } from './order-billing-tab';
 import { OrderRecordsTab } from './order-records-tab';
 import { WarrantyCard } from './warranty-card';
+import { ProcedureProgressCard } from '@/components/common/procedure-progress-card';
 import { MaterialWarrantyDialog } from './material-warranty-dialog';
+import { FollowUpDialog } from './follow-up-dialog';
 import {
   getOrderCustomerName,
   getOrderCustomerPhone,
@@ -242,6 +243,14 @@ export function OrderDetailDialog({
     itemName: '',
   });
 
+  const [followUpState, setFollowUpState] = useState<{
+    open: boolean;
+    mode: 'SCHEDULE' | 'RESCHEDULE';
+  }>({
+    open: false,
+    mode: 'SCHEDULE',
+  });
+
   const [copiedSerial, setCopiedSerial] = useState<string | null>(null);
 
   const handleCopySerial = (serial: string) => {
@@ -263,26 +272,6 @@ export function OrderDetailDialog({
   const { data: acceptanceRecords } = useAcceptanceRecords(
     open && orderId ? orderId : null,
   );
-  const { data: servicesData } = useAllServicesQuery({}, open);
-
-  const serviceWarrantyMaps = useMemo(() => {
-    const byId = new Map<number, number>();
-    const byName = new Map<string, number>();
-
-    servicesData?.items?.forEach((svc) => {
-      const days = svc.warranty_days;
-      if (days && days > 0) {
-        if (svc.service_id) {
-          byId.set(Number(svc.service_id), days);
-        }
-        if (svc.service_name) {
-          byName.set(svc.service_name.trim().toLowerCase(), days);
-        }
-      }
-    });
-
-    return { byId, byName };
-  }, [servicesData?.items]);
 
   const order: OfficeRequestItem | null = detailData
     ? ({
@@ -678,43 +667,63 @@ export function OrderDetailDialog({
               ? order.original_warranty
               : order.warranty;
 
-            // Tính toán bảo hành dự phòng từ danh mục nếu baseWarranty chưa có
-            const calculatedW = calculateOrderWarranty(
-              order,
-              order.request_status === 'COMPLETED' || isOrderDone,
-              serviceWarrantyMaps,
-            );
-
-            // Xác định thẻ bảo hành hiển thị: ưu tiên baseWarranty từ Backend, fallback sang calculatedW
+            // Khi đã tải chi tiết đơn mà backend trả warranty === null (hoặc original_warranty === null),
+            // không tự tính lại từ danh mục dịch vụ — hiển thị ngay "Không có bảo hành dịch vụ".
             let finalWarranty: EWarrantyInfo | null = null;
 
             if (baseWarranty && baseWarranty.status !== 'NO_WARRANTY') {
               const wDays =
                 baseWarranty.warranty_days ||
                 (baseWarranty.starts_at && baseWarranty.expires_at
-                  ? Math.max(1, Math.round((new Date(baseWarranty.expires_at).getTime() - new Date(baseWarranty.starts_at).getTime()) / (1000 * 60 * 60 * 24)))
-                  : calculatedW?.warranty_days || 0);
+                  ? Math.max(
+                      1,
+                      Math.round(
+                        (new Date(baseWarranty.expires_at).getTime() -
+                          new Date(baseWarranty.starts_at).getTime()) /
+                          (1000 * 60 * 60 * 24),
+                      ),
+                    )
+                  : 0);
 
-              finalWarranty = {
-                ...baseWarranty,
-                warranty_days: wDays,
-                remaining_days:
-                  baseWarranty.remaining_days ??
-                  (baseWarranty.expires_at
-                    ? Math.max(0, Math.ceil((new Date(baseWarranty.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-                    : wDays),
-              };
-            } else if (calculatedW && calculatedW.status !== 'NO_WARRANTY' && (calculatedW.warranty_days || 0) > 0) {
-              finalWarranty = calculatedW;
+              if (wDays > 0 || Boolean(baseWarranty.expires_at)) {
+                finalWarranty = {
+                  ...baseWarranty,
+                  warranty_days: wDays,
+                  remaining_days:
+                    baseWarranty.remaining_days ??
+                    (baseWarranty.expires_at
+                      ? Math.max(
+                          0,
+                          Math.ceil(
+                            (new Date(baseWarranty.expires_at).getTime() - Date.now()) /
+                              (1000 * 60 * 60 * 24),
+                          ),
+                        )
+                      : wDays),
+                };
+              }
             }
 
-            // Đơn không có bảo hành dịch vụ (thực sự là đơn vệ sinh/bảo dưỡng không bảo hành)
-            if (!finalWarranty || finalWarranty.status === 'NO_WARRANTY' || (finalWarranty.warranty_days || 0) === 0) {
-              if (order.request_status === 'COMPLETED' || isOrderDone) {
+            // Đơn không có bảo hành dịch vụ (warranty === null hoặc NO_WARRANTY)
+            if (
+              !finalWarranty ||
+              finalWarranty.status === 'NO_WARRANTY' ||
+              (finalWarranty.warranty_days || 0) === 0
+            ) {
+              if (
+                baseWarranty === null ||
+                order.request_status === 'COMPLETED' ||
+                isOrderDone
+              ) {
                 return (
                   <div className="p-3 rounded-xl border border-border/80 bg-muted/20 text-xs text-muted-foreground flex items-center justify-between">
-                    <span>Không có bảo hành dịch vụ (Áp dụng chính sách khắc phục miễn phí trong 72 giờ).</span>
-                    <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[11px]">
+                    <span>
+                      Không có bảo hành dịch vụ (Áp dụng chính sách khắc phục miễn phí trong 72 giờ).
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className="bg-muted text-muted-foreground border-border text-[11px]"
+                    >
                       Không bảo hành
                     </Badge>
                   </div>
@@ -730,6 +739,14 @@ export function OrderDetailDialog({
               />
             );
           })()}
+
+          {/* 2.0.5 Tiến độ thực hiện quy trình kỹ thuật */}
+          {order.procedure &&
+            !Array.isArray(order.procedure) &&
+            'services' in order.procedure &&
+            order.procedure.services.length > 0 && (
+              <ProcedureProgressCard procedure={order.procedure} />
+            )}
 
           {/* 2.1 Lượt đến nhà / Khảo sát (Visits) nếu có */}
           {Boolean(order.visits && order.visits.length > 0) && (
@@ -1296,6 +1313,36 @@ export function OrderDetailDialog({
                   );
                 })()}
 
+                {/* Xếp / Đổi lịch tái khám */}
+                {['ASSIGNED', 'IN_PROGRESS', 'DIAGNOSED_PENDING_QUOTATION', 'FOLLOW_UP_NEEDED', 'WAITING_FOR_FOLLOW_UP'].includes(
+                  order.request_status,
+                ) && (() => {
+                  const hasScheduledFollowUp = Boolean(
+                    order.visits?.some(
+                      (v) =>
+                        (v.visit_number || 1) >= 2 &&
+                        v.visit_status !== 'COMPLETED' &&
+                        v.visit_status !== 'CANCELLED',
+                    ),
+                  );
+                  return (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs gap-1 border-sky-500/35 text-sky-600 hover:bg-sky-500/10 font-medium"
+                      onClick={() =>
+                        setFollowUpState({
+                          open: true,
+                          mode: hasScheduledFollowUp ? 'RESCHEDULE' : 'SCHEDULE',
+                        })
+                      }
+                    >
+                      <CalendarClock className="size-3.5" />
+                      {hasScheduledFollowUp ? 'Đổi lịch tái khám' : 'Xếp lịch tái khám'}
+                    </Button>
+                  );
+                })()}
+
                 {/* Quyết định bảo hành */}
                 {onOpenWarrantyDecision && order.request_status === 'WARRANTY_PENDING' && (
                   <Button
@@ -1335,6 +1382,15 @@ export function OrderDetailDialog({
       mode={warrantyDialogState.mode}
       itemName={warrantyDialogState.itemName}
       orderId={order.request_id}
+    />
+
+    <FollowUpDialog
+      open={followUpState.open}
+      onOpenChange={(isOpen) =>
+        setFollowUpState((prev) => ({ ...prev, open: isOpen }))
+      }
+      order={order}
+      mode={followUpState.mode}
     />
   </>
   );

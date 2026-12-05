@@ -6,6 +6,8 @@ import type {
   UpdateShiftPayload,
 } from '../types/shift.types';
 import { toast } from 'sonner';
+import { extractApiErrorMessage } from '@/lib/api-error';
+import { LOCAL_ERROR_META } from '@/hooks/use-invalidate';
 
 export const shiftQueryKeys = {
   all: ['office', 'shifts'] as const,
@@ -31,17 +33,19 @@ export function useCreateShiftMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: LOCAL_ERROR_META,
     mutationFn: (payload: CreateShiftPayload) => shiftsApi.create(payload),
     onSuccess: () => {
       toast.success('Đã tạo ca làm việc mới thành công!');
       queryClient.invalidateQueries({ queryKey: shiftQueryKeys.all });
     },
-    onError: (err: any) => {
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.errors?.[0]?.message ||
-        'Không thể tạo ca làm việc. Vui lòng kiểm tra lại thời gian trùng ca hoặc trạng thái thợ!';
-      toast.error(msg);
+    onError: (err: unknown) => {
+      toast.error(
+        extractApiErrorMessage(
+          err,
+          'Không thể tạo ca làm việc. Vui lòng kiểm tra lại thời gian trùng ca hoặc trạng thái thợ!',
+        ),
+      );
     },
   });
 }
@@ -50,6 +54,7 @@ export function useUpdateShiftMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: LOCAL_ERROR_META,
     mutationFn: ({ id, payload }: { id: number | string; payload: UpdateShiftPayload }) =>
       shiftsApi.update(id, payload),
     onSuccess: (_data, vars) => {
@@ -60,12 +65,10 @@ export function useUpdateShiftMutation() {
       }
       queryClient.invalidateQueries({ queryKey: shiftQueryKeys.all });
     },
-    onError: (err: any) => {
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.errors?.[0]?.message ||
-        'Không thể cập nhật ca làm việc. Vui lòng thử lại!';
-      toast.error(msg);
+    onError: (err: unknown) => {
+      toast.error(
+        extractApiErrorMessage(err, 'Không thể cập nhật ca làm việc. Vui lòng thử lại!'),
+      );
     },
   });
 }

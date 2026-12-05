@@ -1,3 +1,4 @@
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { attendanceApi } from '../api/attendance.api';
 import {
   AttendanceDayData,
@@ -221,7 +222,6 @@ export async function runBulkAttendanceTasks({
 
         const respData = err?.response?.data;
         const code = respData?.code;
-        const message = respData?.message;
 
         // Branching according to API contract specification
         if (code === 'USER_INACTIVE') {
@@ -239,7 +239,7 @@ export async function runBulkAttendanceTasks({
         } else if (code === 'DATABASE_ERROR') {
           task.errorMessage = 'Lỗi máy chủ cơ sở dữ liệu. Vui lòng báo kỹ thuật.';
         } else {
-          task.errorMessage = message || 'Lỗi khi ghi nhận công hộ.';
+          task.errorMessage = extractApiErrorMessage(err, 'Lỗi khi ghi nhận công hộ.');
         }
       } finally {
         running--;

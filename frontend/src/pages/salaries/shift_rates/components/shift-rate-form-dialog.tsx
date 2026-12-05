@@ -24,6 +24,7 @@ import {
   Save,
   Sun,
 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { useCreateShiftRates, useUpdateShiftRate } from '../../api';
 import { EmployeeSelect } from '../../common/components/employee-select';
@@ -205,14 +206,14 @@ export function ShiftRateFormDialog({
 
       if (successCount > 0 && failedDayType) {
         toast.warning(
-          `Đã lưu đơn giá Ngày thường, nhưng đơn giá ${failedDayType} bị lỗi: ${resData?.message || 'Lỗi không xác định'}.`,
+          `Đã lưu đơn giá Ngày thường, nhưng đơn giá ${failedDayType} bị lỗi: ${extractApiErrorMessage(err, 'Lỗi không xác định')}.`,
         );
         onOpenChange(false);
         onSuccess?.();
         return;
       }
 
-      toast.error(resData?.message || 'Có lỗi xảy ra khi tạo đơn giá ca mới.');
+      toast.error(extractApiErrorMessage(err, 'Có lỗi xảy ra khi tạo đơn giá ca mới.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -260,7 +261,7 @@ export function ShiftRateFormDialog({
         return;
       }
 
-      toast.error(resData?.message || 'Không thể cập nhật sửa lỗi đơn giá ca.');
+      toast.error(extractApiErrorMessage(err, 'Không thể cập nhật sửa lỗi đơn giá ca.'));
     } finally {
       setIsSubmitting(false);
     }

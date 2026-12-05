@@ -384,7 +384,11 @@ export function CustomerDetailsDialog({
                           {orders.map((order) => {
                             const statusInfo = getOrderStatusBadge(order.request_status);
                             const totalAmount =
-                              order.bill?.amount_due ?? order.estimated_total ?? 0;
+                              order.amount_due ??
+                              order.payment_summary?.amount_due ??
+                              order.bill?.amount_due ??
+                              order.estimated_total ??
+                              0;
                             const techName =
                               order.technician?.full_name ||
                               order.assigned_technician?.technician_name ||

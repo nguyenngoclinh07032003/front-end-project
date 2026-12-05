@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { useDeleteShiftRate } from '../../api';
 import { PayrollLockDetails, SalaryUser } from '../../common/types';
@@ -75,7 +76,7 @@ export function ShiftRateDeleteDialog({
         return;
       }
       toast.error(
-        data?.message || 'Có lỗi xảy ra khi xóa bản ghi đơn giá ca.',
+        extractApiErrorMessage(err, 'Có lỗi xảy ra khi xóa bản ghi đơn giá ca.'),
       );
     }
   };

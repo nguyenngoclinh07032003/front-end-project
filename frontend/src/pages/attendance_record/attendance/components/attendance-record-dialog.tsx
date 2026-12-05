@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -268,7 +269,7 @@ export function AttendanceRecordDialog({
       } else if (code === 'FORBIDDEN') {
         toast.error('Thao tác trên người cùng cấp hoặc cao hơn (MANAGER với MANAGER khác: để ADMIN làm).');
       } else {
-        toast.error(respData?.message || 'Có lỗi xảy ra khi nhập công hộ.');
+        toast.error(extractApiErrorMessage(error, 'Có lỗi xảy ra khi nhập công hộ.'));
       }
     }
   };

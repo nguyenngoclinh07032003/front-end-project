@@ -3,6 +3,7 @@ import {
   Card,
   CardContent,
 } from '@/components/ui/card';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -194,8 +195,10 @@ export function AttendanceBonusTable() {
             Không thể tải danh sách mức thưởng riêng
           </h3>
           <p className="text-xs text-muted-foreground max-w-md mb-4">
-            {(error as any)?.response?.data?.message ||
-              'Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng kiểm tra lại đường truyền và thử lại.'}
+            {extractApiErrorMessage(
+              error,
+              'Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng kiểm tra lại đường truyền và thử lại.',
+            )}
           </p>
           <Button
             variant="outline"

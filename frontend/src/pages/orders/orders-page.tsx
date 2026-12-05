@@ -492,7 +492,7 @@ export function OrdersPage() {
         order={reworkOrder}
         isLoading={reworkMutation.isPending}
         onConfirmRework={async (id, payload) => {
-          await reworkMutation.mutateAsync({ id, payload });
+          return await reworkMutation.mutateAsync({ id, payload });
         }}
       />
 
@@ -510,7 +510,7 @@ export function OrdersPage() {
         order={warrantyOrder}
         isLoading={warrantyMutation.isPending}
         onConfirmDecision={async (id, payload) => {
-          await warrantyMutation.mutateAsync({ id, payload });
+          return await warrantyMutation.mutateAsync({ id, payload });
         }}
       />
     </Container>

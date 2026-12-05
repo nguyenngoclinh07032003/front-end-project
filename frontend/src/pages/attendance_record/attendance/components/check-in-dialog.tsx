@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -214,18 +215,16 @@ export function CheckInDialog({ open, onOpenChange, onSuccess }: Props) {
       } catch (err: any) {
         const respData = err?.response?.data;
         const code = respData?.code;
-        const msg = respData?.message;
 
         if (code === 'OUTSIDE_OFFICE_AREA') {
           setOutsideWarning(
-            msg ||
-              `Bạn đang cách văn phòng ~${distanceToOffice || 0}m. Cần nhập lý do giải trình để tiếp tục vào ca.`,
+            `Bạn đang cách văn phòng ~${distanceToOffice || 0}m. Cần nhập lý do giải trình để tiếp tục vào ca.`,
           );
           setNoteDialogOpen(true);
           return;
         }
 
-        let userMsg = msg || 'Có lỗi xảy ra khi chấm công.';
+        let userMsg = extractApiErrorMessage(err, 'Có lỗi xảy ra khi chấm công.');
         if (code === 'ATTENDANCE_SHIFT_DUPLICATE') {
           userMsg = 'Ca này hôm nay đã được chấm.';
         } else if (code === 'ATTENDANCE_DAY_OFF') {
@@ -396,7 +395,7 @@ export function CheckInDialog({ open, onOpenChange, onSuccess }: Props) {
                                 : 'border-muted-foreground/40'
                             }`}
                           >
-                            {isSelected && <div className="size-1.5 rounded-full bg-white" />}
+                            {isSelected && <div className="size-1.5 rounded-full bg-primary-foreground" />}
                           </div>
 
                           <div className="flex flex-col min-w-0">

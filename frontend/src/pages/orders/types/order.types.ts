@@ -1,3 +1,5 @@
+import type { RequestProcedure } from '@/schemas/request.schemas';
+
 export type RequestStatus =
   | 'RECEIVED'
   | 'ASSIGNED'
@@ -32,6 +34,7 @@ export type CashHandoverStatus = 'NOT_SUBMITTED' | 'SUBMITTED' | 'CONFIRMED' | '
 
 export interface PaymentSummary {
   channel: PaymentChannel | null; // null = chưa có khoản nào được xác nhận
+  amount_due?: number | null; // tổng hóa đơn hiện tại
   paid_amount: number; // đã nhận (đã xác nhận)
   remaining_amount: number; // còn phải thu
   paid_in_full: boolean; // phải trả > 0 và đã đủ
@@ -313,9 +316,10 @@ export interface OfficeRequestItem {
   combo_discount_amount?: number;
   voucher_code?: string | null;
   voucher_discount_amount?: number;
+  amount_due?: number | null;
   estimated_total?: number;
   visits?: VisitSummary[];
-  procedure?: Array<{ step: number; name: string; status: string }> | null;
+  procedure?: RequestProcedure | Array<{ step: number; name: string; status: string }> | null;
   review?: {
     rating?: number;
     comment?: string;

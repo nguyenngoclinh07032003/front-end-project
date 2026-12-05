@@ -570,7 +570,13 @@ export function OrdersTable({
                       {order.status_label || order.request_status}
                     </Badge>
                     <div className="text-[11px] font-semibold text-foreground">
-                      {formatVnd(order.estimated_total ?? order.bill?.amount_due ?? 0)}
+                      {formatVnd(
+                        order.amount_due ??
+                          order.payment_summary?.amount_due ??
+                          order.bill?.amount_due ??
+                          order.estimated_total ??
+                          0,
+                      )}
                       {Boolean(order.bill?.supplemental_total) && (
                         <span className="text-[10px] text-amber-600 ml-1 font-normal">
                           (+{formatVnd(order.bill?.supplemental_total)} phát sinh)
@@ -607,8 +613,8 @@ export function OrdersTable({
                 </TableCell>
 
                 {/* 6. Thao tác ngữ cảnh */}
-                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center justify-end gap-1">
+                <TableCell className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-end gap-1.5 flex-nowrap">
                     {/* Các hành động ghi yêu cầu quyền canManage */}
                     {canManage && (
                       <>
@@ -640,8 +646,13 @@ export function OrdersTable({
 
                         {/* Đơn đã hoàn thành tự động qua PayOS */}
                         {order.request_status === 'COMPLETED' && order.payment_summary?.auto_accepted && (
-                          <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[11px] py-1 px-2 font-medium">
-                            Đã xong (tự động)
+                          <Badge
+                            variant="outline"
+                            title="Đơn đã hoàn thành và tự động nghiệm thu qua PayOS"
+                            className="h-7 whitespace-nowrap shrink-0 inline-flex items-center gap-1 bg-emerald-500/10 text-emerald-500 border-emerald-500/25 text-[11px] px-2 font-medium"
+                          >
+                            <CheckCircle2 className="size-3 shrink-0" />
+                            Đã xong (Auto)
                           </Badge>
                         )}
 
@@ -649,7 +660,7 @@ export function OrdersTable({
                         {order.request_status === 'READY_FOR_ACCEPTANCE' && (
                           <Button
                             size="sm"
-                            className="h-7 text-xs gap-1 font-medium text-white bg-emerald-600 hover:bg-emerald-700"
+                            className="h-7 whitespace-nowrap shrink-0 text-xs gap-1 font-medium text-white bg-emerald-600 hover:bg-emerald-700"
                             onClick={() => onOpenAcceptance(order)}
                           >
                             <CheckCircle2 className="size-3" />
@@ -668,7 +679,7 @@ export function OrdersTable({
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-7 text-xs gap-1 border-amber-500/30 text-amber-600 hover:bg-amber-500/10"
+                                className="h-7 whitespace-nowrap shrink-0 text-xs gap-1 border-amber-500/30 text-amber-600 hover:bg-amber-500/10"
                                 title={`Khắc phục miễn phí trong 72 giờ: ${eligibility.remainingTimeFormatted}`}
                                 onClick={() => onOpenRework(order)}
                               >
@@ -681,7 +692,7 @@ export function OrdersTable({
                             return (
                               <Badge
                                 variant="outline"
-                                className="text-[10px] py-1 border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/10 cursor-pointer"
+                                className="h-7 whitespace-nowrap shrink-0 text-[11px] px-2 border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/10 cursor-pointer"
                                 title={`Click xem đơn khắc phục ${eligibility.existingReworkOrder.request_code}`}
                                 onClick={() => onSelectOrder?.(eligibility.existingReworkOrder!)}
                               >
@@ -692,7 +703,7 @@ export function OrdersTable({
                           // Đã quá hạn 3 ngày
                           return (
                             <span
-                              className="text-[10px] text-muted-foreground/60 italic cursor-not-allowed select-none px-1"
+                              className="whitespace-nowrap shrink-0 text-[11px] text-muted-foreground/60 italic cursor-not-allowed select-none px-1"
                               title={eligibility.reason || 'Đã quá thời hạn khắc phục 3 ngày'}
                             >
                               Hết hạn 3d

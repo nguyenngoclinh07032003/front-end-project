@@ -14,6 +14,7 @@ import { History, Loader2, Plus, Trash2 } from 'lucide-react';
 import { usePositionPolicyHistory, useDeletePositionPolicy } from '../api';
 import { formatSalaryDate, formatSalaryDateTime } from '../../common/formatters';
 import type { PositionCurrentPolicyRow, PositionPolicy } from '../types';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 
 interface Props {
@@ -51,8 +52,13 @@ export function PositionPolicyHistoryDialog({
       await deleteMutation.mutateAsync(item.id);
       toast.success('Đã xóa bản ghi chính sách.');
       void refetch();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Không thể xóa bản ghi chính sách (có thể đã bị chốt lương).');
+    } catch (err: unknown) {
+      toast.error(
+        extractApiErrorMessage(
+          err,
+          'Không thể xóa bản ghi chính sách (có thể đã bị chốt lương).',
+        ),
+      );
     } finally {
       setDeletingId(null);
     }

@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { AlertCircle, Image as ImageIcon, Info, Loader2, Upload, UserCog, X } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/context/auth-context';
 import { mediaUrl } from '@/lib/media';
@@ -176,21 +177,10 @@ export function ProfileEditDialog({
       toast.success('Cập nhật hồ sơ thành công!');
       onSuccess?.();
       onOpenChange(false);
-    } catch (err: any) {
-      const status = err?.response?.status;
-      const data = err?.response?.data;
-
-      if (status === 400 && data?.message) {
-        // Backend returns Vietnamese validation messages
-        const msg = Array.isArray(data.message)
-          ? data.message.join(', ')
-          : data.message;
-        setServerError(msg);
-      } else if (status === 403) {
-        setServerError('Bạn không có quyền thực hiện thao tác này.');
-      } else {
-        setServerError('Không thể cập nhật hồ sơ. Vui lòng kiểm tra lại thông tin.');
-      }
+    } catch (err: unknown) {
+      setServerError(
+        extractApiErrorMessage(err, 'Không thể cập nhật hồ sơ. Vui lòng kiểm tra lại thông tin.'),
+      );
     } finally {
       setIsSubmitting(false);
     }

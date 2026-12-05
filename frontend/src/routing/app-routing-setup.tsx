@@ -1,45 +1,91 @@
+import { lazy, Suspense } from 'react';
 import { AuthRouting } from '@/auth/auth-routing';
 import { OnboardingGuard } from '@/auth/components/onboarding-guard';
 import { RequirePermission } from '@/auth/components/require-permission';
 import { RequireAuth } from '@/auth/require-auth';
+import { ScreenLoader } from '@/components/common/screen-loader';
 import { ErrorRouting } from '@/errors/error-routing';
 import { Demo1Layout } from '@/layouts/demo1/layout';
-import {
-  AttendancePage,
-  MyAttendancePage,
-} from '@/pages/attendance_record/attendance';
-import { SalaryConfigPage } from '@/pages/salaries';
-import { PayrollPage } from '@/pages/payroll';
-import { ShopCustomersPage } from '@/pages/customers';
-import { AdminCustomersPage } from '@/pages/customers/admin-customers-page';
-import { Dashboards } from '@/pages/dashboards';
-import {
-  InventoryIdentitiesPage,
-  InventoryItemsPage,
-  InventoryProductsPage,
-} from '@/pages/inventory';
-import { MenuPage } from '@/pages/menu';
-import {
-  GptAccountDetailPage,
-  ProductManagementPage,
-} from '@/pages/product-management';
-import { RolesPage } from '@/pages/roles';
-import { ServicesPage } from '@/pages/services/services-page';
-import { TechniciansDispatchPage } from '@/pages/technicians';
-import { TeamSchedulePage } from '@/pages/schedule';
-import { OrdersPage } from '@/pages/orders/orders-page';
-import { WarrantiesPage } from '@/pages/warranties/warranties-page';
-import { ReportsPage } from '@/pages/reports';
-import { ActivityLogsPage } from '@/pages/activity-logs';
-import { PaymentsPage } from '@/pages/payments';
-import { UserProfilePage } from '@/pages/user_profile';
-import { UsersPage } from '@/pages/users';
 import { Navigate, Route, Routes } from 'react-router';
 import { PERMISSIONS } from '@/config/permissions';
 
+const AttendancePage = lazy(() =>
+  import('@/pages/attendance_record/attendance').then((m) => ({ default: m.AttendancePage })),
+);
+const MyAttendancePage = lazy(() =>
+  import('@/pages/attendance_record/attendance').then((m) => ({ default: m.MyAttendancePage })),
+);
+const SalaryConfigPage = lazy(() =>
+  import('@/pages/salaries').then((m) => ({ default: m.SalaryConfigPage })),
+);
+const PayrollPage = lazy(() =>
+  import('@/pages/payroll').then((m) => ({ default: m.PayrollPage })),
+);
+const ShopCustomersPage = lazy(() =>
+  import('@/pages/customers').then((m) => ({ default: m.ShopCustomersPage })),
+);
+const AdminCustomersPage = lazy(() =>
+  import('@/pages/customers/admin-customers-page').then((m) => ({ default: m.AdminCustomersPage })),
+);
+const Dashboards = lazy(() =>
+  import('@/pages/dashboards').then((m) => ({ default: m.Dashboards })),
+);
+const InventoryIdentitiesPage = lazy(() =>
+  import('@/pages/inventory').then((m) => ({ default: m.InventoryIdentitiesPage })),
+);
+const InventoryItemsPage = lazy(() =>
+  import('@/pages/inventory').then((m) => ({ default: m.InventoryItemsPage })),
+);
+const InventoryProductsPage = lazy(() =>
+  import('@/pages/inventory').then((m) => ({ default: m.InventoryProductsPage })),
+);
+const MenuPage = lazy(() =>
+  import('@/pages/menu').then((m) => ({ default: m.MenuPage })),
+);
+const GptAccountDetailPage = lazy(() =>
+  import('@/pages/product-management').then((m) => ({ default: m.GptAccountDetailPage })),
+);
+const ProductManagementPage = lazy(() =>
+  import('@/pages/product-management').then((m) => ({ default: m.ProductManagementPage })),
+);
+const RolesPage = lazy(() =>
+  import('@/pages/roles').then((m) => ({ default: m.RolesPage })),
+);
+const ServicesPage = lazy(() =>
+  import('@/pages/services/services-page').then((m) => ({ default: m.ServicesPage })),
+);
+const TechniciansDispatchPage = lazy(() =>
+  import('@/pages/technicians').then((m) => ({ default: m.TechniciansDispatchPage })),
+);
+const TeamSchedulePage = lazy(() =>
+  import('@/pages/schedule').then((m) => ({ default: m.TeamSchedulePage })),
+);
+const OrdersPage = lazy(() =>
+  import('@/pages/orders/orders-page').then((m) => ({ default: m.OrdersPage })),
+);
+const WarrantiesPage = lazy(() =>
+  import('@/pages/warranties/warranties-page').then((m) => ({ default: m.WarrantiesPage })),
+);
+const ReportsPage = lazy(() =>
+  import('@/pages/reports').then((m) => ({ default: m.ReportsPage })),
+);
+const ActivityLogsPage = lazy(() =>
+  import('@/pages/activity-logs').then((m) => ({ default: m.ActivityLogsPage })),
+);
+const PaymentsPage = lazy(() =>
+  import('@/pages/payments').then((m) => ({ default: m.PaymentsPage })),
+);
+const UserProfilePage = lazy(() =>
+  import('@/pages/user_profile').then((m) => ({ default: m.UserProfilePage })),
+);
+const UsersPage = lazy(() =>
+  import('@/pages/users').then((m) => ({ default: m.UsersPage })),
+);
+
 export function AppRoutingSetup() {
   return (
-    <Routes>
+    <Suspense fallback={<ScreenLoader />}>
+      <Routes>
       <Route element={<RequireAuth />}>
         {/* Onboarding page redirects to dashboard where modal is displayed */}
         <Route path="/auth/onboarding" element={<Navigate to="/" replace />} />
@@ -441,6 +487,7 @@ export function AppRoutingSetup() {
       <Route path="error/*" element={<ErrorRouting />} />
       <Route path="auth/*" element={<AuthRouting />} />
       <Route path="*" element={<Navigate to="/error/404" />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

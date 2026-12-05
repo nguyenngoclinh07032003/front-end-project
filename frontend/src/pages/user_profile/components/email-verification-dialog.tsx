@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AlertCircle, CheckCircle2, Loader2, Mail, RefreshCw } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { verifyEmailSchema, VerifyEmailFormValues } from '../schemas';
 import { useRequestEmailVerification, useVerifyEmail } from '../api';
@@ -93,7 +94,7 @@ export function EmailVerificationDialog({
         setErrorMessage('Bạn đã thao tác quá nhiều lần. Thử lại sau một phút.');
       } else {
         setErrorMessage(
-          err?.response?.data?.message || 'Không thể gửi mã xác thực. Vui lòng thử lại sau.',
+          extractApiErrorMessage(err, 'Không thể gửi mã xác thực. Vui lòng thử lại sau.'),
         );
       }
     } finally {
@@ -122,7 +123,7 @@ export function EmailVerificationDialog({
         setErrorMessage('Mã không đúng hoặc đã hết hạn. Bấm Gửi lại để nhận mã mới.');
       } else {
         setErrorMessage(
-          err?.response?.data?.message || 'Mã không đúng hoặc đã hết hạn. Bấm Gửi lại.',
+          extractApiErrorMessage(err, 'Mã không đúng hoặc đã hết hạn. Bấm Gửi lại.'),
         );
       }
     } finally {

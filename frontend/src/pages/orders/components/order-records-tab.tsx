@@ -103,13 +103,15 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
   const [invNotes, setInvNotes] = useState('');
   const [invError, setInvError] = useState<string | null>(null);
 
+  const toLocalInputValue = (d: Date) =>
+    new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
   // Open Create Acceptance
   const handleOpenCreateAcc = () => {
     setEditingAcc(null);
     setAccOutcome(passedRecord ? 'FAILED' : 'PASSED');
     setAccMethod('PAPER');
-    const now = new Date();
-    setAccDate(now.toISOString().slice(0, 16));
+    setAccDate(toLocalInputValue(new Date()));
     setAccNotes('');
     setAccError(null);
     setAccDialogOpen(true);
@@ -125,7 +127,7 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
         : acc.customer_confirmation_method,
     );
     setAccDate(
-      acc.acceptance_date ? new Date(acc.acceptance_date).toISOString().slice(0, 16) : '',
+      acc.acceptance_date ? toLocalInputValue(new Date(acc.acceptance_date)) : '',
     );
     setAccNotes(acc.notes || '');
     setAccError(null);
@@ -162,7 +164,7 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
               `Đã nghiệm thu ĐẠT! Kích hoạt thẻ bảo hành điện tử: ${wCode}`,
               {
                 description: wStarted
-                  ? `Hiệu lực đến ${new Date(String(wStarted)).toLocaleDateString('vi-VN')} và đã ghi vào Sổ Thẻ bảo hành.`
+                  ? `Hiệu lực từ ${new Date(String(wStarted)).toLocaleDateString('vi-VN')} và đã ghi vào Sổ Thẻ bảo hành.`
                   : 'Đã kích hoạt và ghi vào Sổ Thẻ bảo hành điện tử.',
                 action: {
                   label: 'Quản lý bảo hành ↗',
@@ -203,7 +205,7 @@ export function OrderRecordsTab({ order }: OrderRecordsTabProps) {
               `Đã nghiệm thu ĐẠT! Phát hành thẻ bảo hành điện tử: ${wCode}`,
               {
                 description: wStarted
-                  ? `Hiệu lực đến ${new Date(String(wStarted)).toLocaleDateString('vi-VN')} và đã ghi vào Sổ Thẻ bảo hành.`
+                  ? `Hiệu lực từ ${new Date(String(wStarted)).toLocaleDateString('vi-VN')} và đã ghi vào Sổ Thẻ bảo hành.`
                   : 'Đã kích hoạt và ghi vào Sổ Thẻ bảo hành điện tử.',
                 action: {
                   label: 'Quản lý bảo hành ↗',

@@ -24,6 +24,7 @@ import {
   Save,
   Sparkles,
 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { useCreateAttendanceBonus, useUpdateAttendanceBonus } from '../../api';
 import { EmployeeSelect } from '../../common/components/employee-select';
@@ -234,11 +235,10 @@ export function AttendanceBonusFormDialog({
     const status = errorObj?.response?.status;
     const respData = errorObj?.response?.data;
     const errCode = respData?.code || respData?.errorCode;
-    const message = respData?.message || '';
 
     if (status === 422 && errCode === 'ATTENDANCE_BONUS_LOCKED_BY_PAYROLL') {
       setLockedErrorInfo({
-        message: message || 'Kỳ lương chứa ngày hiệu lực này đã được chốt.',
+        message: extractApiErrorMessage(errorObj, 'Kỳ lương chứa ngày hiệu lực này đã được chốt.'),
         effectiveDate: effDate,
       });
       return;
@@ -272,7 +272,7 @@ export function AttendanceBonusFormDialog({
       return;
     }
 
-    toast.error(message || 'Có lỗi xảy ra khi lưu thông tin. Vui lòng thử lại.');
+    toast.error(extractApiErrorMessage(errorObj, 'Có lỗi xảy ra khi lưu thông tin. Vui lòng thử lại.'));
   };
 
   return (

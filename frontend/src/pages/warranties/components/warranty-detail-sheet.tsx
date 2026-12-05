@@ -258,7 +258,13 @@ export function WarrantyDetailSheet({
               <div className="flex items-center justify-between pt-1 border-t border-border/40">
                 <span className="text-muted-foreground">Tổng chi phí đơn:</span>
                 <span className="font-semibold text-foreground">
-                  {formatVnd(order.estimated_total ?? order.bill?.amount_due ?? 0)}
+                  {formatVnd(
+                    order.amount_due ??
+                      order.payment_summary?.amount_due ??
+                      order.bill?.amount_due ??
+                      order.estimated_total ??
+                      0,
+                  )}
                 </span>
               </div>
             </div>

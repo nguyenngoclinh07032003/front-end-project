@@ -103,6 +103,13 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error),
 );
 
+/** Only 400/401 from /auth/refresh indicates a truly dead session (FE2). */
+export function isTerminalRefreshError(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return status === 400 || status === 401;
+}
+
 /**
  * Refresh bị server từ chối (cookie hết hạn / bị thu hồi / không hợp lệ).
  * Chỉ trường hợp này mới được xoá phiên; lỗi mạng, 5xx (502 khi deploy,
@@ -253,11 +260,6 @@ apiClient.interceptors.response.use(
       // Handle 401 Unauthorized
       if (status === 401 && originalRequest) {
         const requestUrl = originalRequest.url || '';
-
-        // A wrong current password also returns 401; let the form display it.
-        if (requestUrl.includes('/auth/change-password')) {
-          return Promise.reject(error);
-        }
 
         // If 401 happens on refresh or login endpoint, DO NOT retry to avoid infinite loop
         if (

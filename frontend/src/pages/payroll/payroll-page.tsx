@@ -35,6 +35,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/auth/context/auth-context';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 
 import {
@@ -151,13 +152,12 @@ export function PayrollPage() {
         console.error('Error fetching closed payroll:', err);
         const status = err?.response?.status;
         const code = err?.response?.data?.code;
-        const msg = err?.response?.data?.message || err?.message;
 
         if (status === 422 && code === 'PAYROLL_PERIOD_NOT_CONFIGURED') {
           setEmptyType('PERIOD_NOT_CONFIGURED');
           setUiState('empty');
         } else {
-          setErrorMessage(msg || 'Lỗi khi tải bảng lương đã chốt.');
+          setErrorMessage(extractApiErrorMessage(err, 'Lỗi khi tải bảng lương đã chốt.'));
           setUiState('error');
         }
       }
@@ -207,14 +207,16 @@ export function PayrollPage() {
         console.error('Error running payroll preview:', err);
         const status = err?.response?.status;
         const code = err?.response?.data?.code;
-        const msg = err?.response?.data?.message || err?.message;
 
         if (status === 422 && code === 'PAYROLL_PERIOD_NOT_CONFIGURED') {
           setEmptyType('PERIOD_NOT_CONFIGURED');
           setUiState('empty');
         } else {
           setErrorMessage(
-            msg || 'Không thể tính nháp bảng lương. Vui lòng thử lại sau.',
+            extractApiErrorMessage(
+              err,
+              'Không thể tính nháp bảng lương. Vui lòng thử lại sau.',
+            ),
           );
           setUiState('error');
         }
@@ -322,15 +324,11 @@ export function PayrollPage() {
     } catch (err: any) {
       console.error('Error closing payroll:', err);
       const status = err?.response?.status;
-      const msg =
-        err?.response?.data?.message ||
-        err?.message ||
-        'Không thể chốt bảng lương.';
 
       if (status === 409) {
         toast.error('Kỳ lương này đã được chốt toàn bộ trước đó.');
       } else {
-        toast.error(msg);
+        toast.error(extractApiErrorMessage(err, 'Không thể chốt bảng lương.'));
       }
       throw err;
     }

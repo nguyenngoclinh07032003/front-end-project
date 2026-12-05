@@ -17,6 +17,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { extractApiErrorMessage } from '@/lib/api-error';
 import { toast } from 'sonner';
 
 interface PayrollUnlockDialogProps {
@@ -55,12 +56,8 @@ export function PayrollUnlockDialog({
       await onConfirmUnlock(trimmedReason);
       setReason('');
       onOpenChange(false);
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.message ||
-        'Không thể hủy chốt bảng lương kỳ này.';
-      toast.error(msg);
+    } catch (err: unknown) {
+      toast.error(extractApiErrorMessage(err, 'Không thể hủy chốt bảng lương kỳ này.'));
     } finally {
       setIsSubmitting(false);
     }

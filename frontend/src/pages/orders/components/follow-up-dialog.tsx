@@ -60,7 +60,7 @@ export function FollowUpDialog({
 
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
-  const [selectedTechId, setSelectedTechId] = useState<string>('');
+  const [selectedTechId, setSelectedTechId] = useState<string>('__KEEP__');
   const [noteOrReason, setNoteOrReason] = useState('');
   const [allowNonWorkingDay, setAllowNonWorkingDay] = useState(false);
   const [allowOutsideWindow, setAllowOutsideWindow] = useState(false);
@@ -96,7 +96,7 @@ export function FollowUpDialog({
 
       setStartsAt(`${yyyy}-${mm}-${dd}T09:00`);
       setEndsAt(`${yyyy}-${mm}-${dd}T11:00`);
-      setSelectedTechId('');
+      setSelectedTechId('__KEEP__');
       setNoteOrReason('');
       setAllowNonWorkingDay(false);
       setAllowOutsideWindow(false);
@@ -113,6 +113,12 @@ export function FollowUpDialog({
     startDate && endDate ? (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60) : 0;
   const isValidDuration = durationHours > 0 && durationHours <= 12;
 
+  const toLocalDateTimeStr = (d: Date) =>
+    new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const minDateTime = toLocalDateTimeStr(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 8, 0));
+  const maxDateObj = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6, 20, 0);
+  const maxDateTime = toLocalDateTimeStr(maxDateObj);
+
   const getBookingWarning = () => {
     if (!startsAt) return null;
     const startObj = new Date(startsAt);
@@ -123,14 +129,17 @@ export function FollowUpDialog({
       return 'Giờ hẹn ngoài khung giờ 08:00–20:00 (giờ VN). Cần bật đặc cách "Vượt khung giờ nhận lịch".';
     }
     const diffMinutes = (startObj.getTime() - now.getTime()) / (1000 * 60);
-    if (diffMinutes >= 0 && diffMinutes < 45) {
+    if (diffMinutes < 0) {
+      return 'Lịch hẹn nằm trong quá khứ. Vui lòng chọn giờ trong tương lai hoặc bật đặc cách "Vượt khung giờ nhận lịch".';
+    }
+    if (diffMinutes < 45) {
       return 'Lịch hẹn cách hiện tại dưới 45 phút. Cần bật đặc cách "Vượt khung giờ nhận lịch".';
     }
     const maxDays = new Date();
-    maxDays.setDate(maxDays.getDate() + 7);
+    maxDays.setDate(maxDays.getDate() + 6);
     maxDays.setHours(23, 59, 59, 999);
     if (startObj > maxDays) {
-      return 'Lịch hẹn xa hơn 7 ngày tới. Cần bật đặc cách "Vượt khung giờ nhận lịch".';
+      return 'Lịch hẹn xa hơn 7 ngày (tính cả hôm nay). Cần bật đặc cách "Vượt khung giờ nhận lịch".';
     }
     return null;
   };
@@ -161,7 +170,10 @@ export function FollowUpDialog({
           payload: {
             scheduled_start: new Date(startsAt).toISOString(),
             scheduled_end: new Date(endsAt).toISOString(),
-            technician_id: selectedTechId ? Number(selectedTechId) : undefined,
+            technician_id:
+              selectedTechId && selectedTechId !== '__KEEP__'
+                ? Number(selectedTechId)
+                : undefined,
             reason: noteOrReason.trim(),
             allow_non_working_day: allowNonWorkingDay || undefined,
             allow_outside_booking_window: allowOutsideWindow || undefined,
@@ -175,7 +187,10 @@ export function FollowUpDialog({
           payload: {
             scheduled_start: new Date(startsAt).toISOString(),
             scheduled_end: new Date(endsAt).toISOString(),
-            technician_id: selectedTechId ? Number(selectedTechId) : undefined,
+            technician_id:
+              selectedTechId && selectedTechId !== '__KEEP__'
+                ? Number(selectedTechId)
+                : undefined,
             note: noteOrReason.trim() || undefined,
             allow_non_working_day: allowNonWorkingDay || undefined,
             allow_outside_booking_window: allowOutsideWindow || undefined,
@@ -240,7 +255,10 @@ export function FollowUpDialog({
           payload: {
             scheduled_start: new Date(startsAt).toISOString(),
             scheduled_end: new Date(endsAt).toISOString(),
-            technician_id: selectedTechId ? Number(selectedTechId) : undefined,
+            technician_id:
+              selectedTechId && selectedTechId !== '__KEEP__'
+                ? Number(selectedTechId)
+                : undefined,
             reason: noteOrReason.trim(),
             ...extraFlags,
           },
@@ -252,7 +270,10 @@ export function FollowUpDialog({
           payload: {
             scheduled_start: new Date(startsAt).toISOString(),
             scheduled_end: new Date(endsAt).toISOString(),
-            technician_id: selectedTechId ? Number(selectedTechId) : undefined,
+            technician_id:
+              selectedTechId && selectedTechId !== '__KEEP__'
+                ? Number(selectedTechId)
+                : undefined,
             note: noteOrReason.trim() || undefined,
             ...extraFlags,
           },
@@ -306,6 +327,8 @@ export function FollowUpDialog({
                 <Input
                   type="datetime-local"
                   value={startsAt}
+                  min={minDateTime}
+                  max={maxDateTime}
                   onChange={(e) => setStartsAt(e.target.value)}
                   className="text-xs h-9 font-mono"
                   required
@@ -316,6 +339,8 @@ export function FollowUpDialog({
                 <Input
                   type="datetime-local"
                   value={endsAt}
+                  min={minDateTime}
+                  max={maxDateTime}
                   onChange={(e) => setEndsAt(e.target.value)}
                   className="text-xs h-9 font-mono"
                   required
@@ -356,7 +381,7 @@ export function FollowUpDialog({
                   <SelectValue placeholder="-- Giữ thợ lượt 1 hoặc chọn thợ mới --" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="" className="text-xs font-medium text-primary">
+                  <SelectItem value="__KEEP__" className="text-xs font-medium text-primary">
                     -- Giữ nguyên thợ đã làm lượt trước --
                   </SelectItem>
                   {candidates.map((cand) => (

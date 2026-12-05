@@ -1,23 +1,30 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
-import { AppsDropdownMenu } from '@/partials/topbar/apps-dropdown-menu';
-import { ChatSheet } from '@/partials/topbar/chat-sheet';
+import { PERMISSIONS } from '@/config/permissions';
 import { NotificationsSheet } from '@/partials/topbar/notifications-sheet';
 import { UserDropdownMenu } from '@/partials/topbar/user-dropdown-menu';
 import {
+  BarChart3,
+  CalendarCheck,
+  CalendarDays,
   ChevronRight,
+  ClipboardList,
+  Contact,
   FolderTree,
   LayoutDashboard,
-  LayoutGrid,
   LogIn,
   Menu,
-  MessageSquare,
   Moon,
   PanelLeft,
   PanelLeftClose,
   Search,
+  Shield,
+  ShieldCheck,
   Sun,
   User,
+  Users,
+  Wallet,
+  Wrench,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -223,41 +230,10 @@ export function Header() {
             </Button>
           )}
 
-          {/* 2. Apps Menu Dropdown */}
-          <AppsDropdownMenu
-            trigger={
-              <Button
-                variant="ghost"
-                mode="icon"
-                size="icon"
-                className="size-9 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
-                title="Apps"
-              >
-                <LayoutGrid className="size-4.5" />
-              </Button>
-            }
-          />
-
-          {/* 3. Chat / Messages Sheet */}
-          <ChatSheet
-            trigger={
-              <Button
-                variant="ghost"
-                mode="icon"
-                size="icon"
-                className="size-9 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted relative"
-                title="Chat & Messages"
-              >
-                <MessageSquare className="size-4.5" />
-                <span className="absolute top-1.5 end-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />
-              </Button>
-            }
-          />
-
-          {/* 4. Notifications Sheet (Realtime & Dynamic Badge) */}
+          {/* Notifications Sheet (Realtime & Dynamic Badge) */}
           <NotificationsSheet />
 
-          {/* 5. Theme Toggle (Sun / Moon) */}
+          {/* Theme Toggle (Sun / Moon) */}
           <Button
             variant="ghost"
             mode="icon"
@@ -265,7 +241,7 @@ export function Header() {
             onClick={handleToggleTheme}
             className="size-9 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
             title={
-              theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+              theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'
             }
           >
             {theme === 'dark' ? (
@@ -307,38 +283,149 @@ export function Header() {
 
       {/* Global Quick Search Command Dialog (Cmd+K / Ctrl+K) */}
       <CommandDialog open={searchOpen} onOpenChange={setSearchOpen}>
-        <CommandInput placeholder="Type a page, action, or command to search..." />
+        <CommandInput placeholder="Tìm nhanh trang, chức năng hoặc thao tác..." />
         <CommandList>
-          <CommandEmpty>No results found.</CommandEmpty>
-          <CommandGroup heading="Navigation">
+          <CommandEmpty>Không tìm thấy kết quả phù hợp.</CommandEmpty>
+          <CommandGroup heading="Điều hướng nhanh">
             <CommandItem
               onSelect={() => handleCommandNavigate('/')}
               className="cursor-pointer"
             >
               <LayoutDashboard className="size-4 me-2 text-muted-foreground" />
-              <span>Dashboard</span>
+              <span>Tổng quan (Dashboard)</span>
             </CommandItem>
+            {can(PERMISSIONS.REQUEST_READ_ALL) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/orders')}
+                className="cursor-pointer"
+              >
+                <ClipboardList className="size-4 me-2 text-muted-foreground" />
+                <span>Yêu cầu dịch vụ</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.REQUEST_MANAGE) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/technicians')}
+                className="cursor-pointer"
+              >
+                <CalendarCheck className="size-4 me-2 text-muted-foreground" />
+                <span>Điều phối & Lịch hẹn</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.REQUEST_MANAGE) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/warranties')}
+                className="cursor-pointer"
+              >
+                <ShieldCheck className="size-4 me-2 text-muted-foreground" />
+                <span>Quản lý bảo hành</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.REQUEST_READ_ALL) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/payments')}
+                className="cursor-pointer"
+              >
+                <Wallet className="size-4 me-2 text-muted-foreground" />
+                <span>Quản lý thanh toán & Công nợ</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.REPORT_READ) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/reports')}
+                className="cursor-pointer"
+              >
+                <BarChart3 className="size-4 me-2 text-muted-foreground" />
+                <span>Báo cáo vận hành</span>
+              </CommandItem>
+            )}
+            {(can(PERMISSIONS.SERVICE_READ) || can(PERMISSIONS.SERVICE_MANAGE)) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/services')}
+                className="cursor-pointer"
+              >
+                <Wrench className="size-4 me-2 text-muted-foreground" />
+                <span>Quản lý dịch vụ</span>
+              </CommandItem>
+            )}
+            {(can(PERMISSIONS.ATTENDANCE_CLOCK_OWN) || can(PERMISSIONS.ATTENDANCE_READ_ALL)) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/attendance')}
+                className="cursor-pointer"
+              >
+                <CalendarDays className="size-4 me-2 text-muted-foreground" />
+                <span>Bảng chấm công</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.PAYROLL_READ) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/payroll')}
+                className="cursor-pointer"
+              >
+                <Wallet className="size-4 me-2 text-muted-foreground" />
+                <span>Bảng lương</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.CUSTOMER_READ) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/customers')}
+                className="cursor-pointer"
+              >
+                <Contact className="size-4 me-2 text-muted-foreground" />
+                <span>Quản lý khách hàng</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.USER_READ_ALL) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/users')}
+                className="cursor-pointer"
+              >
+                <Users className="size-4 me-2 text-muted-foreground" />
+                <span>Quản lý nhân viên</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.ROLE_READ) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/roles')}
+                className="cursor-pointer"
+              >
+                <Shield className="size-4 me-2 text-muted-foreground" />
+                <span>Quản lý vai trò & phân quyền</span>
+              </CommandItem>
+            )}
+            {can(PERMISSIONS.MENU_MANAGE) && (
+              <CommandItem
+                onSelect={() => handleCommandNavigate('/admin/menus')}
+                className="cursor-pointer"
+              >
+                <FolderTree className="size-4 me-2 text-muted-foreground" />
+                <span>Quản lý menu</span>
+              </CommandItem>
+            )}
             <CommandItem
-              onSelect={() => handleCommandNavigate('/settings/menus')}
-              className="cursor-pointer"
-            >
-              <FolderTree className="size-4 me-2 text-muted-foreground" />
-              <span>Menu Management</span>
-            </CommandItem>
-            <CommandItem
-              onSelect={() =>
-                handleCommandNavigate('/account/home/user-profile')
-              }
+              onSelect={() => handleCommandNavigate('/account/profile')}
               className="cursor-pointer"
             >
               <User className="size-4 me-2 text-muted-foreground" />
-              <span>My Profile</span>
+              <span>Hồ sơ cá nhân</span>
             </CommandItem>
           </CommandGroup>
 
           <CommandSeparator />
 
-          <CommandGroup heading="Quick Actions">
+          <CommandGroup heading="Thao tác nhanh">
+            {canClockOwn && (
+              <CommandItem
+                onSelect={() => {
+                  setSearchOpen(false);
+                  setCheckInOpen(true);
+                }}
+                className="cursor-pointer"
+              >
+                <LogIn className="size-4 me-2 text-emerald-500" />
+                <span>Vào ca ngay (Chấm công)</span>
+              </CommandItem>
+            )}
             <CommandItem
               onSelect={() => {
                 handleToggleTheme();
@@ -352,8 +439,7 @@ export function Header() {
                 <Moon className="size-4 me-2 text-muted-foreground" />
               )}
               <span>
-                Toggle Theme (
-                {theme === 'dark' ? 'Switch to Light' : 'Switch to Dark'})
+                Đổi giao diện ({theme === 'dark' ? 'Chuyển sang Sáng' : 'Chuyển sang Tối'})
               </span>
             </CommandItem>
             <CommandItem
@@ -369,7 +455,7 @@ export function Header() {
                 <PanelLeftClose className="size-4 me-2 text-muted-foreground" />
               )}
               <span>
-                Toggle Sidebar ({isCollapsed ? 'Expand' : 'Collapse'})
+                {isCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
               </span>
             </CommandItem>
           </CommandGroup>
