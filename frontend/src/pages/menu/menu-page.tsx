@@ -9,8 +9,9 @@ import {
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
-import { Plus, RefreshCw, ShieldAlert } from 'lucide-react';
+import { ListTree, Plus, RefreshCw, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Container } from '@/components/common/container';
@@ -218,18 +219,33 @@ export function MenuPage() {
 
   if (!canManage) {
     return (
-      <Container width="fluid" className="py-12">
-        <Card className="max-w-md mx-auto border-destructive/30">
-          <CardContent className="flex flex-col items-center justify-center p-8 text-center gap-3">
-            <div className="size-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center">
-              <ShieldAlert className="size-6" />
+      <Container width="fluid" className="flex flex-col gap-5 py-5">
+        <Toolbar>
+          <ToolbarHeading>
+            <div className="flex items-center gap-2">
+              <ListTree className="size-5 text-primary" />
+              <ToolbarPageTitle text="Quản lý Menu" />
             </div>
-            <h2 className="text-base font-semibold text-foreground">
+            <ToolbarDescription>
+              Cấu hình các mục menu trên thanh bên, phân cấp tối đa 3 cấp và
+              phân quyền hiển thị.
+            </ToolbarDescription>
+          </ToolbarHeading>
+        </Toolbar>
+
+        <Card className="border border-border">
+          <CardContent className="flex flex-col items-center justify-center p-12 text-center gap-3">
+            <div className="size-16 rounded-full bg-destructive/10 text-destructive flex items-center justify-center">
+              <ShieldAlert className="size-8" />
+            </div>
+            <h2 className="text-base font-bold text-foreground">
               Truy cập bị từ chối
             </h2>
-            <p className="text-xs text-muted-foreground leading-relaxed">
+            <p className="text-sm text-muted-foreground max-w-md leading-relaxed">
               Bạn cần quyền{' '}
-              <code className="font-mono text-destructive">menus:manage</code>{' '}
+              <code className="px-1.5 py-0.5 rounded bg-muted font-mono text-xs text-destructive">
+                menus:manage
+              </code>{' '}
               để xem và quản lý menu điều hướng hệ thống.
             </p>
           </CardContent>
@@ -239,10 +255,13 @@ export function MenuPage() {
   }
 
   return (
-    <Container width="fluid" className="flex flex-col gap-5 py-5">
+    <Container width="fluid" className="flex flex-col gap-4 py-4">
       <Toolbar>
         <ToolbarHeading>
-          <ToolbarPageTitle text="Quản lý Menu" />
+          <div className="flex items-center gap-2">
+            <ListTree className="size-5 text-primary" />
+            <ToolbarPageTitle text="Quản lý Menu" />
+          </div>
           <ToolbarDescription>
             Cấu hình các mục menu trên thanh bên, phân cấp tối đa 3 cấp, thứ tự
             hiển thị và phân quyền theo tuyến đường.
@@ -253,24 +272,25 @@ export function MenuPage() {
             type="button"
             variant="outline"
             size="sm"
-            className="gap-1.5"
+            className="gap-1.5 h-9 text-xs"
             onClick={handleRefresh}
             disabled={isPageRefreshing}
             title="Làm mới dữ liệu menu từ máy chủ"
           >
             <RefreshCw
-              className={`size-3.5 ${isPageRefreshing ? 'animate-spin' : ''}`}
+              className={cn('size-3.5', isPageRefreshing && 'animate-spin')}
             />
-            Làm mới
+            <span className="hidden sm:inline">Làm mới</span>
           </Button>
 
           <Button
             type="button"
+            variant="primary"
             size="sm"
-            className="font-medium gap-1.5 shadow-xs"
+            className="h-9 text-xs font-semibold gap-1.5 shadow-xs"
             onClick={() => handleOpenCreate(null)}
           >
-            <Plus className="size-3.5" />
+            <Plus className="size-4" />
             Thêm mục menu
           </Button>
         </ToolbarActions>
@@ -287,7 +307,7 @@ export function MenuPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 lg:sticky lg:top-4 lg:h-[calc(100vh-165px)]">
             <MenuTree
               items={menuTree as any}
               selectedItem={selectedItem as any}

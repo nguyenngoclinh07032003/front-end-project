@@ -281,6 +281,8 @@ export function OrdersPage() {
         onSourceChange={(source) => updateFilter({ source: source === 'ALL' ? null : source, page: '1' })}
         selectedRequestType={selectedRequestType}
         onRequestTypeChange={(type) => updateFilter({ request_type: type === 'ALL' ? null : type, page: '1' })}
+        hasFilter={hasFilter}
+        onResetFilters={handleResetFilters}
         onOpenCreateHotline={() => setIsCreateHotlineOpen(true)}
         onRefresh={handleRefresh}
         isRefreshing={isRefreshing}
@@ -321,6 +323,7 @@ export function OrdersPage() {
         currentTab={currentTab}
         onTabChange={(tab) => updateFilter({ status: tab === 'ALL' ? null : tab, page: '1' })}
         items={orders}
+        totalCount={pagination?.total}
       />
 
       {/* 4. Error State (Khi API trả lỗi 400, 403, 500) */}
@@ -334,7 +337,7 @@ export function OrdersPage() {
               </p>
               <p className="text-destructive/90 text-xs mt-1">
                 {(error as { response?: { status?: number } })?.response?.status === 403
-                  ? 'Máy chủ phản hồi 403 Forbidden: Tài khoản hiện tại không có quyền request.manage hoặc vai trò bị hạn chế trên server.hrmss.cyou.'
+                  ? 'Tài khoản hiện tại không có quyền xem hoặc quản lý danh sách yêu cầu dịch vụ.'
                   : parseApiError(error).message || 'Vui lòng kiểm tra lại kết nối mạng hoặc phân quyền tài khoản.'}
               </p>
             </div>
@@ -353,13 +356,24 @@ export function OrdersPage() {
 
       {/* 5. Main Orders Table with Server Pagination */}
       {isLoading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-12 w-full rounded-xl" />
-          <Skeleton className="h-16 w-full rounded-xl" />
-          <Skeleton className="h-16 w-full rounded-xl" />
-          <Skeleton className="h-16 w-full rounded-xl" />
-          <Skeleton className="h-16 w-full rounded-xl" />
-        </div>
+        <Card className="overflow-hidden border border-border/80 shadow-xs">
+          <div className="border-b border-border/70 bg-muted/40 px-4 py-3 flex items-center justify-between gap-4">
+            <Skeleton className="h-4 w-44" />
+            <Skeleton className="h-8 w-36 rounded-md" />
+          </div>
+          <div className="divide-y divide-border/60">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} className="grid grid-cols-6 items-center gap-4 px-4 py-3.5">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-5 w-24 rounded-full" />
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="ms-auto h-7 w-20 rounded-md" />
+              </div>
+            ))}
+          </div>
+        </Card>
       ) : (
         <OrdersTable
           items={orders}

@@ -63,8 +63,8 @@ export const createUserSchema = z.object({
   username: z
     .string()
     .trim()
-    .min(3, 'Username must be between 3 and 50 characters')
-    .max(50, 'Username must be between 3 and 50 characters')
+    .min(3, 'Tên đăng nhập phải từ 3 đến 50 ký tự')
+    .max(50, 'Tên đăng nhập phải từ 3 đến 50 ký tự')
     .regex(
       /^[A-Za-z0-9._-]+$/,
       'Chỉ cho phép chữ cái, chữ số và các ký tự . _ - (không được chứa @)',
@@ -74,34 +74,34 @@ export const createUserSchema = z.object({
     }),
   password: z
     .string()
-    .min(12, 'Password must be at least 12 characters')
-    .max(100, 'Password cannot exceed 100 characters'),
+    .min(12, 'Mật khẩu phải có ít nhất 12 ký tự')
+    .max(100, 'Mật khẩu không được vượt quá 100 ký tự'),
   fullName: z
     .string()
     .trim()
-    .min(1, 'Full name is required')
-    .max(100, 'Full name cannot exceed 100 characters'),
+    .min(1, 'Họ và tên là bắt buộc')
+    .max(100, 'Họ và tên không được vượt quá 100 ký tự'),
   email: z
-    .string({ required_error: 'Email is required' })
+    .string({ required_error: 'Email là bắt buộc' })
     .trim()
-    .min(1, 'Email is required')
-    .email('Invalid email address format'),
+    .min(1, 'Email là bắt buộc')
+    .email('Định dạng email không hợp lệ'),
   employeeCode: z
     .string()
     .trim()
-    .max(50, 'Employee code cannot exceed 50 characters')
+    .max(50, 'Mã nhân viên không được vượt quá 50 ký tự')
     .optional()
     .default(''),
   department: z
     .string()
     .trim()
-    .max(100, 'Department cannot exceed 100 characters')
+    .max(100, 'Phòng ban không được vượt quá 100 ký tự')
     .optional()
     .default(''),
   positionId: z.coerce.number().nullable().optional(),
   hireDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày vào làm phải theo định dạng YYYY-MM-DD')
     .or(z.literal(''))
     .optional()
     .default(''),

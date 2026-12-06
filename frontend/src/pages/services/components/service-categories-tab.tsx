@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CheckSquare,
   ChevronLeft,
+  FolderTree,
   Plus,
   RefreshCw,
   Search,
@@ -13,6 +14,8 @@ import {
 } from 'lucide-react';
 import { parseApiError } from '@/lib/api-error';
 import { usePermission } from '@/hooks/use-permission';
+import { EmptyState } from '@/components/common/empty-state';
+import { TableSkeletonRows } from '@/components/common/table-skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -170,43 +173,51 @@ export function ServiceCategoriesTab() {
           <div className="flex flex-wrap gap-2">
             {canManageCategories && (
               <Button
+                size="sm"
                 variant={showSelection ? 'secondary' : 'outline'}
                 onClick={handleToggleSelectAll}
                 disabled={isTableLoading || items.length === 0}
+                className="h-9 gap-1.5 text-xs"
                 title={
                   showSelection
                     ? 'Bỏ chọn tất cả và ẩn cột tích'
-                    : 'Chọn tất cả loại dịch vụ trên trang để hiện cột tích'
+                    : 'Chọn nhiều loại dịch vụ để thao tác hàng loạt'
                 }
               >
                 {showSelection ? (
                   <>
-                    <X className="size-4" />
-                    Bỏ chọn tất cả
+                    <X className="size-3.5" />
+                    Bỏ chọn
                   </>
                 ) : (
                   <>
-                    <CheckSquare className="size-4" />
-                    Chọn tất cả
+                    <CheckSquare className="size-3.5" />
+                    Chọn nhiều
                   </>
                 )}
               </Button>
             )}
 
             <Button
+              size="sm"
               variant="outline"
               disabled={isTableLoading}
               onClick={() => void categories.refetch()}
+              className="h-9 gap-1.5 text-xs"
               title="Làm mới"
             >
               <RefreshCw
-                className={`size-4 ${isTableLoading ? 'animate-spin' : ''}`}
+                className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`}
               />
               Làm mới
             </Button>
             {canManageCategories && (
-              <Button onClick={() => setAction({ kind: 'category' })}>
-                <Plus className="size-4" />
+              <Button
+                size="sm"
+                className="h-9 gap-1.5 text-xs font-medium shadow-xs"
+                onClick={() => setAction({ kind: 'category' })}
+              >
+                <Plus className="size-3.5" />
                 Thêm loại dịch vụ
               </Button>
             )}
@@ -281,91 +292,105 @@ export function ServiceCategoriesTab() {
           </p>
         )}
 
-        <Table className="min-w-[600px] [&_th:not(:last-child)]:border-r [&_td:not(:last-child)]:border-r [&_th]:border-border [&_td]:border-border">
-          <TableHeader className="bg-muted">
-            <TableRow>
-              {canManageCategories && showSelection && (
-                <TableHead className="w-14 text-center">
-                  <div className="flex items-center justify-center gap-1">
-                    <Checkbox
-                      aria-label="Chọn tất cả loại dịch vụ trên trang"
-                      disabled={
-                        categories.isFetching ||
-                        !!categories.error ||
-                        items.length === 0
-                      }
-                      checked={
-                        items.length > 0 &&
-                        items.every((item) =>
-                          selected.has(String(item.category_id)),
-                        )
-                          ? true
-                          : items.some((item) =>
-                                selected.has(String(item.category_id)),
-                              )
-                            ? 'indeterminate'
-                            : false
-                      }
-                      onCheckedChange={(checked) =>
-                        setSelected((previous) => {
-                          const next = new Map(previous);
-                          items.forEach((item) => {
-                            if (checked === true)
-                              next.set(String(item.category_id), item);
-                            else next.delete(String(item.category_id));
-                          });
-                          return next;
-                        })
+        <div className="w-full overflow-x-auto">
+          <Table className="min-w-[600px] [&_th:not(:last-child)]:border-r [&_td:not(:last-child)]:border-r [&_th]:border-border [&_td]:border-border">
+            <TableHeader className="bg-muted/60">
+              <TableRow>
+                {canManageCategories && showSelection && (
+                  <TableHead className="w-14 text-center">
+                    <div className="flex items-center justify-center gap-1">
+                      <Checkbox
+                        aria-label="Chọn tất cả loại dịch vụ trên trang"
+                        disabled={
+                          categories.isFetching ||
+                          !!categories.error ||
+                          items.length === 0
+                        }
+                        checked={
+                          items.length > 0 &&
+                          items.every((item) =>
+                            selected.has(String(item.category_id)),
+                          )
+                            ? true
+                            : items.some((item) =>
+                                  selected.has(String(item.category_id)),
+                                )
+                              ? 'indeterminate'
+                              : false
+                        }
+                        onCheckedChange={(checked) =>
+                          setSelected((previous) => {
+                            const next = new Map(previous);
+                            items.forEach((item) => {
+                              if (checked === true)
+                                next.set(String(item.category_id), item);
+                              else next.delete(String(item.category_id));
+                            });
+                            return next;
+                          })
+                        }
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-5 p-0 text-muted-foreground hover:text-foreground"
+                        title="Ẩn cột tích chọn"
+                        onClick={() => {
+                          setSelected(new Map());
+                          toggleShowSelection(false);
+                        }}
+                      >
+                        <ChevronLeft className="size-3.5" />
+                      </Button>
+                    </div>
+                  </TableHead>
+                )}
+                {['Loại dịch vụ', 'Trạng thái', 'Cập nhật lúc'].map(
+                  (label) => (
+                    <TableHead
+                      key={label}
+                      className="h-10 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                    >
+                      {label}
+                    </TableHead>
+                  ),
+                )}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {categories.isPending ? (
+                <TableSkeletonRows
+                  columns={canManageCategories && showSelection ? 4 : 3}
+                  rows={5}
+                />
+              ) : !categories.error && items.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell
+                    colSpan={canManageCategories && showSelection ? 4 : 3}
+                    className="p-0"
+                  >
+                    <EmptyState
+                      icon={<FolderTree className="size-5" />}
+                      title="Không tìm thấy loại dịch vụ nào"
+                      description="Thử thay đổi bộ lọc tìm kiếm hoặc thêm loại dịch vụ mới."
+                      action={
+                        canManageCategories ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="gap-1.5 text-xs"
+                            onClick={() => setAction({ kind: 'category' })}
+                          >
+                            <Plus className="size-3.5" />
+                            Thêm loại dịch vụ
+                          </Button>
+                        ) : undefined
                       }
                     />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-5 p-0 text-muted-foreground hover:text-foreground"
-                      title="Ẩn cột tích chọn"
-                      onClick={() => {
-                        setSelected(new Map());
-                        toggleShowSelection(false);
-                      }}
-                    >
-                      <ChevronLeft className="size-3.5" />
-                    </Button>
-                  </div>
-                </TableHead>
-              )}
-              {['Loại dịch vụ', 'Trạng thái', 'Cập nhật lúc'].map(
-                (label) => (
-                  <TableHead
-                    key={label}
-                    className="h-10 text-xs font-normal uppercase tracking-wider text-accent-foreground"
-                  >
-                    {label}
-                  </TableHead>
-                ),
-              )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {categories.isPending ? (
-              <TableRow>
-                <TableCell
-                  colSpan={canManageCategories && showSelection ? 4 : 3}
-                  className="py-12 text-center"
-                >
-                  Đang tải loại dịch vụ…
-                </TableCell>
-              </TableRow>
-            ) : !categories.error && items.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={canManageCategories && showSelection ? 4 : 3}
-                  className="py-12 text-center text-muted-foreground"
-                >
-                  Không tìm thấy loại dịch vụ nào.
-                </TableCell>
-              </TableRow>
-            ) : (
+                  </TableCell>
+                </TableRow>
+              ) : (
               items.map((item) => (
                 <TableRow
                   key={item.category_id}
@@ -416,6 +441,7 @@ export function ServiceCategoriesTab() {
             )}
           </TableBody>
         </Table>
+        </div>
 
         {!categories.isPending && !categories.error && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">

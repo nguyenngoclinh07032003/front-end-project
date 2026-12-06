@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type {
   Category,
   CategoryListItem,
@@ -7,10 +7,21 @@ import type {
   AdminServiceDetail,
   AdminServiceListItem,
 } from '@/schemas/service.schemas';
-import { ImagePlus, Loader2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Banknote,
+  FolderTree,
+  ImagePlus,
+  Loader2,
+  Palette,
+  ShieldCheck,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -20,6 +31,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -27,6 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import {
   useCategoryStatusMutation,
   useSaveCategoryMutation,
@@ -53,6 +66,18 @@ export type ServiceAction =
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
+const WARRANTY_PRESETS = [
+  { label: 'Không BH', value: '' },
+  { label: '30 ngày', value: '30' },
+  { label: '90 ngày', value: '90' },
+  { label: '180 ngày', value: '180' },
+  { label: '365 ngày', value: '365' },
+] as const;
+
+const vndFormatter = new Intl.NumberFormat('vi-VN', {
+  style: 'currency',
+  currency: 'VND',
+});
 
 export function ServiceEditor({
   action,
@@ -134,6 +159,18 @@ export function ServiceEditor({
     }));
   }, [newFiles]);
 
+  useEffect(() => {
+    return () => {
+      filePreviews.forEach((p) => URL.revokeObjectURL(p.url));
+    };
+  }, [filePreviews]);
+
+  const numericPrice = Number(price);
+  const formattedPricePreview =
+    price.trim() !== '' && !Number.isNaN(numericPrice) && numericPrice >= 0
+      ? vndFormatter.format(numericPrice)
+      : null;
+
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const list = e.target.files;
     if (!list || list.length === 0) return;
@@ -177,6 +214,10 @@ export function ServiceEditor({
     setGeneralError('');
 
     if (categoryMode) {
+      if (!name.trim()) {
+        setFieldErrors({ category_name: 'Vui lòng nhập tên loại dịch vụ' });
+        return;
+      }
       const categoryIdParam =
         item && 'category_id' in item ? item.category_id : undefined;
 
@@ -226,6 +267,21 @@ export function ServiceEditor({
     } else {
       const serviceIdParam =
         item && 'service_id' in item ? item.service_id : undefined;
+
+      const clientErrors: Record<string, string> = {};
+      if (!name.trim()) {
+        clientErrors.service_name = 'Vui lòng nhập tên dịch vụ';
+      }
+      if (!categoryId) {
+        clientErrors.category_id = 'Vui lòng chọn loại dịch vụ';
+      }
+      if (price.trim() === '' || Number.isNaN(Number(price)) || Number(price) < 0) {
+        clientErrors.base_price = 'Giá cơ bản phải là số lớn hơn hoặc bằng 0';
+      }
+      if (Object.keys(clientErrors).length > 0) {
+        setFieldErrors(clientErrors);
+        return;
+      }
 
       let parsedWarrantyDays: number | null | undefined = undefined;
       const trimmedWarranty = warrantyDays.trim();
@@ -320,319 +376,525 @@ export function ServiceEditor({
       }}
     >
       <DialogContent
-        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        className="max-h-[90vh] flex flex-col p-0 overflow-hidden sm:max-w-xl"
         showCloseButton={!isPending}
       >
-        <DialogHeader>
-          <DialogTitle>
-            {item ? 'Sửa' : 'Thêm'} {categoryMode ? 'loại dịch vụ' : 'dịch vụ'}
-          </DialogTitle>
-          <DialogDescription>
-            Điền thông tin bên dưới và bấm Lưu để cập nhật.
-          </DialogDescription>
+        <DialogHeader className="px-6 pt-5 pb-4 border-b border-border/70 shrink-0">
+          <div className="flex items-start gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              {categoryMode ? (
+                <FolderTree className="size-5" />
+              ) : (
+                <Wrench className="size-5" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <DialogTitle className="text-base font-semibold text-foreground">
+                {item ? 'Chỉnh sửa' : 'Thêm'}{' '}
+                {categoryMode ? 'loại dịch vụ' : 'dịch vụ mới'}
+              </DialogTitle>
+              <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
+                {categoryMode
+                  ? 'Thiết lập tên, biểu tượng, màu sắc và trạng thái cho nhóm dịch vụ.'
+                  : 'Cấu hình thông tin dịch vụ, đơn giá cơ bản, chính sách bảo hành và hình ảnh minh họa.'}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <fieldset disabled={isPending} className="space-y-4">
-            {/* Tên dịch vụ / Tên loại dịch vụ */}
-            <label className="block space-y-1.5 text-sm">
-              <span className="font-medium">
-                {categoryMode ? 'Tên loại dịch vụ' : 'Tên dịch vụ'} *
-              </span>
-              <Input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={
-                  categoryMode ? 'Nhập tên loại dịch vụ…' : 'Nhập tên dịch vụ…'
-                }
-              />
-              {fieldErrors.category_name && (
-                <p className="text-xs text-destructive">
-                  {fieldErrors.category_name}
-                </p>
-              )}
-              {fieldErrors.service_name && (
-                <p className="text-xs text-destructive">
-                  {fieldErrors.service_name}
-                </p>
-              )}
-            </label>
-
-            {/* Cấu hình Category */}
-            {categoryMode && (
-              <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <span className="block text-sm font-medium">
-                    Icon loại dịch vụ
-                  </span>
-                  <CategoryIconButton
-                    value={selectedIcon}
-                    onChange={setSelectedIcon}
-                    color={iconColor}
-                    disabled={isPending}
-                  />
-                  {fieldErrors.icon && (
-                    <p className="text-xs text-destructive">
-                      {fieldErrors.icon}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="category-icon-color"
-                    className="block text-sm font-medium"
-                  >
-                    Màu icon
-                  </label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      id="category-icon-color"
-                      type="color"
-                      value={
-                        iconColor && /^#[0-9a-f]{6}$/i.test(iconColor)
-                          ? iconColor
-                          : '#2563eb'
-                      }
-                      onChange={(event) => setIconColor(event.target.value)}
-                      className="h-9 w-12 cursor-pointer rounded border border-input bg-background p-1"
-                    />
-                    {[
-                      '#2563eb',
-                      '#16a34a',
-                      '#0891b2',
-                      '#7c3aed',
-                      '#db2777',
-                      '#ea580c',
-                      '#dc2626',
-                      '#475569',
-                    ].map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        aria-label={`Chọn màu ${color}`}
-                        aria-pressed={iconColor?.toLowerCase() === color}
-                        onClick={() => setIconColor(color)}
-                        className={`size-7 rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                          iconColor?.toLowerCase() === color
-                            ? 'border-foreground'
-                            : 'border-transparent'
-                        }`}
-                        style={{ backgroundColor: color }}
-                      />
-                    ))}
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="font-mono">
-                      {iconColor || 'Màu mặc định'}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={isPending || iconColor === null}
-                      onClick={() => setIconColor(null)}
-                    >
-                      Dùng màu mặc định
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 rounded-lg border bg-muted/20 p-3">
-                  <CategoryIcon name={selectedIcon} color={iconColor} />
-                  <span className="text-sm font-medium">
-                    {name.trim() || 'Xem trước loại dịch vụ'}
-                  </span>
-                </div>
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col min-h-0 flex-1">
+          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+            {generalError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-xs text-destructive"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{generalError}</span>
               </div>
             )}
 
-            {/* Cấu hình Service */}
-            {!categoryMode && (
-              <>
-                <div className="space-y-1.5 text-sm">
-                  <span className="font-medium">Loại dịch vụ *</span>
-                  <Select
-                    value={categoryId}
-                    onValueChange={(val) => setCategoryId(val)}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Chọn loại dịch vụ" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories.map((c) => (
-                        <SelectItem
-                          key={c.category_id}
-                          value={String(c.category_id)}
-                          disabled={
-                            !c.is_active && String(c.category_id) !== categoryId
-                          }
-                        >
-                          {c.category_name}
-                          {!c.is_active ? ' (Đã ngừng cung cấp)' : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {fieldErrors.category_id && (
-                    <p className="text-xs text-destructive">
-                      {fieldErrors.category_id}
+            <fieldset disabled={isPending} className="space-y-4">
+              {/* Section 1: Thông tin cơ bản */}
+              <div className="space-y-3.5 rounded-xl border border-border/70 bg-muted/20 p-4">
+                <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+                  {categoryMode ? (
+                    <FolderTree className="size-3.5 text-primary" />
+                  ) : (
+                    <Wrench className="size-3.5 text-primary" />
+                  )}
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                    1. Thông tin cơ bản
+                  </h3>
+                </div>
+
+                {/* Tên dịch vụ / Tên loại dịch vụ */}
+                <div className="space-y-1.5">
+                  <Label htmlFor="service-editor-name" className="text-xs font-medium">
+                    {categoryMode ? 'Tên loại dịch vụ' : 'Tên dịch vụ'}{' '}
+                    <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="service-editor-name"
+                    autoFocus
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (fieldErrors.category_name || fieldErrors.service_name) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          category_name: '',
+                          service_name: '',
+                        }));
+                      }
+                    }}
+                    placeholder={
+                      categoryMode
+                        ? 'VD: Điều hòa, Bình nóng lạnh, Máy giặt...'
+                        : 'VD: Vệ sinh điều hòa treo tường 1-2HP...'
+                    }
+                    className={`h-9 bg-background text-xs ${
+                      fieldErrors.category_name || fieldErrors.service_name
+                        ? 'border-destructive focus-visible:ring-destructive/30'
+                        : ''
+                    }`}
+                  />
+                  {fieldErrors.category_name && (
+                    <p className="text-[11px] text-destructive">
+                      {fieldErrors.category_name}
+                    </p>
+                  )}
+                  {fieldErrors.service_name && (
+                    <p className="text-[11px] text-destructive">
+                      {fieldErrors.service_name}
                     </p>
                   )}
                 </div>
 
-                <label className="block space-y-1.5 text-sm">
-                  <span className="font-medium">Giá cơ bản (VND) *</span>
-                  <Input
-                    required
-                    type="number"
-                    min="0"
-                    step="1"
-                    placeholder="Ví dụ: 300000"
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                  />
-                  {fieldErrors.base_price && (
-                    <p className="text-xs text-destructive">
-                      {fieldErrors.base_price}
-                    </p>
-                  )}
-                </label>
-
-                {/* Thời gian bảo hành */}
-                <div className="space-y-1.5 text-sm">
-                  <label htmlFor="service-warranty-days" className="font-medium">
-                    Thời gian bảo hành (ngày)
-                  </label>
-                  <Input
-                    id="service-warranty-days"
-                    type="number"
-                    min="1"
-                    max="3650"
-                    step="1"
-                    placeholder="Ví dụ: 30, 60, 90..."
-                    value={warrantyDays}
-                    onChange={(e) => setWarrantyDays(e.target.value)}
-                    className={fieldErrors.warranty_days ? 'border-destructive' : ''}
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    Để trống nếu dịch vụ không có bảo hành (ví dụ: vệ sinh, bơm ga)
-                  </p>
-                  {fieldErrors.warranty_days && (
-                    <p className="text-xs text-destructive">
-                      {fieldErrors.warranty_days}
-                    </p>
-                  )}
-                </div>
-
-                {/* Chọn ảnh tải kèm */}
-                <div className="space-y-2 border-t pt-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">
-                      Hình ảnh đính kèm ({existingImagesCount + newFiles.length}
-                      /10)
-                    </span>
-                    {maxAddableImages > 0 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={isPending}
+                {/* Loại dịch vụ (chỉ cho chế độ Service) */}
+                {!categoryMode && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">
+                      Loại dịch vụ <span className="text-destructive">*</span>
+                    </Label>
+                    <Select
+                      value={categoryId}
+                      onValueChange={(val) => {
+                        setCategoryId(val);
+                        if (fieldErrors.category_id) {
+                          setFieldErrors((prev) => ({ ...prev, category_id: '' }));
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        className={`h-9 w-full bg-background text-xs ${
+                          fieldErrors.category_id ? 'border-destructive' : ''
+                        }`}
                       >
-                        <ImagePlus className="size-4" />
-                        Chọn ảnh
-                      </Button>
+                        <SelectValue placeholder="Chọn loại dịch vụ" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map((c) => (
+                          <SelectItem
+                            key={c.category_id}
+                            value={String(c.category_id)}
+                            disabled={
+                              !c.is_active && String(c.category_id) !== categoryId
+                            }
+                            className="text-xs"
+                          >
+                            {c.category_name}
+                            {!c.is_active ? ' (Đã ngừng cung cấp)' : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {fieldErrors.category_id && (
+                      <p className="text-[11px] text-destructive">
+                        {fieldErrors.category_id}
+                      </p>
                     )}
                   </div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    multiple
-                    className="hidden"
-                    onChange={handleFileChange}
-                  />
+                )}
 
-                  {newFiles.length > 0 && (
-                    <div className="grid grid-cols-4 gap-2 pt-2">
-                      {filePreviews.map((p, idx) => (
-                        <div
-                          key={idx}
-                          className="relative aspect-square overflow-hidden rounded-md border bg-muted"
-                        >
-                          <img
-                            src={p.url}
-                            alt="Xem trước"
-                            className="h-full w-full object-cover"
-                          />
+                {/* Mô tả */}
+                <div className="space-y-1.5">
+                  <Label htmlFor="service-editor-desc" className="text-xs font-medium">
+                    Mô tả chi tiết{' '}
+                    <span className="font-normal text-muted-foreground">(Tùy chọn)</span>
+                  </Label>
+                  <Textarea
+                    id="service-editor-desc"
+                    rows={3}
+                    className="bg-background text-xs resize-none"
+                    value={description}
+                    placeholder="Nhập phạm vi công việc, quy trình hoặc lưu ý áp dụng..."
+                    onChange={(e) => setDescription(e.target.value)}
+                  />
+                  {fieldErrors.description && (
+                    <p className="text-[11px] text-destructive">
+                      {fieldErrors.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Cấu hình Category */}
+              {categoryMode && (
+                <div className="space-y-3.5 rounded-xl border border-border/70 bg-muted/20 p-4">
+                  <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+                    <Palette className="size-3.5 text-primary" />
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                      2. Biểu tượng &amp; Màu sắc hiển thị
+                    </h3>
+                  </div>
+
+                  {/* Live Preview Card */}
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background p-3.5 shadow-2xs">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <CategoryIcon
+                        name={selectedIcon}
+                        color={iconColor}
+                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl"
+                        iconClassName="size-5"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {name.trim() || 'Xem trước loại dịch vụ'}
+                        </p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {description.trim() || 'Mô tả ngắn sẽ hiển thị tại đây'}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                        active
+                          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                          : 'bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      {active ? 'Đang cung cấp' : 'Tạm ngừng'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium">
+                        Biểu tượng hiển thị
+                      </Label>
+                      <CategoryIconButton
+                        value={selectedIcon}
+                        onChange={setSelectedIcon}
+                        color={iconColor}
+                        disabled={isPending}
+                      />
+                      {fieldErrors.icon && (
+                        <p className="text-[11px] text-destructive">
+                          {fieldErrors.icon}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="category-icon-color" className="text-xs font-medium">
+                          Màu chủ đạo
+                        </Label>
+                        {iconColor !== null && (
                           <button
                             type="button"
-                            onClick={() => removeSelectedFile(idx)}
-                            className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
-                            title="Bỏ chọn"
+                            disabled={isPending}
+                            onClick={() => setIconColor(null)}
+                            className="text-[11px] font-medium text-primary hover:underline cursor-pointer disabled:opacity-50"
                           >
-                            <X className="size-3" />
+                            Mặc định
                           </button>
-                        </div>
-                      ))}
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 py-2">
+                        <input
+                          id="category-icon-color"
+                          type="color"
+                          value={
+                            iconColor && /^#[0-9a-f]{6}$/i.test(iconColor)
+                              ? iconColor
+                              : '#2563eb'
+                          }
+                          onChange={(event) => setIconColor(event.target.value)}
+                          className="h-6 w-7 cursor-pointer rounded border border-input bg-background p-0.5"
+                          title="Chọn màu tùy chỉnh"
+                        />
+                        {[
+                          '#2563eb',
+                          '#16a34a',
+                          '#0891b2',
+                          '#7c3aed',
+                          '#db2777',
+                          '#ea580c',
+                          '#dc2626',
+                          '#475569',
+                        ].map((color) => (
+                          <button
+                            key={color}
+                            type="button"
+                            aria-label={`Chọn màu ${color}`}
+                            aria-pressed={iconColor?.toLowerCase() === color}
+                            onClick={() => setIconColor(color)}
+                            className={`size-6 rounded-full border-2 transition-transform hover:scale-110 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                              iconColor?.toLowerCase() === color
+                                ? 'border-foreground scale-110'
+                                : 'border-transparent'
+                            }`}
+                            style={{ backgroundColor: color }}
+                          />
+                        ))}
+                      </div>
                     </div>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    Định dạng: JPEG, PNG, WebP. Tối đa 5 MB/ảnh. Tối đa 5 ảnh
-                    mỗi lần lưu.
-                  </p>
+                  </div>
                 </div>
-              </>
-            )}
-
-            {/* Mô tả */}
-            <label className="block space-y-1.5 text-sm">
-              <span className="font-medium">Mô tả</span>
-              <textarea
-                className="min-h-24 w-full rounded-md border border-input bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                value={description}
-                placeholder="Nhập mô tả chi tiết…"
-                onChange={(e) => setDescription(e.target.value)}
-              />
-              {fieldErrors.description && (
-                <p className="text-xs text-destructive">
-                  {fieldErrors.description}
-                </p>
               )}
-            </label>
 
-            {/* Trạng thái hoạt động */}
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                className="size-4 rounded border-input"
-                checked={active}
-                onChange={(e) => setActive(e.target.checked)}
-              />
-              Đang cung cấp
-            </label>
-          </fieldset>
+              {/* Section 2 & 3 cho chế độ Service */}
+              {!categoryMode && (
+                <>
+                  {/* Section 2: Giá & Bảo hành */}
+                  <div className="space-y-3.5 rounded-xl border border-border/70 bg-muted/20 p-4">
+                    <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+                      <Banknote className="size-3.5 text-primary" />
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                        2. Đơn giá &amp; Bảo hành
+                      </h3>
+                    </div>
 
-          {generalError && (
-            <p role="alert" className="text-sm text-destructive">
-              {generalError}
-            </p>
-          )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      {/* Giá cơ bản */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor="service-base-price" className="text-xs font-medium">
+                            Giá cơ bản (VND) <span className="text-destructive">*</span>
+                          </Label>
+                          {formattedPricePreview && (
+                            <span className="font-mono text-[11px] font-semibold text-primary">
+                              {formattedPricePreview}
+                            </span>
+                          )}
+                        </div>
+                        <Input
+                          id="service-base-price"
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          step="1000"
+                          placeholder="VD: 300000"
+                          value={price}
+                          onChange={(e) => {
+                            setPrice(e.target.value);
+                            if (fieldErrors.base_price) {
+                              setFieldErrors((prev) => ({ ...prev, base_price: '' }));
+                            }
+                          }}
+                          className={`h-9 bg-background font-mono text-xs ${
+                            fieldErrors.base_price
+                              ? 'border-destructive focus-visible:ring-destructive/30'
+                              : ''
+                          }`}
+                        />
+                        {fieldErrors.base_price && (
+                          <p className="text-[11px] text-destructive">
+                            {fieldErrors.base_price}
+                          </p>
+                        )}
+                      </div>
 
-          <DialogFooter>
+                      {/* Thời gian bảo hành */}
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor="service-warranty-days"
+                          className="text-xs font-medium flex items-center gap-1"
+                        >
+                          <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                          Thời gian bảo hành (ngày)
+                        </Label>
+                        <Input
+                          id="service-warranty-days"
+                          type="number"
+                          inputMode="numeric"
+                          min="1"
+                          max="3650"
+                          step="1"
+                          placeholder="Để trống nếu không bảo hành"
+                          value={warrantyDays}
+                          onChange={(e) => {
+                            setWarrantyDays(e.target.value);
+                            if (fieldErrors.warranty_days) {
+                              setFieldErrors((prev) => ({
+                                ...prev,
+                                warranty_days: '',
+                              }));
+                            }
+                          }}
+                          className={`h-9 bg-background font-mono text-xs ${
+                            fieldErrors.warranty_days
+                              ? 'border-destructive focus-visible:ring-destructive/30'
+                              : ''
+                          }`}
+                        />
+                        {fieldErrors.warranty_days && (
+                          <p className="text-[11px] text-destructive">
+                            {fieldErrors.warranty_days}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Quick warranty presets */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-muted-foreground me-1">
+                        Chọn nhanh bảo hành:
+                      </span>
+                      {WARRANTY_PRESETS.map((preset) => {
+                        const isSelected = warrantyDays.trim() === preset.value;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => {
+                              setWarrantyDays(preset.value);
+                              if (fieldErrors.warranty_days) {
+                                setFieldErrors((prev) => ({
+                                  ...prev,
+                                  warranty_days: '',
+                                }));
+                              }
+                            }}
+                            className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'border-primary bg-primary/10 text-primary'
+                                : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Section 3: Hình ảnh đính kèm */}
+                  <div className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-4">
+                    <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+                      <div className="flex items-center gap-2">
+                        <ImagePlus className="size-3.5 text-primary" />
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                          3. Hình ảnh minh họa ({existingImagesCount + newFiles.length}/10)
+                        </h3>
+                      </div>
+                      {maxAddableImages > 0 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1.5 text-xs bg-background"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={isPending}
+                        >
+                          <ImagePlus className="size-3.5" />
+                          Chọn ảnh
+                        </Button>
+                      )}
+                    </div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      className="hidden"
+                      onChange={handleFileChange}
+                    />
+
+                    {newFiles.length > 0 ? (
+                      <div className="grid grid-cols-4 gap-2">
+                        {filePreviews.map((p, idx) => (
+                          <div
+                            key={idx}
+                            className="relative aspect-square overflow-hidden rounded-lg border bg-background"
+                          >
+                            <img
+                              src={p.url}
+                              alt="Xem trước"
+                              className="h-full w-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeSelectedFile(idx)}
+                              className="absolute top-1 right-1 rounded-full bg-black/65 p-1 text-white hover:bg-black/85 cursor-pointer"
+                              title="Bỏ chọn"
+                            >
+                              <X className="size-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isPending || maxAddableImages <= 0}
+                        className="flex w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-background/60 py-5 text-center transition-colors hover:border-primary/50 hover:bg-background cursor-pointer disabled:opacity-50"
+                      >
+                        <ImagePlus className="size-5 text-muted-foreground" />
+                        <span className="text-xs font-medium text-foreground">
+                          Nhấn để tải ảnh dịch vụ lên
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          JPEG, PNG, WebP · Tối đa 5 MB/ảnh · Tối đa 5 ảnh/lần lưu
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {/* Trạng thái hoạt động */}
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3 cursor-pointer">
+                <div className="flex items-center gap-2.5">
+                  <Checkbox
+                    checked={active}
+                    onCheckedChange={(v) => setActive(Boolean(v))}
+                    disabled={isPending}
+                  />
+                  <div>
+                    <div className="text-xs font-semibold text-foreground">
+                      Đang cung cấp
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Hiển thị trong danh mục để khách hàng và nhân viên có thể đặt đơn.
+                    </div>
+                  </div>
+                </div>
+              </label>
+            </fieldset>
+          </div>
+
+          <DialogFooter className="flex items-center justify-end gap-2 border-t border-border/70 bg-muted/20 px-6 py-3.5 shrink-0">
             <Button
               type="button"
               variant="outline"
+              size="sm"
               disabled={isPending}
               onClick={onClose}
             >
               Hủy
             </Button>
-            <Button type="submit" disabled={isPending} className="gap-1.5">
-              {isPending && <Loader2 className="size-4 animate-spin" />}
-              Xác nhận & Lưu
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isPending}
+              className="gap-1.5 font-medium"
+            >
+              {isPending && <Loader2 className="size-3.5 animate-spin" />}
+              {item ? 'Lưu thay đổi' : 'Xác nhận & Tạo mới'}
             </Button>
           </DialogFooter>
         </form>

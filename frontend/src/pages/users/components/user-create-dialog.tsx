@@ -5,19 +5,27 @@ import type { CategoryListItem } from '@/schemas/service-category.schemas';
 import {
   AlertCircle,
   AlertTriangle,
+  Briefcase,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Copy,
   CreditCard,
   Eye,
   EyeOff,
+  KeyRound,
   Landmark,
   Loader2,
+  Lock,
+  Mail,
   MapPin,
   Phone,
+  Plus,
+  Shield,
   ShieldAlert,
   Upload,
+  User,
   UserPlus,
   Wand2,
   Wrench,
@@ -120,10 +128,38 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     fullName: string;
     specialties?: string[];
   } | null>(null);
+  const [copiedField, setCopiedField] = useState<'username' | 'password' | null>(null);
 
   const { isCopied, copyToClipboard } = useCopyToClipboard({
-    onCopy: () => toast.success('Account credentials copied to clipboard'),
+    onCopy: () => toast.success('Đã sao chép thông tin đăng nhập vào bộ nhớ tạm'),
   });
+
+  const handleCopySingle = (field: 'username' | 'password', value: string) => {
+    void navigator.clipboard.writeText(value);
+    setCopiedField(field);
+    toast.success(
+      field === 'username' ? 'Đã sao chép tên đăng nhập' : 'Đã sao chép mật khẩu',
+    );
+    setTimeout(() => setCopiedField(null), 1800);
+  };
+
+  const handleSuggestUsername = () => {
+    const ascii = fullName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'd')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    if (!ascii) {
+      toast.info('Nhập họ và tên trước để tạo tên đăng nhập gợi ý');
+      return;
+    }
+    setUsername(ascii.slice(0, 24));
+    if (fieldErrors.username) {
+      setFieldErrors((prev) => ({ ...prev, username: '' }));
+    }
+  };
 
   // Fetch available roles & positions (shared caches)
   const { data: roles = [], isLoading: isLoadingRoles } = useRoleOptions({
@@ -314,6 +350,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     setFieldErrors({});
     setConfirmEmptyRoles(false);
     setCreatedSummary(null);
+    setCopiedField(null);
   };
 
   const handleClose = (newOpen: boolean) => {
@@ -510,16 +547,16 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         const errors: Record<string, string> = {};
         for (const f of error.details.fields) {
           if (f === 'username')
-            errors.username = 'This username is already taken';
+            errors.username = 'Tên đăng nhập này đã được sử dụng';
           if (f === 'email')
-            errors.email = 'This email is already in use by another account';
+            errors.email = 'Email này đã được sử dụng bởi tài khoản khác';
           if (f === 'employeeCode')
             errors.employeeCode =
               'Mã nhân viên này vừa có người dùng. Bấm "Lấy mã mới" để nhận mã kế tiếp.';
         }
         setFieldErrors(errors);
         setErrorMsg(
-          'Duplicate information detected. Please check the highlighted fields.',
+          'Phát hiện thông tin bị trùng lặp. Vui lòng kiểm tra các trường được đánh dấu.',
         );
       } else if (error.errors && Object.keys(error.errors).length > 0) {
         setFieldErrors(error.errors);
@@ -534,110 +571,171 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <UserPlus className="size-5 text-primary" />
-            {'Thêm nhân viên mới'}
-          </DialogTitle>
-          <DialogDescription>
-            Tạo tài khoản người dùng, thiết lập mật khẩu ban đầu và cấu hình các
-            quyền hạn.
-          </DialogDescription>
+      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="px-6 pt-5 pb-4 border-b border-border/70 shrink-0">
+          <div className="flex items-start gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              {createdSummary ? (
+                <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <UserPlus className="size-5" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <DialogTitle className="text-base font-semibold text-foreground">
+                {createdSummary
+                  ? 'Tạo tài khoản nhân viên thành công'
+                  : 'Thêm nhân viên mới'}
+              </DialogTitle>
+              <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
+                {createdSummary
+                  ? 'Sao chép thông tin đăng nhập dưới đây để bàn giao trực tiếp cho nhân viên.'
+                  : 'Tạo tài khoản nội bộ, thiết lập mật khẩu ban đầu, thông tin công việc và phân quyền vai trò.'}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         {createdSummary ? (
-          <DialogBody className="space-y-4 py-2">
-            {showSpecialties && categoriesError && (
-              <p role="alert" className="text-sm text-destructive">
-                Không tải được danh mục chuyên môn:{' '}
-                {parseApiError(categoriesError).message}
-              </p>
-            )}
-            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 flex flex-col gap-2">
-              <div className="flex items-center gap-2 font-semibold text-sm">
-                <Check className="size-5 text-emerald-500" />
-                Tài khoản đã tạo thành công cho {createdSummary.fullName}!
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Hệ thống <strong>không gửi emails</strong> chứa mật khẩu ban
-                đầu. Vui lòng sao chép thông tin đăng nhập dưới đây để chuyển
-                trực tiếp cho người dùng hoặc gửi qua một kênh bảo mật. Nhân
-                viên sẽ được yêu cầu thay đổi mật khẩu trong lần đăng nhập đầu
-                tiên.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-muted/40 border border-border flex flex-col gap-3 font-mono text-xs">
-              <div className="flex justify-between items-center py-1 border-b border-border/50">
-                <span className="text-muted-foreground font-sans">
-                  Tên người dùng:
-                </span>
-                <span className="font-bold text-foreground text-sm">
-                  {createdSummary.username}
-                </span>
-              </div>
-              <div className="flex justify-between items-center py-1 border-b border-border/50">
-                <span className="text-muted-foreground font-sans">
-                  Mật khẩu ban đầu:
-                </span>
-                <span className="font-bold text-primary text-sm tracking-wider">
-                  {createdSummary.password}
-                </span>
-              </div>
-              <div className="flex justify-between items-center py-1">
-                <span className="text-muted-foreground font-sans">
-                  Trạng thái mật khẩu:
-                </span>
-                <span className="text-amber-500 font-sans font-medium">
-                  Yêu cầu khi đăng nhập lần đầu
-                </span>
-              </div>
-              {createdSummary.specialties &&
-                createdSummary.specialties.length > 0 && (
-                  <div className="flex flex-col gap-1.5 py-1 pt-2 border-t border-border/50">
-                    <span className="text-muted-foreground font-sans flex items-center gap-1.5">
-                      <Wrench className="size-3.5 text-primary" />
-                      Chuyên môn Kỹ thuật viên:
+          <>
+            <DialogBody className="space-y-4 overflow-y-auto px-6 py-5">
+              {showSpecialties && categoriesError && (
+                <p role="alert" className="text-sm text-destructive">
+                  Không tải được danh mục chuyên môn:{' '}
+                  {parseApiError(categoriesError).message}
+                </p>
+              )}
+              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 flex flex-col gap-2">
+                <div className="flex items-center gap-2 font-semibold text-sm">
+                  <Check className="size-4.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>
+                    Đã tạo tài khoản cho{' '}
+                    <span className="underline decoration-emerald-500/40 underline-offset-2">
+                      {createdSummary.fullName}
                     </span>
-                    <div className="flex flex-wrap gap-1 font-sans">
-                      {createdSummary.specialties.map((spec) => (
-                        <span
-                          key={spec}
-                          className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium border border-primary/20"
-                        >
-                          {spec}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-            </div>
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Hệ thống <strong>không gửi email</strong> chứa mật khẩu ban đầu. Vui lòng sao chép thông tin bên dưới để gửi cho nhân viên qua kênh bảo mật. Nhân viên sẽ được yêu cầu đổi mật khẩu trong lần đăng nhập đầu tiên.
+                </p>
+              </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+              <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
+                <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+                  <span className="text-xs text-muted-foreground">Tên đăng nhập</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-sm font-semibold text-foreground">
+                      {createdSummary.username}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="size-7 p-0 text-muted-foreground hover:text-foreground"
+                      onClick={() => handleCopySingle('username', createdSummary.username)}
+                      title="Sao chép tên đăng nhập"
+                    >
+                      {copiedField === 'username' ? (
+                        <Check className="size-3.5 text-emerald-500" />
+                      ) : (
+                        <Copy className="size-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+                  <span className="text-xs text-muted-foreground">Mật khẩu ban đầu</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-sm font-semibold tracking-wider text-primary">
+                      {createdSummary.password}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="size-7 p-0 text-muted-foreground hover:text-foreground"
+                      onClick={() => handleCopySingle('password', createdSummary.password)}
+                      title="Sao chép mật khẩu"
+                    >
+                      {copiedField === 'password' ? (
+                        <Check className="size-3.5 text-emerald-500" />
+                      ) : (
+                        <Copy className="size-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between px-4 py-3">
+                  <span className="text-xs text-muted-foreground">Trạng thái mật khẩu</span>
+                  <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                    Bắt buộc đổi khi đăng nhập lần đầu
+                  </span>
+                </div>
+                {createdSummary.specialties &&
+                  createdSummary.specialties.length > 0 && (
+                    <div className="flex flex-col gap-1.5 border-t border-border/60 px-4 py-3">
+                      <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                        <Wrench className="size-3.5 text-primary" />
+                        Chuyên môn Kỹ thuật viên:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {createdSummary.specialties.map((spec) => (
+                          <span
+                            key={spec}
+                            className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium border border-primary/20"
+                          >
+                            {spec}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+              </div>
+            </DialogBody>
+
+            <DialogFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-muted/20 px-6 py-3.5 shrink-0">
               <Button
-                variant="outline"
-                onClick={() => {
-                  const info = `Username: ${createdSummary.username}\nInitial Password: ${createdSummary.password}\n(Note: Required to change password upon first login)`;
-                  copyToClipboard(info);
-                }}
-                className="gap-1.5"
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 text-xs"
+                onClick={resetForm}
               >
-                {isCopied ? (
-                  <Check className="size-4 text-emerald-500" />
-                ) : (
-                  <Copy className="size-4" />
-                )}
-                {isCopied ? 'Copied' : 'Copy Credentials'}
+                <Plus className="size-3.5" />
+                Thêm nhân viên khác
               </Button>
-              <Button onClick={() => handleClose(false)}>
-                Hoàn tất & Đóng
-              </Button>
-            </div>
-          </DialogBody>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const info = `Tài khoản nhân viên HRMSS:\nTên đăng nhập: ${createdSummary.username}\nMật khẩu ban đầu: ${createdSummary.password}\n(Lưu ý: Vui lòng đổi mật khẩu trong lần đăng nhập đầu tiên)`;
+                    copyToClipboard(info);
+                  }}
+                  className="gap-1.5 text-xs"
+                >
+                  {isCopied ? (
+                    <Check className="size-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="size-3.5" />
+                  )}
+                  {isCopied ? 'Đã sao chép' : 'Sao chép tất cả'}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => handleClose(false)}
+                >
+                  Hoàn tất &amp; Đóng
+                </Button>
+              </div>
+            </DialogFooter>
+          </>
         ) : (
           <>
-            <DialogBody className="space-y-4 py-2">
+            <DialogBody className="space-y-4 overflow-y-auto px-6 py-4 flex-1">
               {showSpecialties && categoriesError && (
                 <p role="alert" className="text-sm text-destructive">
                   Không tải được danh mục chuyên môn:{' '}
@@ -645,196 +743,91 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 </p>
               )}
               {/* Important Admin Note */}
-              <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
                 <ShieldAlert className="size-4 text-amber-500 shrink-0 mt-0.5" />
                 <div className="leading-relaxed">
-                  <strong>Ghi chú về việc bàn giao mật khẩu: </strong> Quản trị
-                  viên thiết lập mật khẩu ban đầu và trực tiếp cung cấp mật khẩu
-                  đó cho nhân viên. Để đảm bảo tuân thủ các yêu cầu về bảo mật,
-                  hệ thống không gửi mật khẩu qua email.
+                  <strong>Bàn giao mật khẩu:</strong> Hệ thống không gửi mật khẩu qua email. Quản trị viên cấp trực tiếp mật khẩu ban đầu cho nhân viên và hệ thống sẽ yêu cầu đổi lại khi đăng nhập lần đầu.
                 </div>
               </div>
 
-              {/* Account Credentials Section */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-muted/20 border border-border">
-                {/* Username */}
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs font-semibold uppercase tracking-wider">
-                    Tên người dùng <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    value={username}
-                    onChange={(e) => {
-                      setUsername(e.target.value.replace(/\s+/g, ''));
-                      if (fieldErrors.username) {
-                        setFieldErrors((prev) => ({ ...prev, username: '' }));
-                      }
-                    }}
-                    placeholder="ví dụ: Huy"
-                    className={`font-mono text-xs h-9 ${
-                      fieldErrors.username
-                        ? 'border-destructive focus-visible:ring-destructive/30'
-                        : ''
-                    }`}
-                    disabled={isSubmitting}
-                  />
-                  {fieldErrors.username ? (
-                    <span className="text-[11px] text-destructive">
-                      {fieldErrors.username}
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-muted-foreground">
-                      Từ 3–50 ký tự, chỉ cho phép sử dụng chữ cái, chữ số và các
-                      ký tự đặc biệt ., _, -.
-                    </span>
-                  )}
+              {/* Section 1: Thông tin nhân sự & công việc */}
+              <div className="space-y-3.5 rounded-xl border border-border/70 bg-muted/20 p-4">
+                <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+                  <Briefcase className="size-3.5 text-primary" />
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                    1. Thông tin nhân sự &amp; công việc
+                  </h3>
                 </div>
 
-                {/* Password with generator & real-time counter */}
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold uppercase tracking-wider">
-                      Mật khẩu <span className="text-destructive">*</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {/* Full Name */}
+                  <div className="flex flex-col gap-1.5">
+                    <Label className="text-xs font-medium">
+                      Họ và tên <span className="text-destructive">*</span>
                     </Label>
-                    <button
-                      type="button"
-                      onClick={() => setPassword(generateStrongPassword())}
-                      className="text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer"
-                      title="Generate strong random password"
-                    >
-                      <Wand2 className="size-3" /> Generate
-                    </button>
-                  </div>
-                  <div className="relative">
                     <Input
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
+                      value={fullName}
                       onChange={(e) => {
-                        setPassword(e.target.value);
-                        if (fieldErrors.password) {
-                          setFieldErrors((prev) => ({ ...prev, password: '' }));
+                        setFullName(e.target.value);
+                        if (fieldErrors.fullName) {
+                          setFieldErrors((prev) => ({ ...prev, fullName: '' }));
                         }
                       }}
-                      placeholder={`Tối thiểu ${12} ký tự`}
-                      className={`font-mono text-xs h-9 pe-16 ${
-                        fieldErrors.password
+                      placeholder="VD: Trần Minh Huy"
+                      autoFocus
+                      className={`h-9 bg-background text-xs ${
+                        fieldErrors.fullName
                           ? 'border-destructive focus-visible:ring-destructive/30'
                           : ''
                       }`}
                       disabled={isSubmitting}
                     />
-                    <div className="absolute end-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="p-1.5 text-muted-foreground hover:text-foreground cursor-pointer rounded"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="size-3.5" />
-                        ) : (
-                          <Eye className="size-3.5" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px]">
-                    {fieldErrors.password ? (
-                      <span className="text-destructive">
-                        {fieldErrors.password}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">
-                        Tối thiểu {12} ký tự.
+                    {fieldErrors.fullName && (
+                      <span className="text-[11px] text-destructive">
+                        {fieldErrors.fullName}
                       </span>
                     )}
-                    <span
-                      className={`font-mono font-medium ${
-                        password.length >= 12
-                          ? 'text-emerald-500'
-                          : password.length > 0
-                            ? 'text-amber-500'
-                            : 'text-muted-foreground'
-                      }`}
-                    >
-                      {password.length}/{12} ký tự
-                    </span>
                   </div>
-                </div>
-              </div>
 
-              {/* Profile Details */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Full Name */}
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs font-semibold">
-                    Họ và tên <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    value={fullName}
-                    onChange={(e) => {
-                      setFullName(e.target.value);
-                      if (fieldErrors.fullName) {
-                        setFieldErrors((prev) => ({ ...prev, fullName: '' }));
-                      }
-                    }}
-                    placeholder="ví dụ: Trần Huy"
-                    className={`h-9 text-xs ${
-                      fieldErrors.fullName
-                        ? 'border-destructive focus-visible:ring-destructive/30'
-                        : ''
-                    }`}
-                    disabled={isSubmitting}
-                  />
-                  {fieldErrors.fullName && (
-                    <span className="text-[11px] text-destructive">
-                      {fieldErrors.fullName}
-                    </span>
-                  )}
-                </div>
+                  {/* Email */}
+                  <div className="flex flex-col gap-1.5">
+                    <Label className="text-xs font-medium">
+                      Địa chỉ email <span className="text-destructive">*</span>
+                    </Label>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        type="email"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (fieldErrors.email) {
+                            setFieldErrors((prev) => ({ ...prev, email: '' }));
+                          }
+                        }}
+                        placeholder="VD: huy.tran@minhduc.vn"
+                        className={`h-9 bg-background ps-8 text-xs ${
+                          fieldErrors.email
+                            ? 'border-destructive focus-visible:ring-destructive/30'
+                            : ''
+                        }`}
+                        disabled={isSubmitting}
+                      />
+                    </div>
+                    {fieldErrors.email && (
+                      <span className="text-[11px] text-destructive">
+                        {fieldErrors.email}
+                      </span>
+                    )}
+                  </div>
 
-                {/* Email */}
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs font-semibold">
-                    Địa chỉ email <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    type="email"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (fieldErrors.email) {
-                        setFieldErrors((prev) => ({ ...prev, email: '' }));
-                      }
-                    }}
-                    placeholder="Huy@example.com"
-                    className={`h-9 text-xs ${
-                      fieldErrors.email
-                        ? 'border-destructive focus-visible:ring-destructive/30'
-                        : ''
-                    }`}
-                    disabled={isSubmitting}
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    Đây là địa chỉ email được sử dụng để đăng nhập vào hệ thống.
-                  </p>
-                  {fieldErrors.email && (
-                    <span className="text-[11px] text-destructive">
-                      {fieldErrors.email}
-                    </span>
-                  )}
-                </div>
-
-                <>
                   {/* Employee Code */}
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold">
-                        Mã nhân viên (Employee Code)
-                      </Label>
+                      <Label className="text-xs font-medium">Mã nhân viên</Label>
                       {isLoadingNextCode ? (
                         <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                          <Loader2 className="size-3 animate-spin" /> Đang lấy
-                          mã gợi ý...
+                          <Loader2 className="size-3 animate-spin" /> Đang lấy mã...
                         </span>
                       ) : (
                         <button
@@ -861,7 +854,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                         }
                       }}
                       placeholder={nextEmpCodeData?.code || 'EMP001'}
-                      className={`font-mono text-xs h-9 ${
+                      className={`font-mono text-xs h-9 bg-background ${
                         fieldErrors.employeeCode
                           ? 'border-destructive focus-visible:ring-destructive/30'
                           : ''
@@ -874,29 +867,26 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                       </span>
                     ) : (
                       <span className="text-[10px] text-muted-foreground">
-                        Mã được gợi ý tự động. Có thể chỉnh sửa hoặc xoá trống
-                        (ví dụ tài khoản dịch vụ/bot không cần mã nhân viên).
+                        Gợi ý tự động, có thể sửa hoặc để trống.
                       </span>
                     )}
                   </div>
 
                   {/* Department */}
                   <div className="flex flex-col gap-1.5">
-                    <Label className="text-xs font-semibold">Department</Label>
+                    <Label className="text-xs font-medium">Phòng ban</Label>
                     <Input
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
-                      placeholder="Sales, Engineering, HR..."
-                      className="h-9 text-xs"
+                      placeholder="VD: Kỹ thuật, Điều phối, Văn phòng..."
+                      className="h-9 bg-background text-xs"
                       disabled={isSubmitting}
                     />
                   </div>
 
                   {/* Position / Chức vụ */}
                   <div className="flex flex-col gap-1.5">
-                    <Label className="text-xs font-semibold">
-                      Chức vụ (Position)
-                    </Label>
+                    <Label className="text-xs font-medium">Chức vụ</Label>
                     <Select
                       value={positionId || 'none'}
                       onValueChange={(val) =>
@@ -904,7 +894,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                       }
                       disabled={isSubmitting || isLoadingPositions}
                     >
-                      <SelectTrigger className="h-9 text-xs">
+                      <SelectTrigger className="h-9 bg-background text-xs">
                         <SelectValue placeholder="Chọn chức vụ" />
                       </SelectTrigger>
                       <SelectContent>
@@ -927,16 +917,152 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
 
                   {/* Hire Date */}
                   <div className="flex flex-col gap-1.5">
-                    <Label className="text-xs font-semibold">Hire Date</Label>
+                    <Label className="text-xs font-medium">Ngày vào làm</Label>
                     <DatePicker
                       value={hireDate}
                       onChange={setHireDate}
-                      className="h-9 text-xs"
+                      className="h-9 bg-background text-xs"
                       clearable
                       disabled={isSubmitting}
                     />
                   </div>
-                </>
+                </div>
+              </div>
+
+              {/* Section 2: Tài khoản đăng nhập */}
+              <div className="space-y-3.5 rounded-xl border border-border/70 bg-muted/20 p-4">
+                <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="size-3.5 text-primary" />
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                      2. Tài khoản đăng nhập
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPassword(generateStrongPassword());
+                      setShowPassword(true);
+                      if (fieldErrors.password) {
+                        setFieldErrors((prev) => ({ ...prev, password: '' }));
+                      }
+                    }}
+                    disabled={isSubmitting}
+                    className="text-[11px] font-medium text-primary hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    title="Tạo mật khẩu mạnh ngẫu nhiên"
+                  >
+                    <Wand2 className="size-3" /> Tạo mật khẩu nhanh
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {/* Username */}
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs font-medium">
+                        Tên đăng nhập <span className="text-destructive">*</span>
+                      </Label>
+                      <button
+                        type="button"
+                        onClick={handleSuggestUsername}
+                        disabled={isSubmitting}
+                        className="text-[11px] font-medium text-primary hover:underline cursor-pointer disabled:opacity-50"
+                      >
+                        Gợi ý từ họ tên
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <User className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        value={username}
+                        onChange={(e) => {
+                          setUsername(e.target.value.replace(/\s+/g, ''));
+                          if (fieldErrors.username) {
+                            setFieldErrors((prev) => ({ ...prev, username: '' }));
+                          }
+                        }}
+                        placeholder="VD: huytran"
+                        className={`font-mono text-xs h-9 bg-background ps-8 ${
+                          fieldErrors.username
+                            ? 'border-destructive focus-visible:ring-destructive/30'
+                            : ''
+                        }`}
+                        disabled={isSubmitting}
+                      />
+                    </div>
+                    {fieldErrors.username ? (
+                      <span className="text-[11px] text-destructive">
+                        {fieldErrors.username}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-muted-foreground">
+                        3–50 ký tự gồm chữ, số và ., _, -.
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Password with generator & real-time counter */}
+                  <div className="flex flex-col gap-1.5">
+                    <Label className="text-xs font-medium">
+                      Mật khẩu ban đầu <span className="text-destructive">*</span>
+                    </Label>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          if (fieldErrors.password) {
+                            setFieldErrors((prev) => ({ ...prev, password: '' }));
+                          }
+                        }}
+                        placeholder="Tối thiểu 12 ký tự"
+                        className={`font-mono text-xs h-9 bg-background ps-8 pe-10 ${
+                          fieldErrors.password
+                            ? 'border-destructive focus-visible:ring-destructive/30'
+                            : ''
+                        }`}
+                        disabled={isSubmitting}
+                      />
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={() => setShowPassword(!showPassword)}
+                        title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                        className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="size-3.5" />
+                        ) : (
+                          <Eye className="size-3.5" />
+                        )}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between text-[10px]">
+                      {fieldErrors.password ? (
+                        <span className="text-[11px] text-destructive">
+                          {fieldErrors.password}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          Tối thiểu 12 ký tự
+                        </span>
+                      )}
+                      <span
+                        className={`font-mono font-medium ${
+                          password.length >= 12
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : password.length > 0
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-muted-foreground'
+                        }`}
+                      >
+                        {password.length}/12 ký tự
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {
@@ -1218,25 +1344,25 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
               {
                 <>
                   {/* Roles Selection */}
-                  <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-muted/20 border border-border">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold uppercase tracking-wider">
-                        Phân quyền vai trò ban đầu
-                      </Label>
-                      <span className="text-[11px] text-muted-foreground">
-                        {selectedRoleIds.length} role(s) selected
+                  <div className="flex flex-col gap-2.5 p-4 rounded-xl bg-muted/20 border border-border/70">
+                    <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                      <div className="flex items-center gap-2">
+                        <Shield className="size-3.5 text-primary" />
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                          3. Phân quyền vai trò ban đầu
+                        </h3>
+                      </div>
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                        {selectedRoleIds.length} vai trò đã chọn
                       </span>
                     </div>
                     <p className="text-[11px] text-muted-foreground">
-                      Khuyến nghị phân quyền vai trò ngay tại thời điểm này. Các
-                      tài khoản chưa được gán vai trò sẽ hiển thị thanh điều
-                      hướng trống khi đăng nhập vào hệ thống.
+                      Khuyến nghị chọn vai trò ngay khi tạo. Tài khoản chưa gán vai trò sẽ không hiển thị menu nghiệp vụ khi đăng nhập.
                     </p>
 
                     {isLoadingRoles ? (
                       <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-                        <Loader2 className="size-4 animate-spin" /> Loading
-                        roles...
+                        <Loader2 className="size-4 animate-spin" /> Đang tải danh sách vai trò...
                       </div>
                     ) : roles.length === 0 ? (
                       <div className="text-xs text-muted-foreground italic py-1">
@@ -1434,21 +1560,35 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
               )}
             </DialogBody>
 
-            <DialogFooter className="flex gap-2">
+            <DialogFooter className="flex items-center justify-end gap-2 border-t border-border/70 bg-muted/20 px-6 py-3.5 shrink-0">
               <Button
+                type="button"
                 variant="outline"
+                size="sm"
                 onClick={() => handleClose(false)}
                 disabled={isSubmitting}
               >
-                Huỷ
+                Hủy
               </Button>
               <Button
+                type="button"
+                variant="primary"
+                size="sm"
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="gap-1.5"
+                className="gap-1.5 font-medium"
               >
-                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                Tạo nhân viên
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    Đang tạo...
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="size-3.5" />
+                    Tạo nhân viên
+                  </>
+                )}
               </Button>
             </DialogFooter>
           </>

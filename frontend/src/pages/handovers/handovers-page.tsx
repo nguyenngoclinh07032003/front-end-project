@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { EmptyState } from '@/components/common/empty-state';
 import { Container } from '@/components/common/container';
 import {
   Card,
@@ -21,6 +22,7 @@ import {
   ChevronRight,
   ShieldAlert,
   DollarSign,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
 import { PERMISSIONS } from '@/config/permissions';
@@ -122,12 +124,12 @@ export function HandoversPage({ embedded = false }: { embedded?: boolean } = {})
           <div>
             <div className="flex items-center gap-2">
               <HandCoins className="size-5 text-primary" />
-              <h1 className="text-xl font-bold text-foreground">
-                Bàn Giao Tiền Mặt Thợ Thu (Cash Handovers)
+              <h1 className="text-xl font-semibold tracking-tight text-foreground">
+                Bàn giao tiền mặt thợ thu
               </h1>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Nghiệp vụ Thủ quỹ / Kế toán: Tiếp nhận, kiểm đếm và xác nhận cọc tiền mặt kỹ thuật viên nộp về quỹ công ty sau mỗi ca làm việc
+              Tiếp nhận, kiểm đếm và xác nhận tiền mặt kỹ thuật viên nộp về quỹ công ty sau ca làm việc
             </p>
           </div>
 
@@ -145,104 +147,133 @@ export function HandoversPage({ embedded = false }: { embedded?: boolean } = {})
           </div>
         </div>
       ) : (
-        <div className="flex items-center justify-between pb-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <span className="text-xs text-muted-foreground">
-            Nghiệp vụ Thủ quỹ / Kế toán: Tiếp nhận, kiểm đếm và xác nhận cọc tiền mặt kỹ thuật viên nộp về quỹ công ty
+            Tiếp nhận, kiểm đếm và xác nhận tiền mặt kỹ thuật viên nộp về quỹ công ty
           </span>
           <Button
             variant="outline"
             size="sm"
             onClick={() => void query.refetch()}
             disabled={query.isFetching}
-            className="h-7 text-xs gap-1.5"
+            className="h-8 text-xs gap-1.5"
           >
-            <RefreshCw className={`size-3 ${query.isFetching ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`size-3.5 ${query.isFetching ? 'animate-spin' : ''}`} />
             Làm mới
           </Button>
         </div>
       )}
 
       {/* 2. Quick KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Card className="border border-amber-500/30 bg-amber-500/5 shadow-sm">
-          <CardContent className="p-4 space-y-1">
-            <span className="text-xs text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1.5">
-              <Clock className="size-3.5 text-amber-600" />
-              Đợt nộp chờ kiểm đếm (SUBMITTED)
-            </span>
-            <div className="text-2xl font-bold font-mono text-foreground">
-              {pendingCount} đợt
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <Card className="border border-amber-500/30 bg-amber-500/5 shadow-xs">
+          <CardContent className="p-4 flex items-center justify-between gap-2">
+            <div className="space-y-1">
+              <span className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+                Đợt nộp chờ kiểm đếm
+              </span>
+              <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
+                {pendingCount}{' '}
+                <span className="font-sans text-xs font-normal text-muted-foreground">đợt</span>
+              </div>
+            </div>
+            <div className="size-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <Clock className="size-5" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border border-primary/30 bg-primary/5 shadow-sm">
-          <CardContent className="p-4 space-y-1">
-            <span className="text-xs text-primary font-medium flex items-center gap-1.5">
-              <DollarSign className="size-3.5" />
-              Tổng tiền mặt đang chờ quầy nhận
-            </span>
-            <div className="text-2xl font-bold font-mono text-primary">
-              {formatVnd(pendingTotal)}
+        <Card className="border border-primary/30 bg-primary/5 shadow-xs">
+          <CardContent className="p-4 flex items-center justify-between gap-2">
+            <div className="space-y-1">
+              <span className="text-xs text-primary font-medium">
+                Tổng tiền mặt chờ quầy nhận
+              </span>
+              <div className="text-2xl font-bold font-mono tabular-nums text-primary">
+                {formatVnd(pendingTotal)}
+              </div>
+            </div>
+            <div className="size-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+              <DollarSign className="size-5" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border border-border/80 shadow-sm">
-          <CardContent className="p-4 space-y-1">
-            <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-              <CheckCircle2 className="size-3.5 text-emerald-500" />
-              Tổng lượt giao dịch trong kỳ
-            </span>
-            <div className="text-2xl font-bold font-mono text-foreground">
-              {pagination.total} đợt
+        <Card className="border border-border/80 shadow-xs">
+          <CardContent className="p-4 flex items-center justify-between gap-2">
+            <div className="space-y-1">
+              <span className="text-xs text-muted-foreground font-medium">
+                Tổng lượt bàn giao
+              </span>
+              <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
+                {pagination.total}{' '}
+                <span className="font-sans text-xs font-normal text-muted-foreground">đợt</span>
+              </div>
+            </div>
+            <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="size-5" />
             </div>
           </CardContent>
         </Card>
       </div>
 
       {/* 3. Status Tabs & Filters Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <Tabs
-          value={activeTab}
-          onValueChange={(val) => {
-            setActiveTab(val as HandoverStatus | 'ALL');
-            setPage(1);
-          }}
-          className="w-full sm:w-auto"
-        >
-          <TabsList className="bg-muted/60 p-1">
-            <TabsTrigger value="SUBMITTED" className="text-xs gap-1.5">
-              <Clock className="size-3" />
-              Chờ xác nhận (SUBMITTED)
-            </TabsTrigger>
-            <TabsTrigger value="CONFIRMED" className="text-xs gap-1.5">
-              <CheckCircle2 className="size-3 text-emerald-500" />
-              Đã nhận (CONFIRMED)
-            </TabsTrigger>
-            <TabsTrigger value="REJECTED" className="text-xs gap-1.5">
-              <XCircle className="size-3 text-destructive" />
-              Từ chối (REJECTED)
-            </TabsTrigger>
-            <TabsTrigger value="ALL" className="text-xs">
-              Tất cả
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="w-full lg:w-auto overflow-x-auto pb-1 lg:pb-0">
+          <Tabs
+            value={activeTab}
+            onValueChange={(val) => {
+              setActiveTab(val as HandoverStatus | 'ALL');
+              setPage(1);
+            }}
+            className="w-full sm:w-auto"
+          >
+            <TabsList className="h-9 rounded-xl border border-border/70 bg-muted/50 p-1 w-max">
+              <TabsTrigger value="SUBMITTED" className="text-xs gap-1.5 whitespace-nowrap">
+                <Clock className="size-3.5 text-amber-500" />
+                Chờ xác nhận
+              </TabsTrigger>
+              <TabsTrigger value="CONFIRMED" className="text-xs gap-1.5 whitespace-nowrap">
+                <CheckCircle2 className="size-3.5 text-emerald-500" />
+                Đã nhận
+              </TabsTrigger>
+              <TabsTrigger value="REJECTED" className="text-xs gap-1.5 whitespace-nowrap">
+                <XCircle className="size-3.5 text-destructive" />
+                Từ chối
+              </TabsTrigger>
+              <TabsTrigger value="ALL" className="text-xs whitespace-nowrap">
+                Tất cả
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
 
         {/* Filter Input */}
         <div className="flex items-center gap-2">
-          <div className="relative min-w-[200px]">
-            <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <div className="relative flex-1 sm:w-52">
+            <Search className="pointer-events-none size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2" />
             <Input
-              placeholder="Lọc theo ID thợ..."
+              placeholder="Lọc theo mã ID thợ..."
               value={techIdInput}
               onChange={(e) => {
                 setTechIdInput(e.target.value);
                 setPage(1);
               }}
-              className="h-8 pl-8 text-xs"
+              className="h-9 ps-8 pe-8 text-xs"
             />
+            {techIdInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTechIdInput('');
+                  setPage(1);
+                }}
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                title="Xóa lọc"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
           </div>
 
           <select
@@ -251,7 +282,7 @@ export function HandoversPage({ embedded = false }: { embedded?: boolean } = {})
               setLimit(Number(e.target.value));
               setPage(1);
             }}
-            className="h-8 text-xs px-2 rounded-md border border-border bg-card text-foreground"
+            className="h-9 text-xs px-2.5 rounded-lg border border-border bg-card text-foreground"
           >
             <option value={20}>20 / trang</option>
             <option value={50}>50 / trang</option>
@@ -261,19 +292,20 @@ export function HandoversPage({ embedded = false }: { embedded?: boolean } = {})
       </div>
 
       {/* 4. Table */}
-      <Card className="border border-border/80 shadow-sm overflow-hidden">
+      <Card className="border border-border/80 shadow-xs overflow-hidden">
         <CardContent className="p-0">
           {query.isLoading ? (
             <div className="p-4 space-y-2">
               {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-11 w-full" />
+                <Skeleton key={i} className="h-11 w-full rounded-lg" />
               ))}
             </div>
           ) : handovers.length === 0 ? (
-            <div className="p-12 text-center space-y-2 text-muted-foreground">
-              <HandCoins className="size-8 mx-auto text-muted-foreground/40" />
-              <p className="text-xs font-medium">Không có đợt bàn giao tiền mặt nào trong danh mục này.</p>
-            </div>
+            <EmptyState
+              icon={<HandCoins className="size-5" />}
+              title="Không có đợt bàn giao tiền mặt nào"
+              description="Chưa ghi nhận đợt bàn giao nào trong trạng thái hoặc bộ lọc đang chọn."
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">

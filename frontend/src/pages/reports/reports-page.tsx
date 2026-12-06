@@ -1,6 +1,14 @@
 import { useState, useMemo } from 'react';
 import { Container } from '@/components/common/container';
+import { EmptyState } from '@/components/common/empty-state';
 import { ErrorBoundary } from '@/components/common/error-boundary';
+import {
+  Toolbar,
+  ToolbarActions,
+  ToolbarDescription,
+  ToolbarHeading,
+  ToolbarPageTitle,
+} from '@/partials/common/toolbar';
 import {
   Card,
   CardContent,
@@ -41,6 +49,7 @@ import {
   ChevronLeft,
   ChevronRight,
   MapPin,
+  Star,
 } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import {
@@ -184,8 +193,39 @@ export function ReportsPage() {
   const totalCreated = summaryQuery.data?.requests?.created ?? 0;
   const totalCompleted = summaryQuery.data?.requests?.completed ?? 0;
   const totalCancelled = summaryQuery.data?.requests?.cancelled ?? 0;
-  const completionRate =
-    totalCreated > 0 ? `${Math.round((totalCompleted / totalCreated) * 100)}%` : '100%';
+  const completionRateNum =
+    totalCreated > 0 ? Math.round((totalCompleted / totalCreated) * 100) : 100;
+  const completionRate = `${completionRateNum}%`;
+  const isAnyFetching =
+    summaryQuery.isFetching || techQuery.isFetching || jobsQuery.isFetching;
+
+  const formatRequestTypeLabel = (code: string) => {
+    switch (code.toUpperCase()) {
+      case 'STANDARD':
+        return 'Dịch vụ tiêu chuẩn';
+      case 'WARRANTY':
+        return 'Yêu cầu bảo hành';
+      case 'REWORK':
+        return 'Đơn khắc phục (72h)';
+      default:
+        return code;
+    }
+  };
+
+  const formatSourceLabel = (code: string) => {
+    switch (code.toUpperCase()) {
+      case 'HOTLINE':
+        return 'Tổng đài (Hotline)';
+      case 'APP':
+        return 'Ứng dụng khách hàng';
+      case 'REWORK':
+        return 'Đơn khắc phục';
+      case 'WEB':
+        return 'Cổng web';
+      default:
+        return code;
+    }
+  };
 
   const techniciansList = techQuery.data?.items || [];
   const jobsList = jobsQuery.data?.items || [];
@@ -196,35 +236,30 @@ export function ReportsPage() {
     <ErrorBoundary fallbackTitle="Không thể tải trang Báo cáo">
       <Container width="fluid" className="flex flex-col gap-5 py-5">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-2 border-b border-border/60">
-          <div>
-            <div className="flex items-center gap-2">
-              <BarChart3 className="size-5 text-primary" />
-              <h1 className="text-xl font-bold text-foreground">
-                Báo Cáo Vận Hành Quản Lý (Manager)
-              </h1>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Theo dõi sản lượng đơn dịch vụ, hiệu suất kỹ thuật viên và trạng thái vận hành theo kỳ
-            </p>
-          </div>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarPageTitle text="Báo cáo vận hành" />
+            <ToolbarDescription>
+              Theo dõi sản lượng đơn dịch vụ, năng suất kỹ thuật viên và trạng thái xử lý công việc theo kỳ.
+            </ToolbarDescription>
+          </ToolbarHeading>
 
           {/* Date Filter Bar */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 bg-card border border-border rounded-lg p-1 text-xs">
-              <Calendar className="size-3.5 text-muted-foreground ml-1.5" />
+          <ToolbarActions>
+            <div className="flex items-center gap-1.5 rounded-lg border border-border bg-card p-1 text-xs shadow-2xs">
+              <Calendar className="ms-1.5 size-3.5 text-primary shrink-0" />
               <Input
                 type="date"
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
-                className="h-7 w-32 border-0 bg-transparent text-xs p-1 focus-visible:ring-0"
+                className="h-7 w-[124px] border-0 bg-transparent p-1 font-mono text-xs focus-visible:ring-0"
               />
-              <span className="text-muted-foreground font-mono">→</span>
+              <span className="font-mono text-muted-foreground">→</span>
               <Input
                 type="date"
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
-                className="h-7 w-32 border-0 bg-transparent text-xs p-1 focus-visible:ring-0"
+                className="h-7 w-[124px] border-0 bg-transparent p-1 font-mono text-xs focus-visible:ring-0"
               />
             </div>
 
@@ -233,7 +268,7 @@ export function ReportsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setPreset(7)}
-                className="h-8 text-[11px] px-2.5"
+                className="h-9 px-2.5 text-xs"
               >
                 7 ngày
               </Button>
@@ -241,7 +276,7 @@ export function ReportsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setPreset(30)}
-                className="h-8 text-[11px] px-2.5"
+                className="h-9 px-2.5 text-xs"
               >
                 30 ngày
               </Button>
@@ -249,22 +284,24 @@ export function ReportsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  summaryQuery.refetch();
-                  techQuery.refetch();
-                  jobsQuery.refetch();
+                  void summaryQuery.refetch();
+                  void techQuery.refetch();
+                  void jobsQuery.refetch();
                 }}
-                className="h-8 text-xs gap-1"
+                disabled={isAnyFetching}
+                className="h-9 gap-1.5 px-2.5 text-xs"
                 title="Làm mới dữ liệu"
               >
-                <RefreshCw className="size-3" />
+                <RefreshCw className={`size-3.5 ${isAnyFetching ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Làm mới</span>
               </Button>
             </div>
-          </div>
-        </div>
+          </ToolbarActions>
+        </Toolbar>
 
         {/* Date Validation Alert */}
         {rangeError && (
-          <div className="p-3 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
+          <div className="p-3 rounded-xl border border-destructive/30 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
             <AlertCircle className="size-4 shrink-0" />
             <span>{rangeError}</span>
           </div>
@@ -272,25 +309,25 @@ export function ReportsPage() {
 
         {/* Main Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="bg-muted/60 p-1">
-            <TabsTrigger value="summary" className="text-xs gap-1.5">
+          <TabsList className="h-10 rounded-xl border border-border/70 bg-muted/50 p-1">
+            <TabsTrigger value="summary" className="text-xs gap-1.5 px-3">
               <TrendingUp className="size-3.5" />
-              Tổng quan Vận hành
+              Tổng quan vận hành
             </TabsTrigger>
-            <TabsTrigger value="technicians" className="text-xs gap-1.5">
+            <TabsTrigger value="technicians" className="text-xs gap-1.5 px-3">
               <Users className="size-3.5" />
-              Năng suất Thợ
+              Năng suất thợ
             </TabsTrigger>
-            <TabsTrigger value="jobs" className="text-xs gap-1.5">
+            <TabsTrigger value="jobs" className="text-xs gap-1.5 px-3">
               <Clock className="size-3.5" />
-              Giám sát Công việc (4 Views)
+              Giám sát công việc
             </TabsTrigger>
           </TabsList>
 
           {/* TAB 1: SUMMARY */}
           <TabsContent value="summary" className="space-y-4">
             {summaryQuery.isLoading ? (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <Skeleton key={i} className="h-24 rounded-xl" />
                 ))}
@@ -298,51 +335,73 @@ export function ReportsPage() {
             ) : summaryQuery.data ? (
               <>
                 {/* KPI Cards */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <Card className="border border-border/80">
-                    <CardContent className="p-4 space-y-1">
-                      <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                        <TrendingUp className="size-3.5 text-primary" />
-                        Tổng đơn tạo trong kỳ
-                      </span>
-                      <div className="text-2xl font-bold font-mono text-foreground">
-                        {totalCreated}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+                  <Card className="border border-border/70 shadow-xs">
+                    <CardContent className="p-4 flex items-center justify-between gap-2">
+                      <div className="space-y-1">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Tổng đơn tạo trong kỳ
+                        </span>
+                        <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
+                          {totalCreated}
+                        </div>
+                      </div>
+                      <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <TrendingUp className="size-5" />
                       </div>
                     </CardContent>
                   </Card>
 
-                  <Card className="border border-border/80">
-                    <CardContent className="p-4 space-y-1">
-                      <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                        <CheckCircle2 className="size-3.5 text-emerald-500" />
-                        Hoàn thành nghiệm thu
-                      </span>
-                      <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                        {totalCompleted}
+                  <Card className="border border-border/70 shadow-xs">
+                    <CardContent className="p-4 flex items-center justify-between gap-2">
+                      <div className="space-y-1">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Hoàn thành nghiệm thu
+                        </span>
+                        <div className="text-2xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                          {totalCompleted}
+                        </div>
+                      </div>
+                      <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="size-5" />
                       </div>
                     </CardContent>
                   </Card>
 
-                  <Card className="border border-border/80">
-                    <CardContent className="p-4 space-y-1">
-                      <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                        <XCircle className="size-3.5 text-destructive" />
-                        Đơn hủy trong kỳ
-                      </span>
-                      <div className="text-2xl font-bold font-mono text-destructive">
-                        {totalCancelled}
+                  <Card className="border border-border/70 shadow-xs">
+                    <CardContent className="p-4 flex items-center justify-between gap-2">
+                      <div className="space-y-1">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Đơn hủy trong kỳ
+                        </span>
+                        <div className="text-2xl font-bold font-mono tabular-nums text-destructive">
+                          {totalCancelled}
+                        </div>
+                      </div>
+                      <div className="size-10 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
+                        <XCircle className="size-5" />
                       </div>
                     </CardContent>
                   </Card>
 
-                  <Card className="border border-border/80">
-                    <CardContent className="p-4 space-y-1">
-                      <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                        <BarChart3 className="size-3.5 text-amber-500" />
-                        Tỷ lệ hoàn thành
-                      </span>
-                      <div className="text-2xl font-bold font-mono text-foreground">
-                        {completionRate}
+                  <Card className="border border-border/70 shadow-xs">
+                    <CardContent className="p-4 flex items-center justify-between gap-2">
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Tỷ lệ hoàn thành
+                        </span>
+                        <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
+                          {completionRate}
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full rounded-full bg-emerald-500 transition-all"
+                            style={{ width: `${Math.min(100, completionRateNum)}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="size-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        <BarChart3 className="size-5" />
                       </div>
                     </CardContent>
                   </Card>
@@ -529,41 +588,95 @@ export function ReportsPage() {
 
                   <div className="lg:col-span-4 space-y-4">
                     {/* By Type */}
-                    <Card className="border border-border/80">
-                      <CardHeader className="p-3.5 pb-2">
-                        <CardTitle className="text-xs font-semibold">Theo Loại Yêu Cầu</CardTitle>
+                    <Card className="border border-border/80 shadow-xs">
+                      <CardHeader className="p-4 pb-2.5 border-b border-border/50">
+                        <CardTitle className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                          Theo loại yêu cầu
+                        </CardTitle>
                       </CardHeader>
-                      <CardContent className="p-3.5 pt-0 space-y-2">
+                      <CardContent className="p-4 pt-3 space-y-3">
                         {summaryQuery.data.requests?.by_type &&
                         Object.keys(summaryQuery.data.requests.by_type).length > 0 ? (
-                          Object.entries(summaryQuery.data.requests.by_type).map(([k, v]) => (
-                            <div key={k} className="flex items-center justify-between text-xs">
-                              <span className="text-muted-foreground">{k}</span>
-                              <span className="font-mono font-bold text-foreground">{v}</span>
-                            </div>
-                          ))
+                          (() => {
+                            const entries = Object.entries(summaryQuery.data.requests.by_type);
+                            const sum = entries.reduce((acc, [, val]) => acc + Number(val || 0), 0);
+                            return entries.map(([k, v]) => {
+                              const count = Number(v || 0);
+                              const pct = sum > 0 ? Math.round((count / sum) * 100) : 0;
+                              return (
+                                <div key={k} className="space-y-1">
+                                  <div className="flex items-center justify-between text-xs">
+                                    <span className="text-foreground/90 font-medium">
+                                      {formatRequestTypeLabel(k)}
+                                    </span>
+                                    <span className="font-mono font-semibold text-foreground">
+                                      {count}{' '}
+                                      <span className="text-[11px] font-normal text-muted-foreground">
+                                        ({pct}%)
+                                      </span>
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                    <div
+                                      className="h-full rounded-full bg-primary transition-all"
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            });
+                          })()
                         ) : (
-                          <p className="text-[11px] text-muted-foreground">Chưa có dữ liệu</p>
+                          <p className="text-xs text-muted-foreground text-center py-3">
+                            Chưa có dữ liệu
+                          </p>
                         )}
                       </CardContent>
                     </Card>
 
                     {/* By Source */}
-                    <Card className="border border-border/80">
-                      <CardHeader className="p-3.5 pb-2">
-                        <CardTitle className="text-xs font-semibold">Theo Kênh Tiếp Nhận</CardTitle>
+                    <Card className="border border-border/80 shadow-xs">
+                      <CardHeader className="p-4 pb-2.5 border-b border-border/50">
+                        <CardTitle className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                          Theo kênh tiếp nhận
+                        </CardTitle>
                       </CardHeader>
-                      <CardContent className="p-3.5 pt-0 space-y-2">
+                      <CardContent className="p-4 pt-3 space-y-3">
                         {summaryQuery.data.requests?.by_source &&
                         Object.keys(summaryQuery.data.requests.by_source).length > 0 ? (
-                          Object.entries(summaryQuery.data.requests.by_source).map(([k, v]) => (
-                            <div key={k} className="flex items-center justify-between text-xs">
-                              <span className="text-muted-foreground">{k}</span>
-                              <span className="font-mono font-bold text-foreground">{v}</span>
-                            </div>
-                          ))
+                          (() => {
+                            const entries = Object.entries(summaryQuery.data.requests.by_source);
+                            const sum = entries.reduce((acc, [, val]) => acc + Number(val || 0), 0);
+                            return entries.map(([k, v]) => {
+                              const count = Number(v || 0);
+                              const pct = sum > 0 ? Math.round((count / sum) * 100) : 0;
+                              return (
+                                <div key={k} className="space-y-1">
+                                  <div className="flex items-center justify-between text-xs">
+                                    <span className="text-foreground/90 font-medium">
+                                      {formatSourceLabel(k)}
+                                    </span>
+                                    <span className="font-mono font-semibold text-foreground">
+                                      {count}{' '}
+                                      <span className="text-[11px] font-normal text-muted-foreground">
+                                        ({pct}%)
+                                      </span>
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                    <div
+                                      className="h-full rounded-full bg-sky-500 transition-all"
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            });
+                          })()
                         ) : (
-                          <p className="text-[11px] text-muted-foreground">Chưa có dữ liệu</p>
+                          <p className="text-xs text-muted-foreground text-center py-3">
+                            Chưa có dữ liệu
+                          </p>
                         )}
                       </CardContent>
                     </Card>
@@ -596,14 +709,16 @@ export function ReportsPage() {
                     ))}
                   </div>
                 ) : techniciansList.length === 0 ? (
-                  <p className="text-xs text-muted-foreground text-center py-8">
-                    Không tìm thấy dữ liệu kỹ thuật viên.
-                  </p>
+                  <EmptyState
+                    icon={<Users className="size-5" />}
+                    title="Chưa có dữ liệu năng suất kỹ thuật viên"
+                    description="Không ghi nhận dữ liệu công việc nào trong khoảng thời gian đã chọn."
+                  />
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs">
                       <thead>
-                        <tr className="border-b border-border bg-muted/30 text-muted-foreground text-[11px]">
+                        <tr className="border-b border-border bg-muted/40 text-muted-foreground text-[11px]">
                           <th className="py-2.5 px-4 text-left font-semibold">Kỹ thuật viên</th>
                           <th className="py-2.5 px-4 text-right font-semibold">Đã hoàn thành</th>
                           <th className="py-2.5 px-4 text-right font-semibold">Đang phụ trách</th>
@@ -613,8 +728,8 @@ export function ReportsPage() {
                       </thead>
                       <tbody className="divide-y divide-border/60">
                         {techniciansList.map((t) => (
-                          <tr key={t.technician_id} className="hover:bg-muted/20">
-                            <td className="py-2.5 px-4">
+                          <tr key={t.technician_id} className="hover:bg-muted/30 transition-colors">
+                            <td className="py-3 px-4">
                               <div className="font-semibold text-foreground">{t.full_name}</div>
                               {t.employee_code && (
                                 <span className="text-[10px] text-muted-foreground font-mono">
@@ -622,19 +737,35 @@ export function ReportsPage() {
                                 </span>
                               )}
                             </td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-emerald-600">
+                            <td className="py-3 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
                               {t.completed ?? 0}
                             </td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-primary">
+                            <td className="py-3 px-4 text-right font-mono font-bold text-primary">
                               {t.active_jobs ?? 0}
                             </td>
-                            <td className="py-2.5 px-4 text-right font-mono text-muted-foreground">
+                            <td
+                              className={`py-3 px-4 text-right font-mono font-medium ${
+                                (t.late_arrivals ?? 0) > 0
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-muted-foreground'
+                              }`}
+                            >
                               {t.late_arrivals ?? 0}
                             </td>
-                            <td className="py-2.5 px-4 text-right font-mono">
-                              {t.rating_average !== null && t.rating_average !== undefined
-                                ? `⭐ ${Number(t.rating_average).toFixed(1)} (${t.review_count ?? 0})`
-                                : '—'}
+                            <td className="py-3 px-4 text-right font-mono">
+                              {t.rating_average !== null && t.rating_average !== undefined ? (
+                                <span className="inline-flex items-center justify-end gap-1">
+                                  <Star className="size-3.5 fill-amber-400 text-amber-400" />
+                                  <span className="font-semibold text-foreground">
+                                    {Number(t.rating_average).toFixed(1)}
+                                  </span>
+                                  <span className="text-[11px] text-muted-foreground">
+                                    ({t.review_count ?? 0})
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -653,15 +784,15 @@ export function ReportsPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <CardTitle className="text-sm font-semibold">
-                      Giám sát Công việc Vận hành theo View
+                      Giám sát công việc vận hành
                     </CardTitle>
                     <CardDescription className="text-xs">
-                      Kiểm tra các công việc đang mở, chờ xử lý, quá giờ hẹn hoặc cần tái khám theo dõi
+                      Nhấn vào từng dòng để xem chi tiết đơn đang mở, chờ xử lý, quá giờ hẹn hoặc cần tái khám
                     </CardDescription>
                   </div>
 
                   {/* Sub View Buttons */}
-                  <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-lg">
+                  <div className="flex flex-wrap items-center gap-1 bg-muted/50 p-1 rounded-lg border border-border/60">
                     {(['OPEN', 'PENDING', 'OVERDUE', 'FOLLOW_UP'] as const).map((v) => (
                       <Button
                         key={v}
@@ -673,10 +804,10 @@ export function ReportsPage() {
                         }}
                         className="h-7 text-xs px-2.5"
                       >
-                        {v === 'OPEN' && 'Đang mở (OPEN)'}
-                        {v === 'PENDING' && 'Chờ xử lý (PENDING)'}
-                        {v === 'OVERDUE' && 'Quá hạn (OVERDUE)'}
-                        {v === 'FOLLOW_UP' && 'Tái khám (FOLLOW_UP)'}
+                        {v === 'OPEN' && 'Đang mở'}
+                        {v === 'PENDING' && 'Chờ xử lý'}
+                        {v === 'OVERDUE' && 'Quá hạn'}
+                        {v === 'FOLLOW_UP' && 'Tái khám'}
                       </Button>
                     ))}
                   </div>

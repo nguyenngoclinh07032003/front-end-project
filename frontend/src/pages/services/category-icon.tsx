@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
   AirVent,
+  Check,
+  ChevronDown,
   Droplets,
   Fan,
   Flame,
@@ -9,6 +11,7 @@ import {
   Lightbulb,
   Plug,
   Refrigerator,
+  Search,
   Settings,
   ShowerHead,
   Snowflake,
@@ -154,25 +157,39 @@ export function CategoryIconButton({
           type="button"
           variant="outline"
           disabled={disabled}
-          className="h-auto justify-start gap-3 py-2"
+          className="h-auto w-full justify-between gap-3 bg-background px-3 py-2 text-xs"
           aria-label="Chọn icon loại dịch vụ"
         >
-          <CategoryIcon name={normalizedValue} color={color} />
-          <span>{value ? `Chọn icon: ${label}` : 'Chọn icon'}</span>
+          <span className="flex items-center gap-2.5 min-w-0">
+            <CategoryIcon
+              name={normalizedValue}
+              color={color}
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+              iconClassName="size-4"
+            />
+            <span className="truncate font-medium text-foreground">
+              {value ? label : 'Mặc định (Sửa chữa)'}
+            </span>
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-80 max-w-[calc(100vw-3rem)] space-y-3"
+        className="w-80 max-w-[calc(100vw-3rem)] space-y-3 p-3"
       >
-        <Input
-          aria-label="Tìm icon"
-          placeholder="Tìm icon…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          disabled={disabled}
-        />
-        <div className="grid max-h-64 grid-cols-4 gap-2 overflow-y-auto">
+        <div className="relative">
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Tìm biểu tượng"
+            placeholder="Tìm biểu tượng... (VD: máy lạnh, điện)"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            disabled={disabled}
+            className="h-8 ps-8 text-xs"
+          />
+        </div>
+        <div className="grid max-h-60 grid-cols-4 gap-1.5 overflow-y-auto pr-0.5">
           {filtered.map((option) => {
             const isSelected = normalizedValue === option.value;
             return (
@@ -181,39 +198,56 @@ export function CategoryIconButton({
                 type="button"
                 disabled={disabled}
                 title={option.label}
-                aria-label={`Chọn icon ${option.label}`}
+                aria-label={`Chọn biểu tượng ${option.label}`}
                 aria-pressed={isSelected}
                 onClick={() => {
                   onChange(option.value);
                   setOpen(false);
                   setSearch('');
                 }}
-                className={`flex flex-col items-center gap-1 rounded-md border p-2 text-center text-[10px] hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 ${isSelected ? 'border-primary bg-primary/5' : 'border-border'}`}
+                className={`relative flex flex-col items-center gap-1 rounded-lg border p-2 text-center text-[10px] font-medium transition-colors cursor-pointer hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 ${
+                  isSelected
+                    ? 'border-primary bg-primary/10 text-primary'
+                    : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                }`}
               >
-                <CategoryIcon name={option.value} color={color} />
-                <span>{option.label}</span>
+                {isSelected && (
+                  <span className="absolute top-1 right-1 flex size-3.5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Check className="size-2.5" />
+                  </span>
+                )}
+                <CategoryIcon
+                  name={option.value}
+                  color={color}
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+                  iconClassName="size-4"
+                />
+                <span className="truncate w-full">{option.label}</span>
               </button>
             );
           })}
         </div>
         {filtered.length === 0 && (
-          <p className="py-3 text-center text-sm text-muted-foreground">
-            Không tìm thấy icon.
+          <p className="py-3 text-center text-xs text-muted-foreground">
+            Không tìm thấy biểu tượng phù hợp.
           </p>
         )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={disabled}
-          onClick={() => {
-            onChange('');
-            setOpen(false);
-            setSearch('');
-          }}
-        >
-          Dùng icon mặc định
-        </Button>
+        <div className="flex justify-end border-t border-border/60 pt-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs"
+            disabled={disabled}
+            onClick={() => {
+              onChange('');
+              setOpen(false);
+              setSearch('');
+            }}
+          >
+            Dùng biểu tượng mặc định
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
   );

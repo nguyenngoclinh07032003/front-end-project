@@ -20,9 +20,11 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import {
+  AlertCircle,
   ClipboardList,
   Lock,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldAlert,
   UserCheck,
@@ -282,6 +284,13 @@ export function AdminCustomersPage() {
   );
 
   const tableData = useMemo(() => data?.items ?? [], [data?.items]);
+  const hasActiveFilters = Boolean(searchInput.trim()) || statusFilter !== 'ALL';
+
+  const handleResetFilters = () => {
+    setSearchInput('');
+    setStatusFilter('ALL');
+    setPagination((p) => ({ ...p, pageIndex: 0 }));
+  };
 
   const table = useReactTable({
     data: tableData,
@@ -328,72 +337,83 @@ export function AdminCustomersPage() {
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>
         <ToolbarHeading>
-          <ToolbarPageTitle text="Quản lý Khách hàng" />
+          <ToolbarPageTitle text="Quản lý khách hàng" />
           <ToolbarDescription>
-            Danh sách tài khoản khách hàng sử dụng dịch vụ trên hệ thống.
+            Tra cứu tài khoản, lịch sử đặt dịch vụ, sổ địa chỉ và quản lý trạng thái truy cập khách hàng.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>
 
-      <Card>
-        <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value);
-                setPagination((p) => ({ ...p, pageIndex: 0 }));
-              }}
-              placeholder="Tìm theo họ tên, username, email..."
-              className="pl-9 pr-8"
-            />
-            {searchInput && (
-              <button
+      <Card className="overflow-hidden border border-border/80 shadow-xs">
+        <CardHeader className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 py-4 border-b border-border/70">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-[220px] max-w-md">
+              <Search className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+              <Input
+                value={searchInput}
+                onChange={(e) => {
+                  setSearchInput(e.target.value);
+                  setPagination((p) => ({ ...p, pageIndex: 0 }));
+                }}
+                placeholder="Tìm theo họ tên, tên đăng nhập, email, SĐT..."
+                className="h-9 ps-9 pe-8 text-xs"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  title="Xóa tìm kiếm"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Segmented Status Filter */}
+            <div className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-muted/40 p-1">
+              {(
+                [
+                  { value: 'ALL', label: 'Tất cả' },
+                  { value: 'ACTIVE', label: 'Hoạt động' },
+                  { value: 'LOCKED', label: 'Đã khóa' },
+                ] as const
+              ).map((opt) => (
+                <Button
+                  key={opt.value}
+                  type="button"
+                  variant={statusFilter === opt.value ? 'primary' : 'ghost'}
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => {
+                    setStatusFilter(opt.value);
+                    setPagination((p) => ({ ...p, pageIndex: 0 }));
+                  }}
+                >
+                  {opt.label}
+                </Button>
+              ))}
+            </div>
+
+            {hasActiveFilters && (
+              <Button
                 type="button"
-                onClick={() => setSearchInput('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                variant="ghost"
+                size="sm"
+                onClick={handleResetFilters}
+                className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
               >
-                <X className="size-4" />
-              </button>
+                <RotateCcw className="size-3.5" />
+                Đặt lại
+              </Button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={statusFilter === 'ALL' ? 'primary' : 'outline'}
-              size="sm"
-              onClick={() => {
-                setStatusFilter('ALL');
-                setPagination((p) => ({ ...p, pageIndex: 0 }));
-              }}
-            >
-              Tất cả
-            </Button>
-            <Button
-              variant={statusFilter === 'ACTIVE' ? 'primary' : 'outline'}
-              size="sm"
-              onClick={() => {
-                setStatusFilter('ACTIVE');
-                setPagination((p) => ({ ...p, pageIndex: 0 }));
-              }}
-            >
-              Hoạt động
-            </Button>
-            <Button
-              variant={statusFilter === 'LOCKED' ? 'primary' : 'outline'}
-              size="sm"
-              onClick={() => {
-                setStatusFilter('LOCKED');
-                setPagination((p) => ({ ...p, pageIndex: 0 }));
-              }}
-            >
-              Đã khóa
-            </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5"
+              className="h-9 gap-1.5 text-xs"
               onClick={() => void refetch()}
               disabled={isTableLoading}
               title="Làm mới"
@@ -407,7 +427,7 @@ export function AdminCustomersPage() {
               <Button
                 variant="primary"
                 size="sm"
-                className="gap-1.5 shrink-0"
+                className="h-9 gap-1.5 text-xs font-medium shadow-xs shrink-0"
                 onClick={() => setCreateOpen(true)}
               >
                 <UserPlus className="size-3.5" />
@@ -418,9 +438,23 @@ export function AdminCustomersPage() {
         </CardHeader>
 
         {error && (
-          <p role="alert" className="border-b p-4 text-sm text-destructive">
-            {parseApiError(error).message}
-          </p>
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-destructive/25 bg-destructive/10 px-4 py-3 text-xs text-destructive"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{parseApiError(error).message}</span>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs border-destructive/30 text-destructive hover:bg-destructive/10"
+              onClick={() => void refetch()}
+            >
+              Thử lại
+            </Button>
+          </div>
         )}
         <DataGrid
           table={table}

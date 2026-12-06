@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import {
   AlertTriangle,
+  CalendarCog,
   Clock,
   Loader2,
   Moon,
@@ -25,6 +26,13 @@ import {
 import { Shift, UpdateShiftDto, formatShiftDuration } from '../types';
 import { computeShiftPreview, shiftFormSchema } from '../schemas';
 import { useCreateShift, useUpdateShift } from '../api';
+
+const SHIFT_PRESETS = [
+  { label: 'Hành chính', start: '08:00', end: '17:00' },
+  { label: 'Ca sáng', start: '08:00', end: '12:00' },
+  { label: 'Ca chiều', start: '13:30', end: '17:30' },
+  { label: 'Ca tối', start: '18:00', end: '22:00' },
+] as const;
 
 interface Props {
   shift: Shift | null; // null for Create, Shift for Edit
@@ -230,17 +238,17 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <div className="flex items-center gap-2.5">
-            <div className="size-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+      <DialogContent className="max-w-xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="px-6 pt-5 pb-4 border-b border-border/70 shrink-0">
+          <div className="flex items-start gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Clock className="size-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <DialogTitle className="text-base font-semibold text-foreground">
                 {isEdit ? `Chỉnh sửa ca làm việc: ${shift?.code}` : 'Thêm ca làm việc mới'}
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
+              <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
                 {isEdit
                   ? `Cập nhật thông số ca làm việc #${shift?.id} trong danh mục chấm công.`
                   : 'Khai báo ca làm việc mới cho hệ thống phân ca và chấm công.'}
@@ -249,11 +257,11 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit}>
-          <DialogBody className="space-y-4 py-3">
+        <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
+          <DialogBody className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
             {/* Warning when modifying hours of a shift in use */}
             {isModifyingHoursWithAttendance && (
-              <div className="p-3.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+              <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
                 <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="leading-relaxed">
                   <span className="font-semibold block mb-0.5">
@@ -267,96 +275,139 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
               </div>
             )}
 
-            {/* Row 1: Code & Name */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {/* Mã ca (code) */}
-              <div className="flex flex-col gap-1.5 sm:col-span-1">
-                <Label className="text-xs font-semibold">
-                  Mã ca <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value);
-                    if (fieldErrors.code) {
-                      setFieldErrors((prev) => ({ ...prev, code: '' }));
-                    }
-                  }}
-                  placeholder="VD: CA1"
-                  maxLength={5}
-                  className={`h-9 text-xs font-mono uppercase-placeholder ${
-                    fieldErrors.code
-                      ? 'border-destructive focus-visible:ring-destructive/30'
-                      : ''
-                  }`}
-                  disabled={isSubmitting}
-                  autoFocus={!isEdit}
-                />
-                <div className="flex items-center justify-between text-[11px]">
-                  {fieldErrors.code ? (
-                    <span className="text-destructive text-[10px] leading-tight">
-                      {fieldErrors.code}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground/60 text-[10px]">Tối đa 5 ký tự</span>
-                  )}
-                  <span className="text-muted-foreground/60 font-mono text-[10px]">
-                    {code.length}/5
-                  </span>
-                </div>
+            {/* Section 1: Thông tin ca */}
+            <div className="space-y-3.5 rounded-xl border border-border/70 bg-muted/20 p-4">
+              <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+                <CalendarCog className="size-3.5 text-primary" />
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                  1. Thông tin ca làm việc
+                </h3>
               </div>
 
-              {/* Tên ca (name) */}
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <Label className="text-xs font-semibold">
-                  Tên ca làm việc <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    if (fieldErrors.name) {
-                      setFieldErrors((prev) => ({ ...prev, name: '' }));
-                    }
-                  }}
-                  placeholder="VD: Ca sáng, Ca chiều, Ca đêm..."
-                  maxLength={50}
-                  className={`h-9 text-xs ${
-                    fieldErrors.name
-                      ? 'border-destructive focus-visible:ring-destructive/30'
-                      : ''
-                  }`}
-                  disabled={isSubmitting}
-                />
-                <div className="flex items-center justify-between text-[11px]">
-                  {fieldErrors.name ? (
-                    <span className="text-destructive text-[10px]">
-                      {fieldErrors.name}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                {/* Mã ca (code) */}
+                <div className="flex flex-col gap-1.5 sm:col-span-1">
+                  <Label className="text-xs font-medium">
+                    Mã ca <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    value={code}
+                    onChange={(e) => {
+                      setCode(e.target.value.replace(/\s+/g, '').toUpperCase());
+                      if (fieldErrors.code) {
+                        setFieldErrors((prev) => ({ ...prev, code: '' }));
+                      }
+                    }}
+                    placeholder="VD: CA1"
+                    maxLength={5}
+                    className={`h-9 bg-background text-xs font-mono ${
+                      fieldErrors.code
+                        ? 'border-destructive focus-visible:ring-destructive/30'
+                        : ''
+                    }`}
+                    disabled={isSubmitting}
+                    autoFocus={!isEdit}
+                  />
+                  <div className="flex items-center justify-between text-[10px]">
+                    {fieldErrors.code ? (
+                      <span className="text-destructive leading-tight">
+                        {fieldErrors.code}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Viết tắt, tối đa 5 ký tự</span>
+                    )}
+                    <span className="text-muted-foreground font-mono">
+                      {code.length}/5
                     </span>
-                  ) : (
-                    <span className="text-muted-foreground/60 text-[10px]">Tối đa 50 ký tự</span>
-                  )}
-                  <span className="text-muted-foreground/60 font-mono text-[10px]">
-                    {name.length}/50
-                  </span>
+                  </div>
+                </div>
+
+                {/* Tên ca (name) */}
+                <div className="flex flex-col gap-1.5 sm:col-span-2">
+                  <Label className="text-xs font-medium">
+                    Tên ca làm việc <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (fieldErrors.name) {
+                        setFieldErrors((prev) => ({ ...prev, name: '' }));
+                      }
+                    }}
+                    placeholder="VD: Ca sáng, Ca chiều, Ca hành chính..."
+                    maxLength={50}
+                    className={`h-9 bg-background text-xs ${
+                      fieldErrors.name
+                        ? 'border-destructive focus-visible:ring-destructive/30'
+                        : ''
+                    }`}
+                    disabled={isSubmitting}
+                  />
+                  <div className="flex items-center justify-between text-[10px]">
+                    {fieldErrors.name ? (
+                      <span className="text-destructive">
+                        {fieldErrors.name}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Tên hiển thị trên bảng chấm công</span>
+                    )}
+                    <span className="text-muted-foreground font-mono">
+                      {name.length}/50
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Row 2: Start Time & End Time */}
-            <div className="p-3.5 rounded-lg border border-border bg-muted/20 space-y-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold flex items-center gap-1.5">
+            {/* Section 2: Khung giờ làm việc */}
+            <div className="space-y-3.5 rounded-xl border border-border/70 bg-muted/20 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
+                <div className="flex items-center gap-2">
                   <Clock className="size-3.5 text-primary" />
-                  <span>Khung giờ làm việc</span>
-                </Label>
-                <span className="text-[11px] text-muted-foreground">Định dạng 24 giờ (HH:mm)</span>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                    2. Khung giờ &amp; Trạng thái
+                  </h3>
+                </div>
+                <span className="text-[11px] text-muted-foreground">Định dạng 24 giờ</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              {/* Quick shift presets */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-muted-foreground me-1">Mẫu nhanh:</span>
+                {SHIFT_PRESETS.map((preset) => {
+                  const isActivePreset =
+                    startTime === preset.start && endTime === preset.end;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        setStartTime(preset.start);
+                        setEndTime(preset.end);
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          startTime: '',
+                          endTime: '',
+                        }));
+                      }}
+                      className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        isActivePreset
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {preset.label} ({preset.start}–{preset.end})
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3.5">
                 {/* Giờ bắt đầu */}
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-[11px] text-muted-foreground">
+                  <Label className="text-xs font-medium">
                     Giờ vào ca <span className="text-destructive">*</span>
                   </Label>
                   <Input
@@ -372,7 +423,7 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
                         }));
                       }
                     }}
-                    className={`h-9 text-xs font-mono ${
+                    className={`h-9 bg-background text-xs font-mono ${
                       fieldErrors.startTime
                         ? 'border-destructive focus-visible:ring-destructive/30'
                         : ''
@@ -380,7 +431,7 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
                     disabled={isSubmitting}
                   />
                   {fieldErrors.startTime && (
-                    <span className="text-destructive text-[10px]">
+                    <span className="text-destructive text-[11px]">
                       {fieldErrors.startTime}
                     </span>
                   )}
@@ -388,7 +439,7 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
 
                 {/* Giờ kết thúc */}
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-[11px] text-muted-foreground">
+                  <Label className="text-xs font-medium">
                     Giờ tan ca <span className="text-destructive">*</span>
                   </Label>
                   <Input
@@ -400,7 +451,7 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
                         setFieldErrors((prev) => ({ ...prev, endTime: '' }));
                       }
                     }}
-                    className={`h-9 text-xs font-mono ${
+                    className={`h-9 bg-background text-xs font-mono ${
                       fieldErrors.endTime
                         ? 'border-destructive focus-visible:ring-destructive/30'
                         : ''
@@ -408,7 +459,7 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
                     disabled={isSubmitting}
                   />
                   {fieldErrors.endTime && (
-                    <span className="text-destructive text-[10px]">
+                    <span className="text-destructive text-[11px]">
                       {fieldErrors.endTime}
                     </span>
                   )}
@@ -417,75 +468,83 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
 
               {/* Preview calculation badge bar */}
               {preview && (
-                <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground text-[11px]">Dự kiến:</span>
-                    <span className="font-semibold text-foreground font-mono">
-                      {startTime} → {endTime}
-                    </span>
-                    <span className="text-primary font-medium">
-                      ({formatShiftDuration(preview.durationMinutes)})
-                    </span>
-                  </div>
-
-                  {preview.crossesMidnight ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
-                      <Moon className="size-3 text-indigo-500" />
-                      <span>Ca qua đêm (vượt 00:00)</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-background px-3 py-2 text-xs">
+                  {preview.isZeroLength ? (
+                    <span className="text-destructive font-medium text-[11px]">
+                      Giờ vào ca và giờ tan ca đang trùng nhau (0 phút). Vui lòng chọn khung giờ hợp lệ.
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                      <SunMedium className="size-3 text-emerald-500" />
-                      <span>Ca trong ngày</span>
-                    </span>
+                    <>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground text-[11px]">Thời lượng:</span>
+                        <span className="font-semibold text-foreground font-mono">
+                          {startTime} → {endTime}
+                        </span>
+                        <span className="text-primary font-semibold">
+                          ({formatShiftDuration(preview.durationMinutes)})
+                        </span>
+                      </div>
+
+                      {preview.crossesMidnight ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
+                          <Moon className="size-3 text-indigo-500" />
+                          <span>Ca qua đêm (vượt 00:00)</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                          <SunMedium className="size-3 text-emerald-500" />
+                          <span>Ca trong ngày</span>
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
               )}
-            </div>
 
-            {/* Row 3: Sort Order & Active Switch */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-1">
-              {/* Thứ tự hiển thị */}
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-xs font-semibold flex items-center justify-between">
-                  <span>Thứ tự hiển thị (sortOrder)</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">
-                    (Số nhỏ xếp trước)
-                  </span>
-                </Label>
-                <Input
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={sortOrder}
-                  onChange={(e) => setSortOrder(Number(e.target.value))}
-                  placeholder="0"
-                  className="h-9 text-xs font-mono"
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              {/* Trạng thái hoạt động */}
-              <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-card">
-                <div className="flex flex-col gap-0.5">
-                  <Label htmlFor="shift-active-switch" className="text-xs font-semibold cursor-pointer">
-                    Trạng thái hoạt động
+              {/* Row 3: Sort Order & Active Switch */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-border/60 items-center">
+                {/* Thứ tự hiển thị */}
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-xs font-medium flex items-center justify-between">
+                    <span>Thứ tự hiển thị</span>
+                    <span className="text-[10px] text-muted-foreground font-normal">
+                      Số nhỏ xếp trước
+                    </span>
                   </Label>
-                  <span className="text-[10px] text-muted-foreground">
-                    {isActive ? 'Đang áp dụng chấm công' : 'Đã tắt (không hiện dropdown)'}
-                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={sortOrder}
+                    onChange={(e) => setSortOrder(Number(e.target.value))}
+                    placeholder="0"
+                    className="h-9 bg-background text-xs font-mono"
+                    disabled={isSubmitting}
+                  />
                 </div>
-                <Switch
-                  id="shift-active-switch"
-                  checked={isActive}
-                  onCheckedChange={setIsActive}
-                  disabled={isSubmitting}
-                />
+
+                {/* Trạng thái hoạt động */}
+                <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-background">
+                  <div className="flex flex-col gap-0.5">
+                    <Label htmlFor="shift-active-switch" className="text-xs font-semibold cursor-pointer">
+                      Trạng thái áp dụng
+                    </Label>
+                    <span className="text-[10px] text-muted-foreground">
+                      {isActive ? 'Đang áp dụng chấm công' : 'Tạm tắt (ẩn khỏi danh sách)'}
+                    </span>
+                  </div>
+                  <Switch
+                    id="shift-active-switch"
+                    checked={isActive}
+                    onCheckedChange={setIsActive}
+                    disabled={isSubmitting}
+                  />
+                </div>
               </div>
             </div>
           </DialogBody>
 
-          <DialogFooter className="flex items-center justify-end gap-2 pt-2">
+          <DialogFooter className="flex items-center justify-end gap-2 border-t border-border/70 bg-muted/20 px-6 py-3.5 shrink-0">
             <Button
               type="button"
               variant="outline"
@@ -499,7 +558,7 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
               type="submit"
               size="sm"
               disabled={!isDirty || isSubmitting || preview?.isZeroLength}
-              className="gap-1.5"
+              className="gap-1.5 font-medium"
             >
               {isSubmitting ? (
                 <>

@@ -139,6 +139,10 @@ export function ReceivablesPage({ embedded = false }: { embedded?: boolean } = {
 
   const items = data?.items || [];
   const overdueCount = data?.summary?.overdue_count ?? 0;
+  const pageRemainingTotal = items.reduce(
+    (sum, it) => sum + Number(it.remaining_amount || 0),
+    0,
+  );
   const total = data?.pagination?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / limitParam));
   const startIndex = (pageParam - 1) * limitParam;
@@ -158,19 +162,19 @@ export function ReceivablesPage({ embedded = false }: { embedded?: boolean } = {
     switch (status) {
       case 'PENDING_PAYMENT':
         return (
-          <Badge className="bg-sky-500/10 text-sky-600 border-sky-500/30 text-[10px]">
+          <Badge className="bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/30 text-[10px]">
             Chờ thanh toán
           </Badge>
         );
       case 'PARTIALLY_PAID_RECEIVABLE':
         return (
-          <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/30 text-[10px]">
+          <Badge className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px]">
             Đã trả một phần
           </Badge>
         );
       case 'PENDING_REVIEW':
         return (
-          <Badge className="bg-purple-500/10 text-purple-600 border-purple-500/30 text-[10px]">
+          <Badge className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30 text-[10px]">
             Chờ duyệt (đơn cũ)
           </Badge>
         );
@@ -196,6 +200,78 @@ export function ReceivablesPage({ embedded = false }: { embedded?: boolean } = {
           </ToolbarHeading>
         </Toolbar>
       )}
+
+      {/* 1.5 Quick KPI Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="rounded-xl border border-border/80 bg-card p-4 shadow-xs flex items-center justify-between gap-2">
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">
+              Tổng đơn đang có công nợ
+            </span>
+            <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
+              {total}{' '}
+              <span className="font-sans text-xs font-normal text-muted-foreground">đơn</span>
+            </div>
+          </div>
+          <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <AlertCircle className="size-5" />
+          </div>
+        </div>
+
+        <div
+          className={`rounded-xl border p-4 shadow-xs flex items-center justify-between gap-2 ${
+            overdueCount > 0
+              ? 'border-rose-500/35 bg-rose-500/5'
+              : 'border-border/80 bg-card'
+          }`}
+        >
+          <div className="space-y-1">
+            <span
+              className={`text-xs font-medium ${
+                overdueCount > 0
+                  ? 'text-rose-700 dark:text-rose-400'
+                  : 'text-muted-foreground'
+              }`}
+            >
+              Đơn quá hạn thanh toán
+            </span>
+            <div
+              className={`text-2xl font-bold font-mono tabular-nums ${
+                overdueCount > 0
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-foreground'
+              }`}
+            >
+              {overdueCount}{' '}
+              <span className="font-sans text-xs font-normal text-muted-foreground">đơn</span>
+            </div>
+          </div>
+          <div
+            className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${
+              overdueCount > 0
+                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+            }`}
+          >
+            {overdueCount > 0 ? (
+              <AlertCircle className="size-5" />
+            ) : (
+              <CheckCircle2 className="size-5" />
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 shadow-xs flex items-center justify-between gap-2">
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+              Dư nợ hiển thị (trang hiện tại)
+            </span>
+            <div className="text-2xl font-bold font-mono tabular-nums text-destructive">
+              {formatCurrency(pageRemainingTotal)}
+            </div>
+          </div>
+        </div>
+      </div>
 
       {/* 2. Filters & Toolbar */}
       <ReceivablesToolbar
@@ -294,7 +370,7 @@ export function ReceivablesPage({ embedded = false }: { embedded?: boolean } = {
                     </TableCell>
 
                     {/* Đã trả */}
-                    <TableCell className="py-3 px-3 text-right font-mono text-emerald-600 font-medium">
+                    <TableCell className="py-3 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400 font-medium">
                       {formatCurrency(item.paid_amount)}
                     </TableCell>
 
@@ -312,7 +388,7 @@ export function ReceivablesPage({ embedded = false }: { embedded?: boolean } = {
                             : <span className="text-muted-foreground italic">Chưa có hạn</span>}
                         </span>
                         {item.is_overdue && (
-                          <Badge className="bg-rose-500/10 text-rose-600 border-rose-500/30 text-[10px] w-fit">
+                          <Badge className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] w-fit">
                             Quá hạn {item.overdue_days} ngày
                           </Badge>
                         )}

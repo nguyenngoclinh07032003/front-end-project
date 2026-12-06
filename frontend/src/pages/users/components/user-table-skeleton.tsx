@@ -34,28 +34,28 @@ export function UserTableSkeleton() {
             <thead>
               <tr className="border-b border-border bg-muted">
                 <th className="py-2.5 px-4 min-w-[200px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Employee
+                  Nhân viên
                 </th>
                 <th className="py-2.5 px-4 min-w-[180px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Email & Department
+                  Email &amp; Phòng ban
                 </th>
                 <th className="py-2.5 px-4 min-w-[160px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Position
+                  Chức vụ
                 </th>
                 <th className="py-2.5 px-4 min-w-[160px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Roles
+                  Vai trò
                 </th>
                 <th className="py-2.5 px-4 w-[130px] min-w-[120px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Employment
+                  Trạng thái làm việc
                 </th>
                 <th className="py-2.5 px-4 w-[130px] min-w-[120px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Login Access
+                  Quyền đăng nhập
                 </th>
                 <th className="py-2.5 px-4 w-[110px] min-w-[100px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Hire Date
+                  Ngày vào làm
                 </th>
                 <th className="py-2.5 px-4 w-[120px] min-w-[110px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Last Login
+                  Đăng nhập gần nhất
                 </th>
                 <th className="py-2.5 px-4 w-[45px] min-w-[40px] max-w-[50px] text-center font-bold text-foreground text-xs uppercase tracking-wider">
                   <span className="sr-only">Thao tác</span>

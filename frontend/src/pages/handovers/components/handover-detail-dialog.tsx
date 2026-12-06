@@ -111,7 +111,7 @@ function HandoverPaymentRow({ it }: { it: HandoverItemPayment }) {
       </td>
 
       {/* 4. Số tiền thu */}
-      <td className="py-2.5 px-3.5 text-right font-mono font-bold text-emerald-600 whitespace-nowrap">
+      <td className="py-2.5 px-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
         {formatVnd(it.amount)}
       </td>
     </tr>
@@ -198,118 +198,140 @@ export function HandoverDetailDialog({
           className="w-full sm:max-w-none sm:w-[560px] md:w-[640px] lg:w-[720px] p-0 gap-0 flex flex-col h-full inset-y-0 end-0 border-s shadow-2xl [&_[data-slot=sheet-close]]:top-4.5 [&_[data-slot=sheet-close]]:end-5"
         >
           {/* Header */}
-          <SheetHeader className="p-5 pb-3.5 border-b border-border bg-muted/10 shrink-0">
-            <div className="flex items-center justify-between gap-3 pr-6">
-              <div>
+          <SheetHeader className="px-6 pt-5 pb-4 border-b border-border/70 shrink-0">
+            <div className="flex items-start gap-3 pr-6">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <HandCoins className="size-5" />
+              </div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <SheetTitle className="text-base font-bold font-mono text-primary flex items-center gap-2">
-                    <HandCoins className="size-4.5" />
-                    Đợt Bàn Giao Tiền #{handoverId}
+                  <SheetTitle className="text-base font-semibold text-foreground">
+                    Đợt bàn giao tiền{' '}
+                    <span className="font-mono text-primary">#{handoverId}</span>
                   </SheetTitle>
                   {handover?.handover_status && (
                     <Badge
                       variant="outline"
-                      className={`text-xs ${
+                      className={`text-[11px] ${
                         handover.handover_status === 'CONFIRMED'
-                          ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
                           : handover.handover_status === 'REJECTED'
-                          ? 'bg-destructive/10 text-destructive border-destructive/30'
-                          : 'bg-amber-500/10 text-amber-600 border-amber-500/30'
+                            ? 'bg-destructive/10 text-destructive border-destructive/30'
+                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
                       }`}
                     >
                       {handover.handover_status === 'CONFIRMED'
                         ? 'Đã xác nhận nhận tiền'
                         : handover.handover_status === 'REJECTED'
-                        ? 'Đã từ chối'
-                        : 'Chờ văn phòng kiểm đếm'}
+                          ? 'Đã từ chối'
+                          : 'Chờ văn phòng kiểm đếm'}
                     </Badge>
                   )}
                   {isLoading && (
-                    <Loader2 className="size-3.5 animate-spin text-muted-foreground ml-1" />
+                    <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
                   )}
                 </div>
-                <SheetDescription className="text-xs mt-1">
+                <SheetDescription className="text-xs mt-0.5 text-muted-foreground">
                   Thời gian thợ nộp:{' '}
-                  {handover?.submitted_at
-                    ? new Date(handover.submitted_at).toLocaleString('vi-VN')
-                    : '—'}
+                  <span className="font-mono text-foreground/80">
+                    {handover?.submitted_at
+                      ? new Date(handover.submitted_at).toLocaleString('vi-VN')
+                      : '—'}
+                  </span>
                 </SheetDescription>
               </div>
             </div>
           </SheetHeader>
 
           {/* Body */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 text-xs">
             {isLoading || !handover ? (
-              <div className="p-4 space-y-3">
-                <div className="h-16 bg-muted/40 rounded-xl animate-pulse" />
-                <div className="h-36 bg-muted/40 rounded-xl animate-pulse" />
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="h-20 bg-muted/50 rounded-xl animate-pulse" />
+                  <div className="h-20 bg-muted/50 rounded-xl animate-pulse" />
+                </div>
+                <div className="h-44 bg-muted/50 rounded-xl animate-pulse" />
               </div>
             ) : (
               <>
                 {/* 1. Technician Card & Total Amount Card */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-border/80 bg-muted/20 p-3.5 space-y-1.5">
-                    <span className="text-[11px] text-muted-foreground font-semibold flex items-center gap-1">
-                      <User className="size-3 text-primary" />
+                  <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-1.5">
+                    <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1.5">
+                      <User className="size-3.5 text-primary" />
                       Kỹ thuật viên nộp tiền
                     </span>
                     <div className="font-semibold text-foreground text-sm">
                       {handover.technician?.full_name || `KTV #${handover.technician?.user_id}`}
                     </div>
                     {handover.technician?.phone && (
-                      <div className="text-muted-foreground flex items-center gap-1 font-mono text-[11px]">
-                        <Phone className="size-2.5 text-primary" />
+                      <div className="text-muted-foreground flex items-center gap-1.5 font-mono text-[11px]">
+                        <Phone className="size-3 text-primary" />
                         {handover.technician.phone}
                       </div>
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 flex flex-col justify-between space-y-1">
-                    <span className="text-[11px] text-muted-foreground font-semibold">
+                  <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 flex flex-col justify-between space-y-1">
+                    <span className="text-[11px] text-primary font-medium">
                       Tổng số tiền đợt nộp ({handover.items?.length || 0} khoản)
                     </span>
-                    <div className="text-2xl font-bold font-mono text-primary">
+                    <div className="text-2xl font-bold font-mono tabular-nums text-primary">
                       {formatVnd(handover.total_amount)}
                     </div>
                   </div>
                 </div>
 
                 {/* 2. Items List */}
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-foreground text-xs flex items-center gap-1.5">
                       <ReceiptText className="size-3.5 text-primary" />
-                      Chi tiết các khoản tiền mặt đã thu từ khách:
+                      Chi tiết các khoản tiền mặt đã thu từ khách
                     </span>
                     <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-mono">
                       {handover.items?.length || 0} khoản
                     </Badge>
                   </div>
-                  <div className="rounded-xl border border-border/80 overflow-hidden bg-card shadow-sm">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-border bg-muted/30 text-muted-foreground text-[11px]">
-                          <th className="py-2.5 px-3.5 text-left font-semibold w-[120px]">Mã đơn</th>
-                          <th className="py-2.5 px-3 text-left font-semibold">Dịch vụ đã chọn</th>
-                          <th className="py-2.5 px-3 text-left font-semibold w-[130px]">Thời gian trả</th>
-                          <th className="py-2.5 px-3.5 text-right font-semibold w-[110px]">Số tiền thu</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/60">
-                        {(!handover.items || handover.items.length === 0) ? (
-                          <tr>
-                            <td colSpan={4} className="py-6 text-center text-muted-foreground text-xs">
-                              Chưa có chi tiết khoản tiền nào.
-                            </td>
+                  <div className="rounded-xl border border-border/80 overflow-hidden bg-card shadow-xs">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[480px] text-xs">
+                        <thead>
+                          <tr className="border-b border-border bg-muted/40 text-muted-foreground text-[11px]">
+                            <th className="py-2.5 px-3.5 text-left font-semibold w-[120px]">Mã đơn</th>
+                            <th className="py-2.5 px-3 text-left font-semibold">Dịch vụ đã chọn</th>
+                            <th className="py-2.5 px-3 text-left font-semibold w-[130px]">Thời gian trả</th>
+                            <th className="py-2.5 px-3.5 text-right font-semibold w-[110px]">Số tiền thu</th>
                           </tr>
-                        ) : (
-                          handover.items.map((it) => (
-                            <HandoverPaymentRow key={it.payment_id} it={it} />
-                          ))
+                        </thead>
+                        <tbody className="divide-y divide-border/60">
+                          {!handover.items || handover.items.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="py-6 text-center text-muted-foreground text-xs">
+                                Chưa có chi tiết khoản tiền nào.
+                              </td>
+                            </tr>
+                          ) : (
+                            handover.items.map((it) => (
+                              <HandoverPaymentRow key={it.payment_id} it={it} />
+                            ))
+                          )}
+                        </tbody>
+                        {handover.items && handover.items.length > 0 && (
+                          <tfoot>
+                            <tr className="border-t border-border bg-muted/30">
+                              <td colSpan={3} className="py-2.5 px-3.5 text-right text-xs font-semibold text-foreground">
+                                Tổng cộng ({handover.items.length} khoản):
+                              </td>
+                              <td className="py-2.5 px-3.5 text-right font-mono text-sm font-bold text-primary whitespace-nowrap">
+                                {formatVnd(handover.total_amount)}
+                              </td>
+                            </tr>
+                          </tfoot>
                         )}
-                      </tbody>
-                    </table>
+                      </table>
+                    </div>
                   </div>
                 </div>
 
@@ -373,27 +395,33 @@ export function HandoverDetailDialog({
 
       {/* CONFIRM DIALOG */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm font-semibold flex items-center gap-2 text-emerald-600">
-              <CheckCircle2 className="size-4" />
-              Xác nhận nhận tiền #{handoverId}
+            <DialogTitle className="text-sm font-semibold flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="size-4.5" />
+              Xác nhận nhận đủ tiền đợt #{handoverId}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Tổng số tiền kiểm đếm:{' '}
-              <strong className="font-mono text-foreground font-bold">
-                {formatVnd(handover?.total_amount || 0)}
-              </strong>
+              Vui lòng đối chiếu số tiền mặt thực tế đã nhận trước khi xác nhận.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-2 text-xs py-2">
-            <Label className="text-xs">Ghi chú xác nhận (tùy chọn)</Label>
+          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 flex items-center justify-between">
+            <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
+              Tổng số tiền kiểm đếm:
+            </span>
+            <strong className="font-mono text-base font-bold text-emerald-700 dark:text-emerald-400">
+              {formatVnd(handover?.total_amount || 0)}
+            </strong>
+          </div>
+
+          <div className="space-y-1.5 text-xs">
+            <Label className="text-xs font-medium">Ghi chú xác nhận (tùy chọn)</Label>
             <Input
               value={confirmNote}
               onChange={(e) => setConfirmNote(e.target.value)}
               placeholder="Đã đếm đủ, đúng niêm phong..."
-              className="h-8 text-xs"
+              className="h-9 text-xs"
             />
           </div>
 
@@ -410,10 +438,10 @@ export function HandoverDetailDialog({
               size="sm"
               onClick={handleConfirm}
               disabled={confirmMutation.isPending}
-              className="text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              {confirmMutation.isPending && <Loader2 className="size-3 animate-spin" />}
-              Xác nhận
+              {confirmMutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
+              Xác nhận nhận tiền
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -421,34 +449,64 @@ export function HandoverDetailDialog({
 
       {/* REJECT DIALOG */}
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
-        <DialogContent className="max-w-sm">
-          <form onSubmit={handleReject} className="space-y-3">
+        <DialogContent className="max-w-md">
+          <form onSubmit={handleReject} className="space-y-3.5">
             <DialogHeader>
               <DialogTitle className="text-sm font-semibold flex items-center gap-2 text-destructive">
-                <XCircle className="size-4" />
+                <XCircle className="size-4.5" />
                 Từ chối đợt nộp tiền #{handoverId}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Khi từ chối, các khoản tiền sẽ quay trở lại trạng thái chờ nộp để thợ kiểm tra lại.
+                Khi từ chối, các khoản tiền sẽ quay lại trạng thái chờ nộp để kỹ thuật viên kiểm tra và gửi lại.
               </DialogDescription>
             </DialogHeader>
 
             {rejectError && (
-              <div className="p-2 rounded border border-destructive/30 bg-destructive/10 text-destructive text-xs">
+              <div className="p-2.5 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-xs">
                 {rejectError}
               </div>
             )}
 
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                'Thiếu tiền mặt so với bảng kê',
+                'Tiền rách / sai mệnh giá cần đổi',
+                'Thiếu biên lai / chứng từ đối soát',
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setRejectReason(preset);
+                    setRejectError(null);
+                  }}
+                  className="rounded-md border border-border bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground hover:border-destructive/40 hover:text-foreground transition-colors cursor-pointer"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+
             <div className="space-y-1.5 text-xs">
-              <Label className="text-xs font-semibold">
-                Lý do từ chối <span className="text-destructive">*</span>
-              </Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-medium">
+                  Lý do từ chối <span className="text-destructive">*</span>
+                </Label>
+                <span className="font-mono text-[10px] text-muted-foreground">
+                  {rejectReason.length}/1000
+                </span>
+              </div>
               <Textarea
                 value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
+                onChange={(e) => {
+                  setRejectReason(e.target.value);
+                  if (rejectError) setRejectError(null);
+                }}
                 placeholder="Ví dụ: Thiếu 50.000đ so với bảng kê, tiền rách..."
+                maxLength={1000}
+                rows={3}
                 required
-                className="text-xs min-h-[70px]"
+                className="text-xs resize-none"
               />
               <span className="text-[10px] text-muted-foreground">Tối thiểu 5 ký tự.</span>
             </div>
@@ -468,9 +526,9 @@ export function HandoverDetailDialog({
                 size="sm"
                 variant="destructive"
                 disabled={rejectMutation.isPending}
-                className="text-xs gap-1"
+                className="text-xs gap-1.5"
               >
-                {rejectMutation.isPending && <Loader2 className="size-3 animate-spin" />}
+                {rejectMutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
                 Xác nhận từ chối
               </Button>
             </DialogFooter>

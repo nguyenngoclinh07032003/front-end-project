@@ -6,13 +6,13 @@ const baseMenuItemShape = {
   title: z
     .string()
     .trim()
-    .max(100, 'Title cannot exceed 100 characters')
+    .max(100, 'Tiêu đề không được vượt quá 100 ký tự')
     .optional()
     .default(''),
   path: z
     .string()
     .trim()
-    .max(255, 'Path cannot exceed 255 characters')
+    .max(255, 'Đường dẫn không được vượt quá 255 ký tự')
     .optional()
     .default(''),
   icon: z
@@ -25,7 +25,7 @@ const baseMenuItemShape = {
     ),
   badge: z
     .string()
-    .max(50, 'Badge cannot exceed 50 characters')
+    .max(50, 'Nhãn hiển thị (badge) không được vượt quá 50 ký tự')
     .optional()
     .default(''),
   badgeVariant: z.string().nullable().optional(),
@@ -102,7 +102,7 @@ export const createMenuItemSchema = z
       .string()
       .trim()
       .min(1, 'Identifier Key là bắt buộc')
-      .max(100, 'Key cannot exceed 100 characters')
+      .max(100, 'Khóa định danh (key) không được vượt quá 100 ký tự')
       .regex(
         /^[a-z][a-z0-9_]*$/,
         'Key must contain only lowercase letters, numbers, underscores and start with a letter (vd: cs_subjects)',
@@ -120,7 +120,7 @@ export const menuItemSchema = z
     key: z
       .string()
       .trim()
-      .max(100, 'Key cannot exceed 100 characters')
+      .max(100, 'Khóa định danh (key) không được vượt quá 100 ký tự')
       .optional()
       .default(''),
     ...baseMenuItemShape,

@@ -1,15 +1,23 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Banknote,
+  CalendarClock,
+  Check,
+  FileText,
+  Landmark,
   Loader2,
   MapPin,
   Phone,
   PhoneCall,
+  ShieldAlert,
   User,
+  Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -58,6 +66,12 @@ const formatDateString = (d: Date) => {
 
 const getTodayDateString = () => formatDateString(new Date());
 
+const getTomorrowDateString = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return formatDateString(d);
+};
+
 const getMaxDateString = () => {
   const d = new Date();
   d.setDate(d.getDate() + 6);
@@ -86,6 +100,16 @@ const getDefaultBookingSlot = () => {
   const end = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
   return { date: formatDateString(target), start, end };
 };
+
+const QUICK_SLOTS = [
+  { label: 'Sáng 09:00–11:00', start: '09:00', end: '11:00' },
+  { label: 'Trưa 13:30–15:30', start: '13:30', end: '15:30' },
+  { label: 'Chiều 16:00–18:00', start: '16:00', end: '18:00' },
+] as const;
+
+function normalizePhoneInput(raw: string): string {
+  return raw.replace(/[\s.\-()]/g, '').trim();
+}
 
 function toIsoDateTime(dateStr: string, timeStr: string): string {
   try {
@@ -123,6 +147,7 @@ export function HotlineOrderDialog({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [allowNonWorkingDay, setAllowNonWorkingDay] = useState(false);
   const [allowOutsideWindow, setAllowOutsideWindow] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [holidayWarning, setHolidayWarning] = useState<{
     open: boolean;
     title?: string;
@@ -145,39 +170,82 @@ export function HotlineOrderDialog({
       setPreferredDate(slot.date);
       setStartTime(slot.start);
       setEndTime(slot.end);
+      setFieldErrors({});
     }
   }, [open, services.length, selectedServiceId]);
 
   const activeServiceId =
     selectedServiceId || (services.length > 0 ? String(services[0].service_id) : '');
+  const selectedService = services.find(
+    (s) => String(s.service_id) === activeServiceId,
+  );
+
+  const resetForm = () => {
+    setPhone('');
+    setName('');
+    setAddress('');
+    setProblem('');
+    setAllowNonWorkingDay(false);
+    setAllowOutsideWindow(false);
+    setFieldErrors({});
+  };
+
+  const handleStartTimeChange = (nextStart: string) => {
+    setStartTime(nextStart);
+    if (fieldErrors.time) {
+      setFieldErrors((prev) => ({ ...prev, time: '' }));
+    }
+    const [h, m] = nextStart.split(':').map(Number);
+    if (!isNaN(h) && !isNaN(m) && nextStart >= endTime) {
+      const nextEndH = Math.min(h + 2, 20);
+      const nextEndM = nextEndH === 20 ? 0 : m;
+      setEndTime(
+        `${String(nextEndH).padStart(2, '0')}:${String(nextEndM).padStart(2, '0')}`,
+      );
+    }
+  };
 
   const handleSubmit = async () => {
-    if (!phone.trim()) {
-      toast.error('Vui lòng nhập số điện thoại khách hàng.');
-      return;
+    const cleanPhone = normalizePhoneInput(phone);
+    const cleanName = name.replace(/\s+/g, ' ').trim();
+    const cleanAddress = address.replace(/\s+/g, ' ').trim();
+
+    const errors: Record<string, string> = {};
+    if (!cleanPhone) {
+      errors.phone = 'Vui lòng nhập số điện thoại khách hàng.';
+    } else if (!/^\+?[0-9]{9,15}$/.test(cleanPhone)) {
+      errors.phone = 'Số điện thoại không hợp lệ (9–15 chữ số).';
     }
-    if (!name.trim()) {
-      toast.error('Vui lòng nhập họ tên khách hàng.');
-      return;
+    if (!cleanName) {
+      errors.name = 'Vui lòng nhập họ tên khách hàng.';
     }
-    if (!address.trim()) {
-      toast.error('Vui lòng nhập địa chỉ sửa chữa.');
-      return;
+    if (!cleanAddress) {
+      errors.address = 'Vui lòng nhập địa chỉ sửa chữa chi tiết.';
     }
     if (!activeServiceId) {
-      toast.error('Vui lòng chọn dịch vụ cho khách hàng.');
+      errors.service = 'Vui lòng chọn dịch vụ cho khách hàng.';
+    }
+    if (startTime && endTime && endTime <= startTime) {
+      errors.time = 'Giờ kết thúc dự kiến phải sau giờ bắt đầu.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      toast.error(Object.values(errors)[0]);
       return;
     }
+
+    setFieldErrors({});
 
     const payload: CreateHotlineRequestPayload = {
       customer: {
-        name: name.trim(),
-        phone: phone.trim(),
+        name: cleanName,
+        phone: cleanPhone,
       },
       new_address: {
-        address_text: address.trim(),
-        contact_name: name.trim(),
-        contact_phone: phone.trim(),
+        address_text: cleanAddress,
+        contact_name: cleanName,
+        contact_phone: cleanPhone,
       },
       preferred_time: toIsoDateTime(preferredDate, startTime),
       preferred_time_end: toIsoDateTime(preferredDate, endTime),
@@ -197,13 +265,7 @@ export function HotlineOrderDialog({
       await onSubmit(payload);
       toast.success('Đã tạo đơn dịch vụ qua Hotline thành công!');
       onOpenChange(false);
-      // Reset form
-      setPhone('');
-      setName('');
-      setAddress('');
-      setProblem('');
-      setAllowNonWorkingDay(false);
-      setAllowOutsideWindow(false);
+      resetForm();
     } catch (err: unknown) {
       const parsed = parseApiError(err);
       if (
@@ -246,13 +308,7 @@ export function HotlineOrderDialog({
       toast.success('Đã đặt đơn Hotline thành công với quyền đặc cách Văn phòng!');
       setHolidayWarning({ open: false, title: '', message: '', pendingPayload: null });
       onOpenChange(false);
-      // Reset form
-      setPhone('');
-      setName('');
-      setAddress('');
-      setProblem('');
-      setAllowNonWorkingDay(false);
-      setAllowOutsideWindow(false);
+      resetForm();
     } catch (err: unknown) {
       const parsed = parseApiError(err);
       toast.error(parsed.message || 'Có lỗi xảy ra khi đặt lịch đặc cách.');
@@ -260,6 +316,7 @@ export function HotlineOrderDialog({
   };
 
   const minDate = getTodayDateString();
+  const tomorrowDate = getTomorrowDateString();
   const maxDate = getMaxDateString();
 
   const getBookingWarning = () => {
@@ -292,270 +349,523 @@ export function HotlineOrderDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl max-h-[90vh] flex flex-col p-0">
-        <DialogHeader className="p-5 pb-3 border-b border-border bg-muted/10">
-          <DialogTitle className="text-base font-semibold flex items-center gap-2">
-            <PhoneCall className="size-5 text-primary" />
-            Đặt Đơn Hộ Khách Hàng Gọi Hotline
-          </DialogTitle>
-          <DialogDescription className="text-xs">
-            Hệ thống tự động tra cứu khách hàng theo SĐT (0... hoặc +84...) và tự gán thợ phù hợp.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-          {/* Customer info */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="cust-phone" className="text-xs font-semibold">
-                Số điện thoại khách <span className="text-destructive">*</span>
-              </Label>
-              <div className="relative">
-                <Phone className="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="cust-phone"
-                  placeholder="Nhập 098... hoặc +84..."
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="h-9 text-xs pl-8 font-mono"
-                />
+        <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="px-6 pt-5 pb-4 border-b border-border/70 shrink-0">
+            <div className="flex items-start gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <PhoneCall className="size-5" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-base font-semibold text-foreground">
+                  Đặt đơn hộ khách hàng gọi Hotline
+                </DialogTitle>
+                <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
+                  Hệ thống tự động tra cứu hồ sơ khách hàng theo số điện thoại và phân bổ kỹ thuật viên phù hợp.
+                </DialogDescription>
               </div>
             </div>
+          </DialogHeader>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="cust-name" className="text-xs font-semibold">
-                Tên khách hàng <span className="text-destructive">*</span>
-              </Label>
-              <div className="relative">
-                <User className="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="cust-name"
-                  placeholder="Bà Lan, Anh Tuấn..."
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="h-9 text-xs pl-8"
-                />
+          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 text-xs">
+            {/* Section 1: Thông tin khách hàng */}
+            <div className="space-y-3.5 rounded-xl border border-border/70 bg-muted/20 p-4">
+              <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+                <User className="size-3.5 text-primary" />
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                  1. Thông tin khách hàng
+                </h3>
               </div>
-            </div>
-          </div>
 
-          {/* Address */}
-          <div className="space-y-1.5">
-            <Label htmlFor="cust-address" className="text-xs font-semibold">
-              Địa chỉ sửa chữa chi tiết <span className="text-destructive">*</span>
-            </Label>
-            <div className="relative">
-              <MapPin className="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="cust-address"
-                placeholder="Số nhà, tên đường, Quận/Huyện, Hà Nội..."
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                className="h-9 text-xs pl-8"
-              />
-            </div>
-          </div>
-
-          {/* Service select */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">
-              Dịch vụ yêu cầu <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              value={activeServiceId}
-              onValueChange={setSelectedServiceId}
-              disabled={isLoadingServices || isLoading}
-            >
-              <SelectTrigger className="h-9 text-xs">
-                <SelectValue
-                  placeholder={
-                    isLoadingServices ? 'Đang tải danh sách dịch vụ...' : 'Chọn dịch vụ'
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent className="max-h-[280px]">
-                {services.length === 0 ? (
-                  <div className="p-3 text-center text-xs text-muted-foreground">
-                    {isLoadingServices
-                      ? 'Đang tải danh sách dịch vụ...'
-                      : 'Không có dịch vụ khả dụng trong hệ thống'}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="hotline-phone" className="text-xs font-medium">
+                    Số điện thoại <span className="text-destructive">*</span>
+                  </Label>
+                  <div className="relative">
+                    <Phone className="pointer-events-none size-3.5 absolute start-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="hotline-phone"
+                      inputMode="tel"
+                      autoFocus
+                      placeholder="VD: 0987654321 hoặc +84..."
+                      value={phone}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        if (fieldErrors.phone) {
+                          setFieldErrors((prev) => ({ ...prev, phone: '' }));
+                        }
+                      }}
+                      onBlur={() => setPhone((prev) => normalizePhoneInput(prev))}
+                      disabled={isLoading}
+                      className={`h-9 bg-background text-xs ps-8 font-mono ${
+                        fieldErrors.phone
+                          ? 'border-destructive focus-visible:ring-destructive/30'
+                          : ''
+                      }`}
+                    />
                   </div>
-                ) : (
-                  services.map((s) => (
-                    <SelectItem
-                      key={s.service_id}
-                      value={String(s.service_id)}
-                      className="text-xs"
-                    >
-                      {s.service_name} {Number(s.base_price) > 0 ? `(${formatVnd(Number(s.base_price))})` : ''}
-                    </SelectItem>
-                  ))
+                  {fieldErrors.phone && (
+                    <span className="text-[11px] text-destructive">
+                      {fieldErrors.phone}
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="hotline-name" className="text-xs font-medium">
+                    Tên khách hàng <span className="text-destructive">*</span>
+                  </Label>
+                  <div className="relative">
+                    <User className="pointer-events-none size-3.5 absolute start-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="hotline-name"
+                      placeholder="VD: Cô Lan, Anh Tuấn..."
+                      value={name}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        if (fieldErrors.name) {
+                          setFieldErrors((prev) => ({ ...prev, name: '' }));
+                        }
+                      }}
+                      disabled={isLoading}
+                      className={`h-9 bg-background text-xs ps-8 ${
+                        fieldErrors.name
+                          ? 'border-destructive focus-visible:ring-destructive/30'
+                          : ''
+                      }`}
+                    />
+                  </div>
+                  {fieldErrors.name && (
+                    <span className="text-[11px] text-destructive">
+                      {fieldErrors.name}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="hotline-address" className="text-xs font-medium">
+                  Địa chỉ sửa chữa chi tiết <span className="text-destructive">*</span>
+                </Label>
+                <div className="relative">
+                  <MapPin className="pointer-events-none size-3.5 absolute start-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="hotline-address"
+                    placeholder="Số nhà, ngõ/đường, Phường/Xã, Quận/Huyện..."
+                    value={address}
+                    onChange={(e) => {
+                      setAddress(e.target.value);
+                      if (fieldErrors.address) {
+                        setFieldErrors((prev) => ({ ...prev, address: '' }));
+                      }
+                    }}
+                    disabled={isLoading}
+                    className={`h-9 bg-background text-xs ps-8 ${
+                      fieldErrors.address
+                        ? 'border-destructive focus-visible:ring-destructive/30'
+                        : ''
+                    }`}
+                  />
+                </div>
+                {fieldErrors.address && (
+                  <span className="text-[11px] text-destructive">
+                    {fieldErrors.address}
+                  </span>
                 )}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Schedule time */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Ngày hẹn</Label>
-              <Input
-                type="date"
-                value={preferredDate}
-                min={minDate}
-                max={maxDate}
-                onChange={(e) => setPreferredDate(e.target.value)}
-                className="h-9 text-xs cursor-pointer font-mono"
-              />
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Giờ bắt đầu</Label>
-              <Input
-                type="time"
-                value={startTime}
-                min="08:00"
-                max="20:00"
-                onChange={(e) => setStartTime(e.target.value)}
-                className="h-9 text-xs font-mono"
-              />
+            {/* Section 2: Dịch vụ & Lịch hẹn */}
+            <div className="space-y-3.5 rounded-xl border border-border/70 bg-muted/20 p-4">
+              <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+                <div className="flex items-center gap-2">
+                  <Wrench className="size-3.5 text-primary" />
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                    2. Dịch vụ &amp; Lịch hẹn
+                  </h3>
+                </div>
+                {selectedService && Number(selectedService.base_price) > 0 && (
+                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                    Giá tham khảo: {formatVnd(Number(selectedService.base_price))}
+                  </span>
+                )}
+              </div>
+
+              {/* Service select */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">
+                  Dịch vụ yêu cầu <span className="text-destructive">*</span>
+                </Label>
+                <Select
+                  value={activeServiceId}
+                  onValueChange={(val) => {
+                    setSelectedServiceId(val);
+                    if (fieldErrors.service) {
+                      setFieldErrors((prev) => ({ ...prev, service: '' }));
+                    }
+                  }}
+                  disabled={isLoadingServices || isLoading}
+                >
+                  <SelectTrigger className="h-9 bg-background text-xs">
+                    <SelectValue
+                      placeholder={
+                        isLoadingServices
+                          ? 'Đang tải danh sách dịch vụ...'
+                          : 'Chọn dịch vụ'
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-[280px]">
+                    {services.length === 0 ? (
+                      <div className="p-3 text-center text-xs text-muted-foreground">
+                        {isLoadingServices
+                          ? 'Đang tải danh sách dịch vụ...'
+                          : 'Không có dịch vụ khả dụng trong hệ thống'}
+                      </div>
+                    ) : (
+                      services.map((s) => (
+                        <SelectItem
+                          key={s.service_id}
+                          value={String(s.service_id)}
+                          className="text-xs"
+                        >
+                          {s.service_name}{' '}
+                          {Number(s.base_price) > 0
+                            ? `(${formatVnd(Number(s.base_price))})`
+                            : ''}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+                {fieldErrors.service && (
+                  <span className="text-[11px] text-destructive">
+                    {fieldErrors.service}
+                  </span>
+                )}
+              </div>
+
+              {/* Quick day & slot presets */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="flex items-center gap-1 text-[11px] text-muted-foreground me-1">
+                  <CalendarClock className="size-3" />
+                  Chọn nhanh:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPreferredDate(minDate)}
+                  disabled={isLoading}
+                  className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                    preferredDate === minDate
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Hôm nay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreferredDate(tomorrowDate)}
+                  disabled={isLoading}
+                  className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                    preferredDate === tomorrowDate
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Ngày mai
+                </button>
+                <span className="mx-0.5 h-3.5 w-px bg-border" />
+                {QUICK_SLOTS.map((slot) => {
+                  const active = startTime === slot.start && endTime === slot.end;
+                  return (
+                    <button
+                      key={slot.label}
+                      type="button"
+                      onClick={() => {
+                        setStartTime(slot.start);
+                        setEndTime(slot.end);
+                        if (fieldErrors.time) {
+                          setFieldErrors((prev) => ({ ...prev, time: '' }));
+                        }
+                      }}
+                      disabled={isLoading}
+                      className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {slot.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Schedule time inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Ngày hẹn</Label>
+                  <Input
+                    type="date"
+                    value={preferredDate}
+                    min={minDate}
+                    max={maxDate}
+                    onChange={(e) => setPreferredDate(e.target.value)}
+                    disabled={isLoading}
+                    className="h-9 bg-background text-xs cursor-pointer font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Giờ bắt đầu</Label>
+                  <Input
+                    type="time"
+                    value={startTime}
+                    min="08:00"
+                    max="20:00"
+                    onChange={(e) => handleStartTimeChange(e.target.value)}
+                    disabled={isLoading}
+                    className="h-9 bg-background text-xs font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Giờ kết thúc dự kiến</Label>
+                  <Input
+                    type="time"
+                    value={endTime}
+                    min="08:00"
+                    max="20:00"
+                    onChange={(e) => {
+                      setEndTime(e.target.value);
+                      if (fieldErrors.time) {
+                        setFieldErrors((prev) => ({ ...prev, time: '' }));
+                      }
+                    }}
+                    disabled={isLoading}
+                    className={`h-9 bg-background text-xs font-mono ${
+                      fieldErrors.time
+                        ? 'border-destructive focus-visible:ring-destructive/30'
+                        : ''
+                    }`}
+                  />
+                </div>
+              </div>
+
+              {fieldErrors.time && (
+                <p className="text-[11px] text-destructive">{fieldErrors.time}</p>
+              )}
+
+              {bookingWarning && (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                  <span>{bookingWarning}</span>
+                </div>
+              )}
+
+              {/* Quyền đặc cách của Văn phòng */}
+              <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                  <ShieldAlert className="size-3.5 shrink-0" />
+                  <span>Quyền đặc cách Văn phòng</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                  <label className="flex items-center gap-2 cursor-pointer text-foreground/90">
+                    <Checkbox
+                      checked={allowNonWorkingDay}
+                      onCheckedChange={(v) => setAllowNonWorkingDay(Boolean(v))}
+                      disabled={isLoading}
+                    />
+                    <span>Cho phép đặt Chủ nhật / Ngày lễ</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer text-foreground/90">
+                    <Checkbox
+                      checked={allowOutsideWindow}
+                      onCheckedChange={(v) => setAllowOutsideWindow(Boolean(v))}
+                      disabled={isLoading}
+                    />
+                    <span>Vượt khung giờ chuẩn (&lt;45p, ngoài 08–20h, &gt;7 ngày)</span>
+                  </label>
+                </div>
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Giờ kết thúc dự kiến</Label>
-              <Input
-                type="time"
-                value={endTime}
-                min="08:00"
-                max="20:00"
-                onChange={(e) => setEndTime(e.target.value)}
-                className="h-9 text-xs font-mono"
-              />
-            </div>
-          </div>
+            {/* Section 3: Sự cố & Hình thức thanh toán */}
+            <div className="space-y-3.5 rounded-xl border border-border/70 bg-muted/20 p-4">
+              <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+                <FileText className="size-3.5 text-primary" />
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                  3. Ghi chú sự cố &amp; Thanh toán
+                </h3>
+              </div>
 
-          {bookingWarning && (
-            <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1.5 bg-amber-500/10 p-2 rounded-md border border-amber-500/20">
-              <AlertTriangle className="size-3.5 shrink-0" />
-              {bookingWarning}
-            </p>
-          )}
-
-          {/* Quyền đặc cách của Văn phòng */}
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 space-y-2">
-            <span className="font-semibold text-[11px] text-amber-800 dark:text-amber-300">
-              🛡️ Quyền đặc cách của Văn phòng (Office Overrides):
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allowNonWorkingDay}
-                  onChange={(e) => setAllowNonWorkingDay(e.target.checked)}
-                  className="rounded border-border size-3.5 text-primary"
+              <div className="space-y-1.5">
+                <Label htmlFor="hotline-problem" className="text-xs font-medium">
+                  Mô tả sự cố &amp; Dặn dò của khách{' '}
+                  <span className="font-normal text-muted-foreground">(Tùy chọn)</span>
+                </Label>
+                <Textarea
+                  id="hotline-problem"
+                  placeholder="Hiện tượng hư hỏng, tiếng ồn, lưu ý khi tới nhà..."
+                  value={problem}
+                  onChange={(e) => setProblem(e.target.value)}
+                  disabled={isLoading}
+                  rows={2}
+                  className="bg-background text-xs resize-none"
                 />
-                <span>Cho phép đặt Chủ nhật / Ngày lễ</span>
-              </label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allowOutsideWindow}
-                  onChange={(e) => setAllowOutsideWindow(e.target.checked)}
-                  className="rounded border-border size-3.5 text-primary"
-                />
-                <span>Vượt khung giờ nhận lịch (&lt;45p, ngoài 08–20h, &gt;7 ngày)</span>
-              </label>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">
+                  Hình thức thanh toán mong muốn
+                </Label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => setPaymentMethod('CASH')}
+                    className={`flex items-center justify-between gap-2.5 rounded-xl border p-3 text-start transition-all cursor-pointer ${
+                      paymentMethod === 'CASH'
+                        ? 'border-primary bg-primary/10 text-foreground shadow-2xs'
+                        : 'border-border bg-background text-muted-foreground hover:bg-muted/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
+                          paymentMethod === 'CASH'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted text-muted-foreground'
+                        }`}
+                      >
+                        <Banknote className="size-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-foreground">
+                          Tiền mặt
+                        </div>
+                        <div className="text-[11px] text-muted-foreground truncate">
+                          Thanh toán khi thợ sửa xong
+                        </div>
+                      </div>
+                    </div>
+                    {paymentMethod === 'CASH' && (
+                      <Check className="size-4 shrink-0 text-primary" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => setPaymentMethod('BANK_TRANSFER')}
+                    className={`flex items-center justify-between gap-2.5 rounded-xl border p-3 text-start transition-all cursor-pointer ${
+                      paymentMethod === 'BANK_TRANSFER'
+                        ? 'border-primary bg-primary/10 text-foreground shadow-2xs'
+                        : 'border-border bg-background text-muted-foreground hover:bg-muted/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
+                          paymentMethod === 'BANK_TRANSFER'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted text-muted-foreground'
+                        }`}
+                      >
+                        <Landmark className="size-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-foreground">
+                          Chuyển khoản VietQR
+                        </div>
+                        <div className="text-[11px] text-muted-foreground truncate">
+                          Quét mã / chuyển khoản ngân hàng
+                        </div>
+                      </div>
+                    </div>
+                    {paymentMethod === 'BANK_TRANSFER' && (
+                      <Check className="size-4 shrink-0 text-primary" />
+                    )}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Problem description */}
-          <div className="space-y-1.5">
-            <Label htmlFor="cust-problem" className="text-xs font-semibold">
-              Mô tả sự cố & Dặn dò của khách
-            </Label>
-            <Textarea
-              id="cust-problem"
-              placeholder="Hiện tượng hư hỏng, tiếng ồn, có người ở nhà khung giờ nào..."
-              value={problem}
-              onChange={(e) => setProblem(e.target.value)}
-              className="text-xs min-h-[60px]"
-            />
-          </div>
+          <DialogFooter className="flex items-center justify-end gap-2 border-t border-border/70 bg-muted/20 px-6 py-3.5 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+              disabled={isLoading}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSubmit}
+              disabled={isLoading}
+              className="gap-1.5 bg-primary text-primary-foreground font-medium"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Đang tạo đơn...
+                </>
+              ) : (
+                <>
+                  <PhoneCall className="size-3.5" />
+                  Tạo đơn &amp; Tự động gán thợ
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-          {/* Payment method */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Hình thức thanh toán mong muốn</Label>
-            <Select value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
-              <SelectTrigger className="h-9 text-xs">
-                <SelectValue placeholder="Hình thức thanh toán" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="CASH" className="text-xs">
-                  💵 Tiền mặt khi thợ sửa xong
-                </SelectItem>
-                <SelectItem value="BANK_TRANSFER" className="text-xs">
-                  🏦 Chuyển khoản VietQR / Ngân hàng
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <DialogFooter className="p-4 border-t border-border bg-muted/20 gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            disabled={isLoading}
-          >
-            Hủy
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleSubmit}
-            disabled={isLoading}
-            className="gap-1.5 bg-primary text-primary-foreground"
-          >
-            {isLoading && <Loader2 className="size-3.5 animate-spin" />}
-            Tạo đơn & Tự động gán thợ
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-
-    <AlertDialog
-      open={holidayWarning.open}
-      onOpenChange={(openAlert) =>
-        setHolidayWarning((prev) => ({ ...prev, open: openAlert }))
-      }
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
-            <AlertTriangle className="size-5" />
-            {holidayWarning.title || 'Lịch hẹn vào ngày nghỉ / ngoài khung giờ'}
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-xs">
-            {holidayWarning.message ||
-              'Lịch hẹn bạn chọn nằm ngoài quy định chuẩn. Bạn có muốn sử dụng quyền đặc cách Văn phòng để tạo đơn không?'}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => setHolidayWarning({ open: false, title: '', message: '', pendingPayload: null })}>
-            Hủy bỏ
-          </AlertDialogCancel>
-          <AlertDialogAction
-            onClick={handleConfirmHolidayBooking}
-            className="bg-amber-600 hover:bg-amber-700 text-white"
-          >
-            Xác nhận áp dụng đặc cách
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  </>
+      <AlertDialog
+        open={holidayWarning.open}
+        onOpenChange={(openAlert) =>
+          setHolidayWarning((prev) => ({ ...prev, open: openAlert }))
+        }
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="size-5" />
+              {holidayWarning.title || 'Lịch hẹn vào ngày nghỉ / ngoài khung giờ'}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs">
+              {holidayWarning.message ||
+                'Lịch hẹn bạn chọn nằm ngoài quy định chuẩn. Bạn có muốn sử dụng quyền đặc cách Văn phòng để tạo đơn không?'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() =>
+                setHolidayWarning({
+                  open: false,
+                  title: '',
+                  message: '',
+                  pendingPayload: null,
+                })
+              }
+            >
+              Hủy bỏ
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmHolidayBooking}
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+            >
+              Xác nhận áp dụng đặc cách
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 

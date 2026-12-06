@@ -11,6 +11,7 @@ import { AlertCircle, Lock, Plus, RefreshCw, Shield } from 'lucide-react';
 import { PERMISSIONS } from '@/config/permissions';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import { usePermission } from '@/hooks/use-permission';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Container } from '@/components/common/container';
@@ -51,6 +52,7 @@ export function RolesPage() {
   const {
     data: allPermissions = [],
     isLoading: isLoadingPermissions,
+    isFetching: isFetchingPermissions,
     refetch: refetchPermissions,
     isError: isPermsError,
   } = useRolePermissions({
@@ -58,6 +60,7 @@ export function RolesPage() {
   });
 
   const isLoadError = isRolesError || isPermsError;
+  const isRefreshing = isFetchingRoles || isFetchingPermissions;
 
   // Minimum duration skeleton handling (initial load: 600ms)
   const { showInitialSkeleton } = useMinDelay({
@@ -79,13 +82,41 @@ export function RolesPage() {
     setDeleteDialogOpen(true);
   };
 
+  const handleRefreshAll = () => {
+    void refetchRoles();
+    void refetchPermissions();
+  };
+
   if (canView && !can(PERMISSIONS.PERMISSION_READ)) {
     return (
-      <Container width="fluid">
-        <Card>
-          <CardContent className="p-6">
-            Bạn cần quyền permission.read để tải danh mục quyền và xem ma trận
-            phân quyền.
+      <Container width="fluid" className="flex flex-col gap-5 py-5">
+        <Toolbar>
+          <ToolbarHeading>
+            <div className="flex items-center gap-2">
+              <Shield className="size-5 text-primary" />
+              <ToolbarPageTitle text="Vai trò & phân quyền" />
+            </div>
+            <ToolbarDescription>
+              Quản lý vai trò truy cập và ma trận phân quyền.
+            </ToolbarDescription>
+          </ToolbarHeading>
+        </Toolbar>
+
+        <Card className="border border-border">
+          <CardContent className="flex flex-col items-center justify-center p-12 text-center">
+            <div className="size-16 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4">
+              <Lock className="size-8" />
+            </div>
+            <h3 className="text-base font-bold text-foreground mb-1">
+              Thiếu quyền xem danh mục quyền
+            </h3>
+            <p className="text-sm text-muted-foreground max-w-md">
+              Bạn cần quyền{' '}
+              <code className="px-1.5 py-0.5 rounded bg-muted font-mono text-xs">
+                permission.read
+              </code>{' '}
+              để tải danh mục quyền và xem ma trận phân quyền.
+            </p>
           </CardContent>
         </Card>
       </Container>
@@ -113,7 +144,7 @@ export function RolesPage() {
             <div className="size-16 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-4">
               <AlertCircle className="size-8" />
             </div>
-            <h3 className="text-lg font-bold text-foreground mb-1">
+            <h3 className="text-base font-bold text-foreground mb-1">
               Không thể tải dữ liệu vai trò & phân quyền
             </h3>
             <p className="text-sm text-muted-foreground max-w-md mb-4">
@@ -123,11 +154,8 @@ export function RolesPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                void refetchRoles();
-                void refetchPermissions();
-              }}
-              className="gap-2 text-xs"
+              onClick={handleRefreshAll}
+              className="gap-2 h-9 text-xs"
             >
               <RefreshCw className="size-3.5" />
               <span>Thử lại</span>
@@ -144,7 +172,10 @@ export function RolesPage() {
       <Container width="fluid" className="flex flex-col gap-5 py-5">
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarPageTitle text="Vai trò & phân quyền" />
+            <div className="flex items-center gap-2">
+              <Shield className="size-5 text-primary" />
+              <ToolbarPageTitle text="Vai trò & phân quyền" />
+            </div>
             <ToolbarDescription>
               Quản lý vai trò truy cập và ma trận phân quyền.
             </ToolbarDescription>
@@ -156,12 +187,16 @@ export function RolesPage() {
             <div className="size-16 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-4">
               <Lock className="size-8" />
             </div>
-            <h3 className="text-lg font-bold text-foreground mb-1">
+            <h3 className="text-base font-bold text-foreground mb-1">
               Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Bạn chưa có quyền <code>role.read</code> để xem vai trò và phân
-              quyền. Vui lòng liên hệ quản trị viên để được cấp quyền.
+              Bạn chưa có quyền{' '}
+              <code className="px-1.5 py-0.5 rounded bg-muted font-mono text-xs">
+                role.read
+              </code>{' '}
+              để xem vai trò và phân quyền. Vui lòng liên hệ quản trị viên để
+              được cấp quyền.
             </p>
           </CardContent>
         </Card>
@@ -172,7 +207,7 @@ export function RolesPage() {
   return (
     <Container
       width="fluid"
-      className="flex flex-col gap-3 py-3 h-[calc(100vh-70px)]"
+      className="flex flex-col gap-4 py-4 h-[calc(100vh-70px)]"
     >
       {/* Top Toolbar */}
       <Toolbar>
@@ -182,25 +217,39 @@ export function RolesPage() {
             <ToolbarPageTitle text="Vai trò & phân quyền" />
           </div>
           <ToolbarDescription>
-            Bảng ma trận 2 chiều cấu hình quyền hạn cho từng vai trò và các
-            module chức năng.
+            Ma trận 2 chiều cấu hình quyền hạn cho từng vai trò và các nhóm chức
+            năng trong hệ thống.
           </ToolbarDescription>
         </ToolbarHeading>
 
-        {canManageRole && (
-          <ToolbarActions>
+        <ToolbarActions>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleRefreshAll}
+            disabled={isRefreshing}
+            className="gap-1.5 h-9 text-xs"
+            title="Làm mới dữ liệu"
+          >
+            <RefreshCw
+              className={cn('size-3.5', isRefreshing && 'animate-spin')}
+            />
+            <span className="hidden sm:inline">Làm mới</span>
+          </Button>
+          {canManageRole && (
             <Button
               type="button"
               variant="primary"
               size="sm"
               onClick={() => setCreateDialogOpen(true)}
-              className="gap-1.5 h-8 text-xs font-semibold"
+              className="gap-1.5 h-9 text-xs font-semibold"
             >
               <Plus className="size-4" />
               <span>Thêm vai trò mới</span>
             </Button>
-          </ToolbarActions>
-        )}
+          )}
+        </ToolbarActions>
       </Toolbar>
 
       {/* Main Full-Width Matrix Table */}

@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { extractApiErrorMessage, parseApiError } from '@/lib/api-error';
+import { parseApiError } from '@/lib/api-error';
 import { dispatchApi } from './api/dispatch.api';
 import {
   useAppointments,
@@ -485,36 +485,15 @@ export function TechniciansDispatchPage() {
                 )}
               />
               <span>
-                Chế độ điều phối: <strong>{isAutoDispatch ? 'Auto bắn đơn (ON)' : 'Thủ công (OFF)'}</strong>
+                Chế độ điều phối:{' '}
+                <strong>
+                  {isAutoDispatch ? 'Tự động bắn đơn' : 'Điều phối thủ công'}
+                </strong>
               </span>
             </div>
           )}
         </ToolbarActions>
       </Toolbar>
-
-      {/* Error Banner when dispatch API fails (FE4) */}
-      {(isTechsError || isApptsError) && (
-        <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs text-destructive">
-            <AlertTriangle className="size-4 shrink-0" />
-            <span>
-              Không thể tải đầy đủ dữ liệu điều phối:{' '}
-              {extractApiErrorMessage(
-                techsError || apptsError,
-                'Mất kết nối tới máy chủ. Vui lòng thử lại.',
-              )}
-            </span>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 text-xs gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10"
-            onClick={handleRefresh}
-          >
-            Thử lại
-          </Button>
-        </div>
-      )}
 
       {/* 2. Top Metric KPI Cards */}
       <DispatchMetrics

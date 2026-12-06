@@ -4,6 +4,7 @@ import {
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
+import { FolderTree, Wrench } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { usePermission } from '@/hooks/use-permission';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -49,12 +50,22 @@ export function ServicesPage({
         }
         className="space-y-5"
       >
-        <TabsList variant="line" aria-label="Danh mục dịch vụ">
+        <TabsList
+          variant="line"
+          aria-label="Danh mục dịch vụ"
+          className="w-full justify-start gap-2 border-b border-border"
+        >
           {canReadServices && (
-            <TabsTrigger value="services">Dịch vụ</TabsTrigger>
+            <TabsTrigger value="services" className="gap-2 text-xs">
+              <Wrench className="size-4" />
+              Dịch vụ
+            </TabsTrigger>
           )}
           {canReadCategories && (
-            <TabsTrigger value="categories">Loại dịch vụ</TabsTrigger>
+            <TabsTrigger value="categories" className="gap-2 text-xs">
+              <FolderTree className="size-4" />
+              Loại dịch vụ
+            </TabsTrigger>
           )}
         </TabsList>
         {canReadServices && (

@@ -1,17 +1,20 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { Card, CardFooter, CardTable } from '@/components/ui/card';
+import { Card, CardContent, CardFooter, CardTable } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
+  CalendarCheck,
+  CalendarOff,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Lock,
   LogIn,
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -193,13 +196,150 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
     );
   }, [gridData.rows, search]);
 
+  const todayDateStr = useMemo(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }, []);
+
+  const summaryStats = useMemo(() => {
+    let totalWorkedDays = 0;
+    let totalPendingShifts = 0;
+    let totalDayOffs = 0;
+    for (const r of filteredRows) {
+      totalWorkedDays += r.summary.workedDays || 0;
+      totalPendingShifts += r.summary.pendingShifts || 0;
+      totalDayOffs += r.summary.dayOffCount || 0;
+    }
+    return {
+      employeeCount: filteredRows.length,
+      totalWorkedDays,
+      totalPendingShifts,
+      totalDayOffs,
+    };
+  }, [filteredRows]);
+
   if (showInitialSkeleton) {
     return <AttendanceGridSkeleton />;
   }
 
   return (
     <TooltipProvider delayDuration={150}>
-      <Card className="border border-border shadow-xs overflow-hidden">
+      <div className="flex flex-col gap-4">
+        {/* Quick KPI Summary Strip (Company Mode) */}
+        {!isMeMode && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <Card className="border border-border/70 shadow-xs">
+              <CardContent className="p-4 flex items-center justify-between gap-2">
+                <div className="space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Nhân sự hiển thị
+                  </span>
+                  <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
+                    {summaryStats.employeeCount}{' '}
+                    <span className="font-sans text-xs font-normal text-muted-foreground">
+                      người
+                    </span>
+                  </div>
+                </div>
+                <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <Users className="size-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border border-border/70 shadow-xs">
+              <CardContent className="p-4 flex items-center justify-between gap-2">
+                <div className="space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Tổng công đã duyệt
+                  </span>
+                  <div className="text-2xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {summaryStats.totalWorkedDays}{' '}
+                    <span className="font-sans text-xs font-normal text-muted-foreground">
+                      ngày
+                    </span>
+                  </div>
+                </div>
+                <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <CalendarCheck className="size-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card
+              onClick={() => {
+                if (canApprove && onNavigateToApprovals && summaryStats.totalPendingShifts > 0) {
+                  onNavigateToApprovals();
+                }
+              }}
+              className={`border shadow-xs transition-colors ${
+                summaryStats.totalPendingShifts > 0
+                  ? 'border-amber-500/35 bg-amber-500/5'
+                  : 'border-border/70'
+              } ${
+                canApprove && onNavigateToApprovals && summaryStats.totalPendingShifts > 0
+                  ? 'cursor-pointer hover:bg-amber-500/10'
+                  : ''
+              }`}
+            >
+              <CardContent className="p-4 flex items-center justify-between gap-2">
+                <div className="space-y-1">
+                  <span
+                    className={`text-xs font-medium ${
+                      summaryStats.totalPendingShifts > 0
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-muted-foreground'
+                    }`}
+                  >
+                    Ca đang chờ duyệt
+                  </span>
+                  <div
+                    className={`text-2xl font-bold font-mono tabular-nums ${
+                      summaryStats.totalPendingShifts > 0
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-foreground'
+                    }`}
+                  >
+                    {summaryStats.totalPendingShifts}{' '}
+                    <span className="font-sans text-xs font-normal text-muted-foreground">
+                      ca
+                    </span>
+                  </div>
+                </div>
+                <div
+                  className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    summaryStats.totalPendingShifts > 0
+                      ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                      : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  <Clock className="size-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border border-border/70 shadow-xs">
+              <CardContent className="p-4 flex items-center justify-between gap-2">
+                <div className="space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Tổng ngày nghỉ
+                  </span>
+                  <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
+                    {summaryStats.totalDayOffs}{' '}
+                    <span className="font-sans text-xs font-normal text-muted-foreground">
+                      ngày
+                    </span>
+                  </div>
+                </div>
+                <div className="size-10 rounded-xl bg-muted text-muted-foreground flex items-center justify-center shrink-0">
+                  <CalendarOff className="size-5" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+      <Card className="border border-border/80 shadow-xs overflow-hidden">
         {/* Toolbar */}
         <div className="p-4 sm:p-5 border-b border-border flex flex-col gap-3.5 bg-card w-full">
           <div className="w-full flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -281,19 +421,6 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                   <span>Nhập công hộ</span>
                 </Button>
               )}
-
-              {/* Approvals Page Button (attendance:approve) */}
-              {canApprove && onNavigateToApprovals && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8.5 text-xs gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
-                  onClick={onNavigateToApprovals}
-                >
-                  <ShieldCheck className="size-3.5" />
-                  <span>Duyệt ca</span>
-                </Button>
-              )}
             </div>
           </div>
 
@@ -323,12 +450,10 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
 
                 {/* Include Inactive Toggle */}
                 {canManage && (
-                  <label className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none">
-                    <input
-                      type="checkbox"
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none">
+                    <Checkbox
                       checked={includeInactive}
-                      onChange={(e) => setIncludeInactive(e.target.checked)}
-                      className="rounded border-border text-primary focus:ring-primary size-3.5"
+                      onCheckedChange={(v) => setIncludeInactive(Boolean(v))}
                     />
                     <span>Hiện cả nhân viên đã nghỉ</span>
                   </label>
@@ -374,29 +499,39 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                   </th>
 
                   {/* Calendar Days Headers */}
-                  {calendarDays.map((d) => (
-                    <th
-                      key={d.dateStr}
-                      className={`py-1.5 px-1 min-w-[50px] max-w-[50px] text-center border-e border-border font-mono ${
-                        d.isSunday
-                          ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                          : ''
-                      }`}
-                    >
-                      <div className="flex flex-col items-center gap-0.5">
-                        <span className="text-[10px] text-muted-foreground font-normal">
-                          {d.dayName}
-                        </span>
-                        <span className="text-xs font-semibold">
-                          {String(d.dayOfMonth).padStart(2, '0')}
-                        </span>
-                      </div>
-                    </th>
-                  ))}
+                  {calendarDays.map((d) => {
+                    const isToday = d.dateStr === todayDateStr;
+                    return (
+                      <th
+                        key={d.dateStr}
+                        className={`py-1.5 px-1 min-w-[50px] max-w-[50px] text-center border-e border-border font-mono ${
+                          isToday
+                            ? 'bg-primary/15 text-primary ring-1 ring-inset ring-primary/30'
+                            : d.isSunday
+                              ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                              : ''
+                        }`}
+                        title={isToday ? 'Hôm nay' : undefined}
+                      >
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span
+                            className={`text-[10px] font-normal ${
+                              isToday ? 'text-primary font-semibold' : 'text-muted-foreground'
+                            }`}
+                          >
+                            {d.dayName}
+                          </span>
+                          <span className="text-xs font-semibold">
+                            {String(d.dayOfMonth).padStart(2, '0')}
+                          </span>
+                        </div>
+                      </th>
+                    );
+                  })}
 
                   {/* Summary Columns Headers */}
                   <th
-                    className="py-2 px-2 min-w-[65px] text-center border-e border-border bg-muted sticky right-[180px] z-30"
+                    className="py-2 px-2 min-w-[65px] text-center border-e border-border bg-muted sticky right-[180px] z-30 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]"
                     title="Số ngày có ít nhất 1 ca được duyệt"
                   >
                     Công
@@ -486,6 +621,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                           const dayData = byDate.get(day.dateStr);
                           const isLocked = Boolean(dayData?.isLocked);
                           const isDayOff = Boolean(dayData?.isDayOff);
+                          const isToday = day.dateStr === todayDateStr;
                           const shifts = dayData?.shifts || [];
 
                           return (
@@ -501,7 +637,11 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                                 });
                               }}
                               className={`p-1 min-w-[50px] max-w-[50px] text-center border-e border-border cursor-pointer transition-colors relative select-none ${
-                                day.isSunday ? 'bg-amber-500/[0.04]' : ''
+                                isToday
+                                  ? 'bg-primary/[0.05]'
+                                  : day.isSunday
+                                    ? 'bg-amber-500/[0.04]'
+                                    : ''
                               } ${
                                 isLocked
                                   ? 'bg-muted/40 cursor-not-allowed'
@@ -647,6 +787,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
         {/* Check-In Dialog */}
         <CheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
       </Card>
+      </div>
     </TooltipProvider>
   );
 }

@@ -205,7 +205,7 @@ export function AccountUserTable() {
                   <span
                     onClick={() => setDetailsUser(user)}
                     className="font-semibold text-xs text-foreground hover:text-primary transition-colors cursor-pointer truncate"
-                    title="Click to view details"
+                    title="Nhấn để xem chi tiết"
                   >
                     {user.fullName || user.username}
                   </span>
@@ -281,7 +281,7 @@ export function AccountUserTable() {
             return (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                 <AlertTriangle className="size-3 text-amber-500 shrink-0" />
-                No roles assigned
+                Chưa gán vai trò
               </span>
             );
           }

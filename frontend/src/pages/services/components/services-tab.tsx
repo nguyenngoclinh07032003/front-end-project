@@ -10,13 +10,17 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Upload,
+  Wrench,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { usePermission } from '@/hooks/use-permission';
+import { EmptyState } from '@/components/common/empty-state';
+import { TableSkeletonRows } from '@/components/common/table-skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -188,6 +192,16 @@ export function ServicesTab() {
   const items = services.data?.items ?? [];
   const total = services.data?.pagination.total ?? 0;
   const totalPages = Math.max(1, services.data?.pagination.totalPages ?? 1);
+  const hasActiveFilters =
+    Boolean(search.trim()) || category !== 'all' || status !== 'all';
+
+  function handleResetFilters() {
+    setSearch('');
+    setCategory('all');
+    setStatus('all');
+    setSelected(new Map());
+    setPage(1);
+  }
 
   return (
     <>
@@ -197,138 +211,179 @@ export function ServicesTab() {
         </p>
       )}
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden border border-border/80 shadow-xs">
         {/* Thanh công cụ tìm kiếm và các nút tác vụ */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
-              <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                aria-label="Tìm dịch vụ"
-                placeholder="Tìm tên dịch vụ…"
-                disabled={selectingAll}
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
+        <div className="flex flex-col gap-3 border-b border-border/70 bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  aria-label="Tìm dịch vụ"
+                  placeholder="Tìm tên dịch vụ…"
+                  disabled={selectingAll}
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setSelected(new Map());
+                    setPage(1);
+                  }}
+                  className="h-9 w-full ps-9 pe-8 text-xs"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    aria-label="Xóa từ khóa tìm kiếm"
+                    onClick={() => {
+                      setSearch('');
+                      setSelected(new Map());
+                      setPage(1);
+                    }}
+                    className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <Select
+                disabled={selectingAll || !canReadCategories}
+                value={category}
+                onValueChange={(value) => {
+                  setCategory(value);
                   setSelected(new Map());
                   setPage(1);
                 }}
-                className="w-72 max-w-full ps-9"
-              />
-            </div>
-            <Select
-              disabled={selectingAll || !canReadCategories}
-              value={category}
-              onValueChange={(value) => {
-                setCategory(value);
-                setSelected(new Map());
-                setPage(1);
-              }}
-            >
-              <SelectTrigger aria-label="Loại dịch vụ" className="w-64">
-                <SelectValue placeholder="Tất cả loại dịch vụ" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả loại dịch vụ</SelectItem>
-                {(categoriesQuery.data ?? []).map((cat) => (
-                  <SelectItem
-                    key={cat.category_id}
-                    value={String(cat.category_id)}
-                  >
-                    {cat.category_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={status}
-              disabled={selectingAll}
-              onValueChange={(value) => {
-                setStatus(value);
-                setPage(1);
-                setSelected(new Map());
-              }}
-            >
-              <SelectTrigger aria-label="Trạng thái dịch vụ" className="w-48">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả trạng thái</SelectItem>
-                <SelectItem value="active">Đang bật</SelectItem>
-                <SelectItem value="inactive">Đã ngừng cung cấp</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {managementAllowed && (
-              <Button
-                variant={showSelection ? 'secondary' : 'outline'}
-                onClick={handleToggleSelectAll}
-                disabled={isTableLoading || items.length === 0}
-                title={
-                  showSelection
-                    ? 'Bỏ chọn tất cả và ẩn cột tích'
-                    : 'Chọn tất cả dịch vụ trên trang để hiện cột tích'
-                }
               >
-                {showSelection ? (
-                  <>
-                    <X className="size-4" />
-                    Bỏ chọn tất cả
-                  </>
-                ) : (
-                  <>
-                    <CheckSquare className="size-4" />
-                    Chọn tất cả
-                  </>
-                )}
-              </Button>
-            )}
+                <SelectTrigger aria-label="Loại dịch vụ" className="h-9 w-full sm:w-56 text-xs">
+                  <SelectValue placeholder="Tất cả loại dịch vụ" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả loại dịch vụ</SelectItem>
+                  {(categoriesQuery.data ?? []).map((cat) => (
+                    <SelectItem
+                      key={cat.category_id}
+                      value={String(cat.category_id)}
+                    >
+                      {cat.category_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            <Button
-              variant="outline"
-              onClick={() => void services.refetch()}
-              disabled={isTableLoading}
-              title="Làm mới"
-            >
-              <RefreshCw
-                className={`size-4 ${isTableLoading ? 'animate-spin' : ''}`}
-              />
-              Làm mới
-            </Button>
+              <Select
+                value={status}
+                disabled={selectingAll}
+                onValueChange={(value) => {
+                  setStatus(value);
+                  setPage(1);
+                  setSelected(new Map());
+                }}
+              >
+                <SelectTrigger aria-label="Trạng thái dịch vụ" className="h-9 w-full sm:w-44 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="active">Đang cung cấp</SelectItem>
+                  <SelectItem value="inactive">Ngừng cung cấp</SelectItem>
+                </SelectContent>
+              </Select>
 
-            <Button
-              variant="outline"
-              onClick={handleExportExcel}
-              disabled={isExporting || services.isFetching}
-            >
-              <Download className="size-4" />
-              {isExporting ? 'Đang xuất…' : 'Xuất Excel'}
-            </Button>
-
-            {managementAllowed && (
-              <>
+              {hasActiveFilters && (
                 <Button
-                  variant="outline"
-                  onClick={() => setShowImportDialog(true)}
-                  disabled={services.isFetching}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  <Upload className="size-4" />
-                  Nhập Excel
+                  <RotateCcw className="size-3.5" />
+                  Đặt lại
                 </Button>
+              )}
+            </div>
 
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {managementAllowed && (
                 <Button
-                  disabled={
-                    categoriesQuery.isPending || Boolean(categoriesQuery.error)
+                  size="sm"
+                  variant={showSelection ? 'secondary' : 'outline'}
+                  onClick={handleToggleSelectAll}
+                  disabled={isTableLoading || items.length === 0}
+                  className="h-9 gap-1.5 text-xs"
+                  title={
+                    showSelection
+                      ? 'Bỏ chọn tất cả và ẩn cột tích'
+                      : 'Chọn nhiều dịch vụ để thao tác hàng loạt'
                   }
-                  onClick={() => setAction({ kind: 'service' })}
                 >
-                  <Plus className="size-4" />
-                  Thêm dịch vụ
+                  {showSelection ? (
+                    <>
+                      <X className="size-3.5" />
+                      Bỏ chọn
+                    </>
+                  ) : (
+                    <>
+                      <CheckSquare className="size-3.5" />
+                      Chọn nhiều
+                    </>
+                  )}
                 </Button>
-              </>
-            )}
+              )}
+
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void services.refetch()}
+                disabled={isTableLoading}
+                className="h-9 gap-1.5 text-xs"
+                title="Làm mới danh sách"
+              >
+                <RefreshCw
+                  className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`}
+                />
+                <span className="hidden xl:inline">Làm mới</span>
+              </Button>
+
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleExportExcel}
+                disabled={isExporting || services.isFetching}
+                className="h-9 gap-1.5 text-xs"
+              >
+                <Download className="size-3.5" />
+                {isExporting ? 'Đang xuất…' : 'Xuất Excel'}
+              </Button>
+
+              {managementAllowed && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowImportDialog(true)}
+                    disabled={services.isFetching}
+                    className="h-9 gap-1.5 text-xs"
+                  >
+                    <Upload className="size-3.5" />
+                    Nhập Excel
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    disabled={
+                      categoriesQuery.isPending || Boolean(categoriesQuery.error)
+                    }
+                    onClick={() => setAction({ kind: 'service' })}
+                    className="h-9 gap-1.5 text-xs font-medium shadow-xs"
+                  >
+                    <Plus className="size-3.5" />
+                    Thêm dịch vụ
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -413,176 +468,210 @@ export function ServicesTab() {
           </p>
         ) : (
           <>
-            <Table className="min-w-[800px] [&_th:not(:last-child)]:border-r [&_td:not(:last-child)]:border-r [&_th]:border-border [&_td]:border-border">
-              <TableHeader className="bg-muted">
-                <TableRow>
-                  {managementAllowed && showSelection && (
-                    <TableHead className="w-14 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <Checkbox
-                          aria-label="Chọn tất cả dịch vụ trên trang"
-                          disabled={
-                            selectingAll ||
-                            services.isFetching ||
-                            items.length === 0
-                          }
-                          checked={
-                            items.length > 0 &&
-                            items.every((item) =>
-                              selected.has(String(item.service_id)),
-                            )
-                              ? true
-                              : items.some((item) =>
-                                    selected.has(String(item.service_id)),
-                                  )
-                                ? 'indeterminate'
-                                : false
-                          }
-                          onCheckedChange={(checked) => {
-                            setSelected((previous) => {
-                              const next = new Map(previous);
-                              items.forEach((item) => {
-                                if (checked === true)
-                                  next.set(String(item.service_id), item);
-                                else next.delete(String(item.service_id));
-                              });
-                              return next;
-                            });
-                          }}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-5 p-0 text-muted-foreground hover:text-foreground"
-                          title="Ẩn cột tích chọn"
-                          onClick={() => {
-                            setSelected(new Map());
-                            toggleShowSelection(false);
-                          }}
-                        >
-                          <ChevronLeft className="size-3.5" />
-                        </Button>
-                      </div>
-                    </TableHead>
-                  )}
-                  {[
-                    'Dịch vụ',
-                    'Loại dịch vụ',
-                    'Giá cơ bản',
-                    'Bảo hành',
-                    'Trạng thái',
-                    'Cập nhật lúc',
-                  ].map((label) => (
-                    <TableHead
-                      key={label}
-                      className="h-10 text-xs font-normal uppercase tracking-wider text-accent-foreground"
-                    >
-                      {label}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {services.isPending ? (
+            <div className="w-full overflow-x-auto">
+              <Table className="min-w-[800px] [&_th:not(:last-child)]:border-r [&_td:not(:last-child)]:border-r [&_th]:border-border [&_td]:border-border">
+                <TableHeader className="bg-muted/60">
                   <TableRow>
-                    <TableCell
-                      colSpan={managementAllowed && showSelection ? 7 : 6}
-                      className="py-12 text-center"
-                    >
-                      Đang tải dịch vụ…
-                    </TableCell>
-                  </TableRow>
-                ) : items.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={managementAllowed && showSelection ? 7 : 6}
-                      className="py-12 text-center text-muted-foreground"
-                    >
-                      Không tìm thấy dịch vụ nào.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  items.map((item) => (
-                    <TableRow
-                      key={item.service_id}
-                      onClick={() => setDetailId(item.service_id)}
-                      className="cursor-pointer hover:bg-muted/50 transition-colors"
-                      data-state={
-                        selected.has(String(item.service_id))
-                          ? 'selected'
-                          : undefined
-                      }
-                    >
-                      {managementAllowed && showSelection && (
-                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                    {managementAllowed && showSelection && (
+                      <TableHead className="w-14 text-center">
+                        <div className="flex items-center justify-center gap-1">
                           <Checkbox
-                            aria-label={`Chọn dịch vụ ${item.service_name}`}
-                            disabled={selectingAll || services.isFetching}
-                            checked={selected.has(String(item.service_id))}
-                            onCheckedChange={(checked) =>
-                              toggleItem(item, checked === true)
+                            aria-label="Chọn tất cả dịch vụ trên trang"
+                            disabled={
+                              selectingAll ||
+                              services.isFetching ||
+                              items.length === 0
                             }
+                            checked={
+                              items.length > 0 &&
+                              items.every((item) =>
+                                selected.has(String(item.service_id)),
+                              )
+                                ? true
+                                : items.some((item) =>
+                                      selected.has(String(item.service_id)),
+                                    )
+                                  ? 'indeterminate'
+                                  : false
+                            }
+                            onCheckedChange={(checked) => {
+                              setSelected((previous) => {
+                                const next = new Map(previous);
+                                items.forEach((item) => {
+                                  if (checked === true)
+                                    next.set(String(item.service_id), item);
+                                  else next.delete(String(item.service_id));
+                                });
+                                return next;
+                              });
+                            }}
                           />
-                        </TableCell>
-                      )}
-                      <TableCell className="max-w-lg">
-                        <p className="font-medium">{item.service_name}</p>
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        <span
-                          className={
-                            item.category.is_active === false
-                              ? 'line-through text-muted-foreground'
-                              : ''
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-5 p-0 text-muted-foreground hover:text-foreground"
+                            title="Ẩn cột tích chọn"
+                            onClick={() => {
+                              setSelected(new Map());
+                              toggleShowSelection(false);
+                            }}
+                          >
+                            <ChevronLeft className="size-3.5" />
+                          </Button>
+                        </div>
+                      </TableHead>
+                    )}
+                    {[
+                      { label: 'Dịch vụ', align: 'text-left' },
+                      { label: 'Loại dịch vụ', align: 'text-left' },
+                      { label: 'Giá cơ bản', align: 'text-right' },
+                      { label: 'Bảo hành', align: 'text-left' },
+                      { label: 'Trạng thái', align: 'text-left' },
+                      { label: 'Cập nhật lúc', align: 'text-left' },
+                    ].map((col) => (
+                      <TableHead
+                        key={col.label}
+                        className={`h-10 text-xs font-semibold uppercase tracking-wider text-muted-foreground ${col.align}`}
+                      >
+                        {col.label}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {services.isPending ? (
+                    <TableSkeletonRows
+                      columns={managementAllowed && showSelection ? 7 : 6}
+                      rows={6}
+                    />
+                  ) : items.length === 0 ? (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell
+                        colSpan={managementAllowed && showSelection ? 7 : 6}
+                        className="p-0"
+                      >
+                        <EmptyState
+                          icon={<Wrench className="size-5" />}
+                          title="Không tìm thấy dịch vụ nào"
+                          description={
+                            hasActiveFilters
+                              ? 'Thử thay đổi từ khóa hoặc đặt lại bộ lọc để xem toàn bộ danh sách.'
+                              : 'Chưa có dịch vụ nào được tạo trong hệ thống.'
                           }
-                        >
-                          {item.category.category_name}
-                        </span>
-                        {item.category.is_active === false && (
-                          <span className="ms-1.5 text-xs text-destructive">
-                            (Đã tắt)
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap font-medium">
-                        {currency.format(Number(item.base_price))}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-xs">
-                        {item.warranty_days ? (
-                          <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 font-medium">
-                            {item.warranty_days} ngày
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="bg-muted text-muted-foreground border-border">
-                            Không bảo hành
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            item.is_active && item.category.is_active !== false
-                              ? 'success'
-                              : 'secondary'
+                          action={
+                            hasActiveFilters ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="gap-1.5 text-xs"
+                                onClick={handleResetFilters}
+                              >
+                                <RotateCcw className="size-3.5" />
+                                Đặt lại bộ lọc
+                              </Button>
+                            ) : managementAllowed ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="gap-1.5 text-xs"
+                                disabled={
+                                  categoriesQuery.isPending ||
+                                  Boolean(categoriesQuery.error)
+                                }
+                                onClick={() => setAction({ kind: 'service' })}
+                              >
+                                <Plus className="size-3.5" />
+                                Thêm dịch vụ đầu tiên
+                              </Button>
+                            ) : undefined
                           }
-                          appearance="light"
-                        >
-                          {item.is_active
-                            ? item.category.is_active === false
-                              ? 'Loại dịch vụ đã ngừng'
-                              : 'Đang cung cấp'
-                            : 'Ngừng cung cấp'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                        {new Date(item.updated_at).toLocaleDateString('vi-VN')}
+                        />
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    items.map((item) => (
+                      <TableRow
+                        key={item.service_id}
+                        onClick={() => setDetailId(item.service_id)}
+                        className="cursor-pointer hover:bg-muted/50 transition-colors"
+                        data-state={
+                          selected.has(String(item.service_id))
+                            ? 'selected'
+                            : undefined
+                        }
+                      >
+                        {managementAllowed && showSelection && (
+                          <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              aria-label={`Chọn dịch vụ ${item.service_name}`}
+                              disabled={selectingAll || services.isFetching}
+                              checked={selected.has(String(item.service_id))}
+                              onCheckedChange={(checked) =>
+                                toggleItem(item, checked === true)
+                              }
+                            />
+                          </TableCell>
+                        )}
+                        <TableCell className="max-w-lg">
+                          <p className="font-medium text-foreground">{item.service_name}</p>
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          <span
+                            className={
+                              item.category.is_active === false
+                                ? 'line-through text-muted-foreground'
+                                : 'text-foreground/90'
+                            }
+                          >
+                            {item.category.category_name}
+                          </span>
+                          {item.category.is_active === false && (
+                            <span className="ms-1.5 text-xs text-destructive">
+                              (Đã tắt)
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right font-mono text-xs font-semibold text-foreground">
+                          {currency.format(Number(item.base_price))}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs">
+                          {item.warranty_days ? (
+                            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-medium">
+                              {item.warranty_days} ngày
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="bg-muted/70 text-muted-foreground border-border">
+                              Không bảo hành
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              item.is_active && item.category.is_active !== false
+                                ? 'success'
+                                : 'secondary'
+                            }
+                            appearance="light"
+                          >
+                            {item.is_active
+                              ? item.category.is_active === false
+                                ? 'Loại dịch vụ đã ngừng'
+                                : 'Đang cung cấp'
+                              : 'Ngừng cung cấp'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
+                          {new Date(item.updated_at).toLocaleDateString('vi-VN')}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
 
             {!services.isPending && (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">

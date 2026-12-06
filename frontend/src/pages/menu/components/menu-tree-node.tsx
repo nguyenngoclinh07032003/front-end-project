@@ -8,6 +8,7 @@ import {
   GripVertical,
   Layers,
   ExternalLink,
+  Plus,
 } from 'lucide-react';
 import { UniversalIcon } from '@/layouts/demo1/components/universal-icon';
 import { Badge } from '@/components/ui/badge';
@@ -24,9 +25,11 @@ interface NodeViewProps {
   onToggleCollapse?: (e: React.MouseEvent) => void;
   isSelected?: boolean;
   onSelect?: (item: AdminMenuItem) => void;
+  onAddChild?: (parentId: number) => void;
   dragHandleProps?: React.HTMLAttributes<HTMLDivElement>;
   isDragging?: boolean;
   isOverlay?: boolean;
+  dragDisabled?: boolean;
 }
 
 export function MenuTreeNodeView({
@@ -38,20 +41,25 @@ export function MenuTreeNodeView({
   onToggleCollapse,
   isSelected = false,
   onSelect,
+  onAddChild,
   dragHandleProps,
   isDragging = false,
   isOverlay = false,
+  dragDisabled = false,
 }: NodeViewProps) {
   const paddingLeft = (depth - 1) * indentationWidth + 8;
+  const canAddChild = Boolean(
+    onAddChild && depth <= 2 && item.type !== 'separator' && !isOverlay,
+  );
 
   return (
     <div
       className={cn(
-        'group relative flex items-center gap-1.5 py-1.5 px-2 rounded-lg border text-sm transition-all select-none',
+        'group relative flex items-center gap-1.5 py-1.5 px-2 rounded-lg border text-xs transition-all select-none cursor-pointer',
         isSelected
           ? 'bg-primary/10 border-primary/40 text-foreground font-medium shadow-2xs'
           : 'border-transparent hover:bg-muted/60 text-foreground',
-        !item.isActive && 'opacity-60',
+        !item.isActive && 'opacity-65',
         isDragging && 'opacity-30 border-dashed border-primary/60 bg-muted/30',
         isOverlay &&
           'bg-card border-primary shadow-lg ring-2 ring-primary/20 cursor-grabbing',
@@ -62,19 +70,28 @@ export function MenuTreeNodeView({
       {/* Visual indentation guide lines for nested items */}
       {depth > 1 && (
         <span
-          className="absolute left-3 top-1/2 -translate-y-1/2 w-2 h-px bg-border group-hover:bg-muted-foreground/30 pointer-events-none"
+          className="absolute top-1/2 -translate-y-1/2 w-2.5 h-px bg-border group-hover:bg-muted-foreground/40 pointer-events-none"
           style={{ left: `${(depth - 1) * indentationWidth - 4}px` }}
         />
       )}
 
-      {/* Drag Handle - Always visible and active */}
+      {/* Drag Handle */}
       <div
-        {...dragHandleProps}
-        className="size-6 flex items-center justify-center -ml-1 text-muted-foreground/50 hover:text-foreground cursor-grab active:cursor-grabbing shrink-0 rounded hover:bg-muted transition-colors touch-none"
+        {...(dragDisabled ? {} : dragHandleProps)}
+        className={cn(
+          'size-6 flex items-center justify-center -ml-1 shrink-0 rounded transition-colors touch-none',
+          dragDisabled
+            ? 'text-muted-foreground/25 cursor-not-allowed'
+            : 'text-muted-foreground/50 hover:text-foreground cursor-grab active:cursor-grabbing hover:bg-muted',
+        )}
         onClick={(e) => e.stopPropagation()}
-        title="Kéo để đổi thứ tự hoặc phân cấp"
+        title={
+          dragDisabled
+            ? 'Xóa bộ lọc để kéo thả sắp xếp'
+            : 'Kéo để đổi thứ tự hoặc phân cấp'
+        }
       >
-        <GripVertical className="size-4" />
+        <GripVertical className="size-3.5" />
       </div>
 
       {/* Expand/Collapse Chevron or Dot */}
@@ -106,7 +123,12 @@ export function MenuTreeNodeView({
 
       {/* Item Icon / Separator Line */}
       {item.type === 'item' && (
-        <div className="size-5 flex items-center justify-center shrink-0 text-muted-foreground">
+        <div
+          className={cn(
+            'size-5 flex items-center justify-center shrink-0',
+            isSelected ? 'text-primary' : 'text-muted-foreground',
+          )}
+        >
           {item.icon ? (
             <UniversalIcon icon={item.icon} className="size-4" />
           ) : (
@@ -120,16 +142,17 @@ export function MenuTreeNodeView({
       )}
 
       {/* Title & Path */}
-      <div className="flex items-center gap-2 grow min-w-0">
+      <div className="flex items-center gap-1.5 grow min-w-0">
         <span
           className={cn(
             'truncate',
             item.type === 'heading' &&
-              'uppercase text-[11px] font-semibold text-muted-foreground tracking-wider',
+              'uppercase text-[10px] font-bold text-muted-foreground tracking-wider',
             item.type === 'separator' &&
-              'italic text-xs text-muted-foreground/80 font-mono',
+              'italic text-[11px] text-muted-foreground/80 font-mono',
             !item.isActive && 'line-through text-muted-foreground',
           )}
+          title={item.title || item.key}
         >
           {item.type === 'separator'
             ? '--- Dải phân cách ---'
@@ -137,18 +160,18 @@ export function MenuTreeNodeView({
         </span>
 
         {item.type === 'item' && item.path && (
-          <span className="text-[11px] text-muted-foreground/70 font-mono truncate hidden sm:inline max-w-[140px]">
+          <span className="text-[10px] text-muted-foreground/75 font-mono truncate hidden xl:inline max-w-[120px]">
             {item.path}
           </span>
         )}
       </div>
 
-      {/* Badges / Chips */}
-      <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+      {/* Badges / Chips + Quick Add Child */}
+      <div className="flex items-center gap-1 shrink-0 ml-auto">
         {item.type === 'item' && item.isCollapse && (
           <Badge
             variant="outline"
-            className="text-[10px] py-0 px-1 font-normal text-muted-foreground gap-1"
+            className="text-[9px] py-0 px-1 font-normal text-muted-foreground gap-0.5"
           >
             <Layers className="size-2.5" />
             Nhóm
@@ -158,7 +181,7 @@ export function MenuTreeNodeView({
         {item.type === 'item' && item.isExternal && (
           <Badge
             variant="outline"
-            className="text-[10px] py-0 px-1 font-normal text-muted-foreground gap-1"
+            className="text-[9px] py-0 px-1 font-normal text-muted-foreground gap-0.5"
           >
             <ExternalLink className="size-2.5" />
             Ngoài
@@ -168,7 +191,7 @@ export function MenuTreeNodeView({
         {(item.permission || (item as any).permission_code) && (
           <Badge
             variant="secondary"
-            className="text-[10px] py-0 px-1 font-mono font-normal text-muted-foreground hidden md:inline-flex"
+            className="text-[9px] py-0 px-1 font-mono font-normal text-muted-foreground hidden 2xl:inline-flex"
             title={`Quyền yêu cầu: ${item.permission || (item as any).permission_code}`}
           >
             {item.permission || (item as any).permission_code}
@@ -178,11 +201,25 @@ export function MenuTreeNodeView({
         {!item.isActive && (
           <Badge
             variant="secondary"
-            className="text-[10px] py-0 px-1 text-muted-foreground bg-muted font-normal"
+            className="text-[9px] py-0 px-1 text-muted-foreground bg-muted font-normal"
             title="Đang ẩn khỏi menu thanh bên"
           >
             Đã ẩn
           </Badge>
+        )}
+
+        {canAddChild && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAddChild?.(item.id);
+            }}
+            className="size-5 rounded flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+            title={`Thêm mục con trong "${item.title || item.key}"`}
+          >
+            <Plus className="size-3.5" />
+          </button>
         )}
       </div>
     </div>
@@ -195,6 +232,7 @@ interface SortableNodeProps {
   indentationWidth?: number;
   isSelected: boolean;
   onSelect: (item: AdminMenuItem) => void;
+  onAddChild?: (parentId: number) => void;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
   isDragging?: boolean;
@@ -207,6 +245,7 @@ export function SortableMenuTreeNode({
   indentationWidth = 24,
   isSelected,
   onSelect,
+  onAddChild,
   isCollapsed,
   onToggleCollapse,
   isDragging,
@@ -240,8 +279,10 @@ export function SortableMenuTreeNode({
         onToggleCollapse={onToggleCollapse}
         isSelected={isSelected}
         onSelect={onSelect}
+        onAddChild={onAddChild}
         dragHandleProps={{ ...attributes, ...listeners }}
         isDragging={isDragging || isNodeDragging}
+        dragDisabled={disabled}
       />
     </div>
   );

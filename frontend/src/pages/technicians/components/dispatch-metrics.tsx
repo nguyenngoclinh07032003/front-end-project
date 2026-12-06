@@ -83,20 +83,22 @@ export function DispatchMetrics({
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
       {/* 1. KTV trực ca */}
-      <Card className="border-border/60 shadow-2xs">
-        <CardContent className="p-3.5 flex items-center justify-between">
-          <div className="space-y-0.5">
-            <span className="text-xs font-medium text-muted-foreground">KTV Trực ca</span>
-            <div className="text-xl font-bold text-foreground">
+      <Card className="border-border/70 shadow-xs">
+        <CardContent className="p-4 flex items-center justify-between gap-2">
+          <div className="space-y-1 min-w-0">
+            <span className="text-xs font-medium text-muted-foreground">KTV trực ca</span>
+            <div className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
               {onDutyCount}{' '}
               <span className="text-xs font-normal text-muted-foreground">/ {totalTechs}</span>
             </div>
-            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
-              <CheckCircle className="size-3" />
-              {availableTechs} KTV đang rảnh ({busyTechsCount} đang bận, {onLeaveTechs} nghỉ phép)
+            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 truncate">
+              <CheckCircle className="size-3 shrink-0" />
+              <span className="truncate">
+                {availableTechs} rảnh · {busyTechsCount} bận · {onLeaveTechs} nghỉ
+              </span>
             </div>
           </div>
-          <div className="size-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
             <Users className="size-5" />
           </div>
         </CardContent>
@@ -104,36 +106,37 @@ export function DispatchMetrics({
 
       {/* 2. Đơn chờ điều phối */}
       <Card
-        className={`shadow-2xs transition-colors ${
-          unassignedCount > 0 ? 'border-amber-500/40 bg-amber-500/5' : 'border-border/60'
+        className={`shadow-xs transition-colors ${
+          unassignedCount > 0 ? 'border-amber-500/40 bg-amber-500/5' : 'border-border/70'
         }`}
       >
-        <CardContent className="p-3.5 flex items-center justify-between">
-          <div className="space-y-0.5">
+        <CardContent className="p-4 flex items-center justify-between gap-2">
+          <div className="space-y-1 min-w-0">
             <span className="text-xs font-medium text-muted-foreground">Chờ điều phối</span>
             <div
-              className={`text-xl font-bold ${
+              className={`text-2xl font-bold tracking-tight tabular-nums ${
                 unassignedCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground'
               }`}
             >
-              {unassignedCount} <span className="text-xs font-normal text-muted-foreground">đơn</span>
+              {unassignedCount}{' '}
+              <span className="text-xs font-normal text-muted-foreground">đơn</span>
             </div>
             <div className="text-[11px] text-muted-foreground flex items-center gap-1">
               {unassignedCount > 0 ? (
                 <>
-                  <AlertCircle className="size-3 text-amber-500" />
-                  Cần phân công ngay
+                  <AlertCircle className="size-3 shrink-0 text-amber-500" />
+                  <span className="truncate">Cần phân công ngay</span>
                 </>
               ) : (
                 <>
-                  <CheckCircle className="size-3 text-emerald-500" />
-                  Đã phân công hết
+                  <CheckCircle className="size-3 shrink-0 text-emerald-500" />
+                  <span className="truncate">Đã phân công hết</span>
                 </>
               )}
             </div>
           </div>
           <div
-            className={`size-10 rounded-lg flex items-center justify-center shrink-0 ${
+            className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${
               unassignedCount > 0
                 ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
                 : 'bg-muted text-muted-foreground'
@@ -145,43 +148,52 @@ export function DispatchMetrics({
       </Card>
 
       {/* 3. Tỷ lệ lấp đầy ca */}
-      <Card className="border-border/60 shadow-2xs">
-        <CardContent className="p-3.5 flex items-center justify-between">
-          <div className="space-y-0.5">
+      <Card className="border-border/70 shadow-xs">
+        <CardContent className="p-4 flex items-center justify-between gap-2">
+          <div className="space-y-1 min-w-0 flex-1">
             <span className="text-xs font-medium text-muted-foreground">Tải công việc</span>
-            <div className="text-xl font-bold text-foreground">
+            <div className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
               {utilizationPercent}%{' '}
               <span className="text-xs font-normal text-muted-foreground">
                 ({totalAssignedJobs}/{totalCapacity})
               </span>
             </div>
-            <div className="text-[11px] text-muted-foreground">
-              Định mức: Tối đa 4 đơn/KTV/ngày
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  utilizationPercent >= 90
+                    ? 'bg-destructive'
+                    : utilizationPercent >= 70
+                      ? 'bg-amber-500'
+                      : 'bg-sky-500'
+                }`}
+                style={{ width: `${Math.min(100, utilizationPercent)}%` }}
+              />
             </div>
           </div>
-          <div className="size-10 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+          <div className="size-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
             <Gauge className="size-5" />
           </div>
         </CardContent>
       </Card>
 
       {/* 4. Trạng thái xác nhận */}
-      <Card className="border-border/60 shadow-2xs">
-        <CardContent className="p-3.5 flex items-center justify-between">
-          <div className="space-y-0.5">
-            <span className="text-xs font-medium text-muted-foreground">KTV Xác nhận</span>
-            <div className="text-xl font-bold text-foreground">
+      <Card className="border-border/70 shadow-xs">
+        <CardContent className="p-4 flex items-center justify-between gap-2">
+          <div className="space-y-1 min-w-0">
+            <span className="text-xs font-medium text-muted-foreground">KTV xác nhận</span>
+            <div className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
               {confirmedNotifications}{' '}
               <span className="text-xs font-normal text-muted-foreground">
                 / {assignedAppointments.length} đơn
               </span>
             </div>
-            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-              <BellRing className="size-3" />
-              Thông báo phân công tức thời
+            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 truncate">
+              <BellRing className="size-3 shrink-0" />
+              <span className="truncate">Thông báo phân công tức thời</span>
             </div>
           </div>
-          <div className="size-10 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+          <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <CalendarCheck className="size-5" />
           </div>
         </CardContent>

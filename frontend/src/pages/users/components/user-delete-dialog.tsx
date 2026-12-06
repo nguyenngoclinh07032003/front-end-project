@@ -57,12 +57,12 @@ export function UserDeleteDialog({
   const handleDelete = async () => {
     if (!user) return;
     if (isSelf) {
-      toast.error('You cannot delete your own account.');
+      toast.error('Bạn không thể tự xóa tài khoản của chính mình.');
       return;
     }
 
     if (confirmUsername.trim() !== user.username) {
-      toast.error('Confirmation username does not match');
+      toast.error('Tên đăng nhập xác nhận không khớp.');
       return;
     }
 
@@ -71,13 +71,13 @@ export function UserDeleteDialog({
 
     try {
       await deleteMutation.mutateAsync(user.id);
-      toast.success(`Account ${user.username} deleted permanently!`);
+      toast.success(`Đã xóa vĩnh viễn tài khoản ${user.username}!`);
       onSuccess?.();
       handleClose(false);
     } catch (e) {
       const error = parseApiError(
         e,
-        'Account has related operational records and cannot be deleted.',
+        'Tài khoản đã phát sinh dữ liệu vận hành liên quan nên không thể xóa.',
       );
 
       if (error.code === 'USER_HAS_DATA' || error.status === 422) {
@@ -98,12 +98,12 @@ export function UserDeleteDialog({
         dto: { isActive: false },
       });
       toast.success(
-        `Account ${user.username} deactivated successfully. All active sessions have been revoked.`,
+        `Đã khóa tài khoản ${user.username} thành công. Toàn bộ phiên đăng nhập đang hoạt động đã được thu hồi.`,
       );
       onSuccess?.();
       handleClose(false);
     } catch (e) {
-      toast.error(parseApiError(e, 'Failed to deactivate account.').message);
+      toast.error(parseApiError(e, 'Không thể khóa tài khoản.').message);
     }
   };
 
@@ -117,10 +117,10 @@ export function UserDeleteDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <Trash2 className="size-5" />
-            Delete Employee Account
+            Xóa tài khoản nhân viên
           </DialogTitle>
           <DialogDescription>
-            Permanent account deletion for{' '}
+            Xóa vĩnh viễn tài khoản của{' '}
             <strong className="text-foreground">{user.fullName}</strong> ({user.username}).
           </DialogDescription>
         </DialogHeader>
@@ -131,21 +131,21 @@ export function UserDeleteDialog({
             <div className="p-4 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-950 dark:text-amber-200 text-xs flex flex-col gap-3">
               <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300 text-sm">
                 <AlertTriangle className="size-5 shrink-0 text-amber-600" />
-                Cannot Delete: Associated Operational Records Exist
+                Không thể xóa: Tài khoản đã có dữ liệu vận hành
               </div>
               <p className="leading-relaxed">
                 {hasDataError}
               </p>
               <p className="text-muted-foreground leading-relaxed">
-                This employee has existing operational records in the system (timecards, orders, approvals, or data created). Permanently deleting this account would compromise data integrity and audit trails.
+                Nhân viên này đã phát sinh dữ liệu trong hệ thống (chấm công, đơn dịch vụ, phê duyệt hoặc hồ sơ liên quan). Việc xóa vĩnh viễn sẽ làm mất tính toàn vẹn dữ liệu và lịch sử kiểm toán.
               </p>
-              <div className="p-3 rounded-lg bg-background/80 border border-border flex items-center justify-between gap-3">
+              <div className="p-3 rounded-lg bg-background/80 border border-border flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-col">
                   <span className="font-semibold text-foreground">
-                    Recommended Solution:
+                    Giải pháp khuyến nghị:
                   </span>
                   <span className="text-[11px] text-muted-foreground">
-                    Disable login access to block access while preserving historical data.
+                    Khóa quyền đăng nhập để chặn truy cập mà vẫn giữ nguyên lịch sử dữ liệu.
                   </span>
                 </div>
                 <Button
@@ -157,7 +157,7 @@ export function UserDeleteDialog({
                 >
                   {isDeactivating && <Loader2 className="size-3.5 animate-spin" />}
                   <PowerOff className="size-3.5" />
-                  Deactivate Account Now
+                  Khóa tài khoản ngay
                 </Button>
               </div>
             </div>
@@ -167,17 +167,17 @@ export function UserDeleteDialog({
               <div className="p-3.5 rounded-xl bg-muted/40 border border-border text-xs text-muted-foreground flex flex-col gap-2">
                 <div className="flex items-center gap-2 font-medium text-foreground">
                   <AlertCircle className="size-4 text-amber-500 shrink-0" />
-                  Administrative Guidance:
+                  Lưu ý quản trị:
                 </div>
                 <p className="leading-relaxed">
-                  The system only allows deleting accounts that have <strong>never produced any operational data</strong> (test or mistyped accounts). If the employee has activity history, please use <strong>Deactivate Account</strong> to preserve audit integrity.
+                  Hệ thống chỉ cho phép xóa vĩnh viễn tài khoản <strong>chưa từng phát sinh dữ liệu vận hành</strong> (tài khoản thử nghiệm hoặc tạo nhầm). Nếu nhân viên đã có lịch sử hoạt động, vui lòng dùng chức năng <strong>Khóa tài khoản</strong> để bảo toàn lịch sử đối soát.
                 </p>
               </div>
 
               {/* Confirmation Input */}
               <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-destructive/10 border border-destructive/20 text-xs">
                 <span className="text-destructive font-semibold">
-                  To confirm permanent deletion, please enter the exact username:
+                  Để xác nhận xóa vĩnh viễn, vui lòng nhập chính xác tên đăng nhập:
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="font-mono font-bold text-sm bg-background px-2 py-1 rounded border select-all text-foreground">
@@ -187,7 +187,7 @@ export function UserDeleteDialog({
                 <Input
                   value={confirmUsername}
                   onChange={(e) => setConfirmUsername(e.target.value)}
-                  placeholder={`Type "${user.username}" to confirm`}
+                  placeholder={`Nhập "${user.username}" để xác nhận`}
                   className="font-mono text-xs h-9 bg-background"
                   disabled={isDeleting}
                   autoFocus
@@ -209,7 +209,7 @@ export function UserDeleteDialog({
             onClick={() => handleClose(false)}
             disabled={isDeleting || isDeactivating}
           >
-            {hasDataError ? 'Close' : 'Cancel'}
+            {hasDataError ? 'Đóng' : 'Hủy'}
           </Button>
           {!hasDataError && (
             <Button
@@ -219,7 +219,7 @@ export function UserDeleteDialog({
               className="gap-1.5"
             >
               {isDeleting && <Loader2 className="size-4 animate-spin" />}
-              Delete Permanently
+              Xóa vĩnh viễn
             </Button>
           )}
         </DialogFooter>

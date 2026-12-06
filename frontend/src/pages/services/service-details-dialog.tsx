@@ -1,16 +1,22 @@
 import { useRef, useState } from 'react';
 import {
+  AlertCircle,
   Ban,
+  Banknote,
+  CalendarCheck2,
   Camera,
   Check,
   ChevronDown,
   ChevronUp,
+  FileText,
   Image as ImageIcon,
   ListChecks,
   Pencil,
+  ShieldCheck,
   Star,
   Trash2,
   Upload,
+  Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
@@ -172,25 +178,47 @@ export function ServiceDetailsDialog({
           if (!open) onClose();
         }}
       >
-        <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle>Chi tiết dịch vụ</SheetTitle>
-            <SheetDescription>
-              Xem thông tin chi tiết và thư viện ảnh của dịch vụ.
-            </SheetDescription>
+        <SheetContent
+          side="right"
+          className="flex w-full flex-col overflow-hidden p-0 sm:max-w-2xl"
+        >
+          <SheetHeader className="shrink-0 border-b border-border/70 px-6 pt-5 pb-4">
+            <div className="flex items-start gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Wrench className="size-5" />
+              </div>
+              <div className="min-w-0">
+                <SheetTitle className="text-base font-semibold text-foreground">
+                  Chi tiết dịch vụ
+                </SheetTitle>
+                <SheetDescription className="mt-0.5 text-xs text-muted-foreground">
+                  Thông tin đơn giá, bảo hành, thư viện ảnh và quy trình thực hiện chuẩn.
+                </SheetDescription>
+              </div>
+            </div>
           </SheetHeader>
-          <SheetBody className="py-4">
+          <SheetBody className="flex-1 overflow-y-auto px-6 py-5">
 
           {detail.isPending ? (
-            <p role="status" className="py-6 text-sm text-muted-foreground">
-              Đang tải thông tin…
-            </p>
+            <div className="space-y-4">
+              <Skeleton className="h-24 w-full rounded-xl" />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <Skeleton className="h-18 rounded-xl" />
+                <Skeleton className="h-18 rounded-xl" />
+                <Skeleton className="h-18 rounded-xl" />
+                <Skeleton className="h-18 rounded-xl" />
+              </div>
+              <Skeleton className="h-20 w-full rounded-xl" />
+              <Skeleton className="h-36 w-full rounded-xl" />
+            </div>
           ) : detail.error ? (
-            <div className="space-y-3">
-              <p role="alert" className="text-sm text-destructive">
-                {parseApiError(detail.error).message}
-              </p>
+            <div className="flex flex-col items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/10 p-4">
+              <div className="flex items-center gap-2 text-sm text-destructive">
+                <AlertCircle className="size-4 shrink-0" />
+                <p role="alert">{parseApiError(detail.error).message}</p>
+              </div>
               <Button
+                size="sm"
                 variant="outline"
                 disabled={detail.isFetching}
                 onClick={() => void detail.refetch()}
@@ -200,97 +228,125 @@ export function ServiceDetailsDialog({
             </div>
           ) : (
             item && (
-              <div className="space-y-6">
-                {/* Thông tin cơ bản */}
-                <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-                  <div>
-                    <dt className="text-muted-foreground">Mã dịch vụ</dt>
-                    <dd className="mt-1 font-mono">{item.service_id}</dd>
+              <div className="space-y-5">
+                {/* Hero Summary Card */}
+                <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
+                          #{item.service_id}
+                        </span>
+                        <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                          {item.category?.category_name ?? 'Chưa phân loại'}
+                        </span>
+                        {item.category?.is_active === false && (
+                          <span className="text-[11px] font-medium text-destructive">
+                            (Loại đã ngừng)
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="break-words text-base font-semibold text-foreground">
+                        {item.service_name}
+                      </h3>
+                    </div>
+                    <Badge
+                      variant={item.is_active ? 'success' : 'secondary'}
+                      appearance="light"
+                      className="shrink-0"
+                    >
+                      {item.is_active ? 'Đang cung cấp' : 'Ngừng cung cấp'}
+                    </Badge>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Loại dịch vụ</dt>
-                    <dd className="mt-1 break-words font-medium">
-                      {item.category?.category_name ?? 'Không xác định'}
-                      {item.category?.is_active === false && (
-                        <span className="ms-2 text-xs text-destructive">
-                          (Đã ngừng cung cấp)
+
+                  {item.category?.is_active === false && (
+                    <div className="flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+                      <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                      <span>
+                        Loại dịch vụ đã ngừng cung cấp nên dịch vụ này hiện đang ẩn khỏi danh mục công khai.
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4 KPI Metrics */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="rounded-xl border border-border/70 bg-card p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <Banknote className="size-3.5 text-primary" />
+                      <span>Giá cơ bản</span>
+                    </div>
+                    <p className="mt-1.5 font-mono text-sm font-bold text-primary">
+                      {currency.format(Number(item.base_price))}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-border/70 bg-card p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>Bảo hành</span>
+                    </div>
+                    <p className="mt-1.5 text-sm font-semibold">
+                      {item.warranty_days ? (
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          {item.warranty_days} ngày
+                        </span>
+                      ) : (
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Không bảo hành
                         </span>
                       )}
-                    </dd>
+                    </p>
                   </div>
-                  <div className="sm:col-span-2">
-                    <dt className="text-muted-foreground">Tên dịch vụ</dt>
-                    <dd className="mt-1 break-words text-base font-semibold">
-                      {item.service_name}
-                    </dd>
+
+                  <div className="rounded-xl border border-border/70 bg-card p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <CalendarCheck2 className="size-3.5 text-sky-600 dark:text-sky-400" />
+                      <span>Lượt đặt</span>
+                    </div>
+                    <p className="mt-1.5 font-mono text-sm font-semibold text-foreground">
+                      {item.booking_count}{' '}
+                      <span className="font-sans text-xs font-normal text-muted-foreground">
+                        lượt
+                      </span>
+                    </p>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Giá cơ bản</dt>
-                    <dd className="mt-1 font-medium text-primary">
-                      {currency.format(Number(item.base_price))}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Bảo hành</dt>
-                    <dd className="mt-1 font-medium">
-                      {item.warranty_days ? (
-                        <span className="text-emerald-600 font-semibold">{item.warranty_days} ngày</span>
-                      ) : (
-                        <span className="text-muted-foreground">Không bảo hành</span>
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Trạng thái</dt>
-                    <dd className="mt-1">
-                      <Badge
-                        variant={item.is_active ? 'success' : 'secondary'}
-                        appearance="light"
-                      >
-                        {item.is_active ? 'Đang cung cấp' : 'Ngừng cung cấp'}
-                      </Badge>
-                      {item.category?.is_active === false && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Loại dịch vụ đã ngừng cung cấp. Dịch vụ đang ẩn khỏi
-                          danh mục công khai.
-                        </p>
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Lượt đặt dịch vụ</dt>
-                    <dd className="mt-1 font-medium">
-                      {item.booking_count} lượt đặt
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Đánh giá</dt>
-                    <dd className="mt-1 flex items-center gap-1 font-medium">
-                      {item.rating.count === 0 ||
-                      item.rating.average === null ? (
-                        <span className="text-muted-foreground">
-                          Chưa có đánh giá
+
+                  <div className="rounded-xl border border-border/70 bg-card p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <Star className="size-3.5 text-amber-500" />
+                      <span>Đánh giá</span>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-1 text-sm font-semibold">
+                      {item.rating.count === 0 || item.rating.average === null ? (
+                        <span className="text-xs font-normal text-muted-foreground">
+                          Chưa có
                         </span>
                       ) : (
                         <>
-                          <span className="text-amber-500 font-semibold">
+                          <span className="font-mono text-amber-600 dark:text-amber-400">
                             {item.rating.average}
                           </span>
-                          <Star className="size-4 fill-amber-400 text-amber-400" />
-                          <span className="text-xs text-muted-foreground">
-                            ({item.rating.count} đánh giá)
+                          <Star className="size-3.5 fill-amber-400 text-amber-400" />
+                          <span className="text-[11px] font-normal text-muted-foreground">
+                            ({item.rating.count})
                           </span>
                         </>
                       )}
-                    </dd>
+                    </div>
                   </div>
-                  <div className="sm:col-span-2">
-                    <dt className="text-muted-foreground">Mô tả</dt>
-                    <dd className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">
-                      {item.description || 'Chưa có mô tả'}
-                    </dd>
+                </div>
+
+                {/* Mô tả */}
+                <div className="rounded-xl border border-border/70 bg-muted/15 p-3.5 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <FileText className="size-3.5 text-muted-foreground" />
+                    <span>Mô tả chi tiết</span>
                   </div>
-                </dl>
+                  <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">
+                    {item.description || 'Chưa có mô tả cho dịch vụ này.'}
+                  </p>
+                </div>
 
                 {/* Thư viện ảnh (Gallery) */}
                 <div className="space-y-3 border-t pt-4">
@@ -483,7 +539,7 @@ export function ServiceDetailsDialog({
                               {step.is_required ? (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] bg-rose-500/10 text-rose-600 border-rose-500/25"
+                                  className="text-[10px] bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25"
                                 >
                                   Bắt buộc
                                 </Badge>
@@ -498,7 +554,7 @@ export function ServiceDetailsDialog({
                               {step.require_photo && (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] bg-sky-500/10 text-sky-600 border-sky-500/25 flex items-center gap-1"
+                                  className="text-[10px] bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25 flex items-center gap-1"
                                 >
                                   <Camera className="size-2.5" /> Chụp ảnh
                                 </Badge>
@@ -555,33 +611,45 @@ export function ServiceDetailsDialog({
           )}
 
           </SheetBody>
-          <SheetFooter className="mt-auto border-t border-border p-6 pt-3 flex flex-wrap gap-2 justify-start sm:justify-start">
-            {item && canManageServices && onEdit && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5 text-xs h-8"
-                onClick={() => {
-                  onClose();
-                  onEdit();
-                }}
-              >
-                <Pencil className="size-3.5" /> Sửa dịch vụ
-              </Button>
-            )}
-            {item && canManageServices && onToggleStatus && (
-              <Button
-                variant={item.is_active ? 'outline' : 'primary'}
-                size="sm"
-                className={`gap-1.5 text-xs h-8 ${item.is_active ? 'text-destructive hover:bg-destructive/10 border-destructive/30' : ''}`}
-                onClick={() => {
-                  onClose();
-                  onToggleStatus();
-                }}
-              >
-                <Ban className="size-3.5" /> {item.is_active ? 'Ngừng cung cấp' : 'Cung cấp lại'}
-              </Button>
-            )}
+          <SheetFooter className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-muted/20 px-6 py-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {item && canManageServices && onEdit && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 text-xs h-8 bg-background"
+                  onClick={() => {
+                    onClose();
+                    onEdit();
+                  }}
+                >
+                  <Pencil className="size-3.5" /> Sửa dịch vụ
+                </Button>
+              )}
+              {item && canManageServices && onToggleStatus && (
+                <Button
+                  variant={item.is_active ? 'outline' : 'primary'}
+                  size="sm"
+                  className={`gap-1.5 text-xs h-8 ${item.is_active ? 'bg-background text-destructive hover:bg-destructive/10 border-destructive/30' : ''}`}
+                  onClick={() => {
+                    onClose();
+                    onToggleStatus();
+                  }}
+                >
+                  <Ban className="size-3.5" />{' '}
+                  {item.is_active ? 'Ngừng cung cấp' : 'Cung cấp lại'}
+                </Button>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs bg-background"
+              onClick={onClose}
+            >
+              Đóng
+            </Button>
           </SheetFooter>
         </SheetContent>
       </Sheet>

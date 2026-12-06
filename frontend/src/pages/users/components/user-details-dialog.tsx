@@ -1,11 +1,13 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useActiveCategoriesQuery } from '@/pages/services/api/services.queries';
 import { CategoryIcon } from '@/pages/services/category-icon';
 import {
   Briefcase,
   Building2,
   Calendar,
+  Check,
   Clock,
+  Copy,
   CreditCard,
   Edit3,
   KeyRound,
@@ -20,6 +22,7 @@ import {
   User,
   Wrench,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { mediaUrl } from '@/lib/media';
 import { Badge } from '@/components/ui/badge';
@@ -33,6 +36,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useTechnicianSpecialties, useUserDetail } from '../api';
 import { formatRoleName, UserListItem } from '../types';
 import { isTechnicianRoleName } from './user-create-dialog';
@@ -150,216 +154,226 @@ export function UserDetailsDialog({
     [backendSpecialties, activeCategories],
   );
 
+  const [copiedField, setCopiedField] = useState<'email' | 'phone' | 'bank' | null>(null);
+
+  const handleCopy = (field: 'email' | 'phone' | 'bank', value: string) => {
+    void navigator.clipboard.writeText(value);
+    setCopiedField(field);
+    toast.success(
+      field === 'email'
+        ? 'Đã sao chép email'
+        : field === 'phone'
+          ? 'Đã sao chép số điện thoại'
+          : 'Đã sao chép số tài khoản',
+    );
+    setTimeout(() => setCopiedField(null), 1800);
+  };
+
   if (!user || !activeUser) return null;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-xl h-full flex flex-col p-0"
+        className="w-full sm:max-w-xl h-full flex flex-col p-0 overflow-hidden"
       >
-        <SheetHeader className="p-6 pb-2">
-          <div className="flex items-center gap-3">
-            {profile?.avatarUrl ? (
-              <img
-                src={mediaUrl(profile.avatarUrl) || profile.avatarUrl}
-                alt={activeUser.fullName}
-                className="size-11 rounded-full object-cover border border-border shrink-0"
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = 'none';
-                }}
-              />
-            ) : (
-              <div className="size-11 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-base uppercase shrink-0">
-                {activeUser.fullName.charAt(0) || activeUser.username.charAt(0)}
-              </div>
-            )}
-            <div className="flex flex-col text-start">
-              <SheetTitle className="text-base font-bold text-foreground flex items-center gap-2">
-                {activeUser.fullName}
-                {isSelf && (
-                  <Badge variant="secondary" size="xs">
-                    Bạn
-                  </Badge>
-                )}
-              </SheetTitle>
-              <SheetDescription className="text-xs font-mono text-muted-foreground">
-                @{activeUser.username}{' '}
-                {activeUser.employeeCode ? `• ${activeUser.employeeCode}` : ''}
-              </SheetDescription>
-            </div>
-          </div>
-        </SheetHeader>
-
-        <SheetBody className="space-y-4 px-6 py-2 overflow-y-auto text-xs">
-          {isLoadingDetail ? (
-            <div className="flex flex-col items-center justify-center py-10 gap-2 text-muted-foreground">
-              <Loader2 className="size-6 animate-spin text-primary" />
-              <p className="text-xs">Đang tải hồ sơ nhân viên...</p>
-            </div>
-          ) : (
-            <>
-              {/* Status Overview Card */}
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-muted/30 border border-border">
-                <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-                  Trạng thái tài khoản
-                </span>
-                <div>
+        <SheetHeader className="px-6 pt-5 pb-4 border-b border-border/70 shrink-0">
+          <div className="flex items-start justify-between gap-3 pr-6">
+            <div className="flex items-center gap-3.5 min-w-0">
+              {profile?.avatarUrl ? (
+                <img
+                  src={mediaUrl(profile.avatarUrl) || profile.avatarUrl}
+                  alt={activeUser.fullName}
+                  className="size-12 rounded-full object-cover border border-border shrink-0"
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = 'none';
+                  }}
+                />
+              ) : (
+                <div className="size-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-base uppercase shrink-0">
+                  {activeUser.fullName.charAt(0) || activeUser.username.charAt(0)}
+                </div>
+              )}
+              <div className="flex flex-col text-start min-w-0">
+                <SheetTitle className="text-base font-semibold text-foreground flex items-center gap-2 flex-wrap">
+                  <span className="truncate">{activeUser.fullName}</span>
+                  {isSelf && (
+                    <Badge variant="secondary" size="xs">
+                      Bạn
+                    </Badge>
+                  )}
+                </SheetTitle>
+                <SheetDescription className="text-xs font-mono text-muted-foreground mt-0.5 truncate">
+                  @{activeUser.username}
+                  {activeUser.employeeCode ? ` · ${activeUser.employeeCode}` : ''}
+                </SheetDescription>
+                <div className="mt-1.5">
                   {activeUser.isActive ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                       <span className="size-1.5 rounded-full bg-emerald-500" />
                       Đang hoạt động
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-destructive/10 text-destructive border border-destructive/20">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-destructive/10 text-destructive border border-destructive/20">
                       <span className="size-1.5 rounded-full bg-destructive" />
-                      Đã khoá / Vô hiệu
+                      Đã khóa tài khoản
                     </span>
                   )}
                 </div>
               </div>
+            </div>
+          </div>
+        </SheetHeader>
 
+        <SheetBody className="flex-1 space-y-4 px-6 py-5 overflow-y-auto text-xs">
+          {isLoadingDetail ? (
+            <div className="space-y-4">
+              <Skeleton className="h-44 w-full rounded-xl" />
+              <Skeleton className="h-44 w-full rounded-xl" />
+              <Skeleton className="h-24 w-full rounded-xl" />
+            </div>
+          ) : (
+            <>
               {/* Thông tin công việc */}
-              <div className="flex flex-col divide-y divide-border border border-border rounded-xl bg-card overflow-hidden">
-                <div className="flex items-center justify-between p-3">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Mail className="size-3.5" /> Email
-                  </span>
-                  <span className="font-medium text-foreground">
-                    {activeUser.email}
+              <div className="rounded-xl border border-border/80 bg-card overflow-hidden">
+                <div className="px-4 py-2.5 bg-muted/30 border-b border-border/60 flex items-center gap-1.5">
+                  <Briefcase className="size-3.5 text-primary" />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
+                    Thông tin công việc &amp; Tài khoản
                   </span>
                 </div>
-
-                <div className="flex items-center justify-between p-3">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Building2 className="size-3.5" /> Phòng ban
-                  </span>
-                  <span className="font-medium text-foreground">
-                    {activeUser.department || (
-                      <span className="text-muted-foreground/60 italic">
-                        Chưa phân
+                <div className="flex flex-col divide-y divide-border/60">
+                  <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                    <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                      <Mail className="size-3.5" /> Email
+                    </span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-medium text-foreground truncate">
+                        {activeUser.email}
                       </span>
-                    )}
-                  </span>
-                </div>
+                      {activeUser.email && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy('email', activeUser.email)}
+                          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 cursor-pointer"
+                          title="Sao chép email"
+                        >
+                          {copiedField === 'email' ? (
+                            <Check className="size-3 text-emerald-500" />
+                          ) : (
+                            <Copy className="size-3" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
 
-                {/* Position / Chức vụ */}
-                <div className="flex items-center justify-between p-3">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Briefcase className="size-3.5" /> Chức vụ
-                  </span>
-                  <span className="font-medium text-foreground">
-                    {detailedUser?.position?.name ||
-                      activeUser.position?.name || (
-                        <span className="text-muted-foreground/60 italic">
+                  <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                    <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                      <Building2 className="size-3.5" /> Phòng ban
+                    </span>
+                    <span className="font-medium text-foreground">
+                      {activeUser.department || (
+                        <span className="text-muted-foreground/60 italic font-normal">
                           Chưa phân
                         </span>
                       )}
-                    {(detailedUser?.position?.defaultSalary ||
-                      activeUser.position?.defaultSalary) && (
-                      <span className="ml-2 text-[11px] text-muted-foreground font-mono">
-                        (
-                        {formatSalaryVND(
-                          detailedUser?.position?.defaultSalary ||
-                            activeUser.position?.defaultSalary,
-                        )}
-                        )
-                      </span>
-                    )}
-                  </span>
-                </div>
-
-                {/* Chuyên môn Kỹ thuật viên (Specialties) */}
-                <div className="flex items-start justify-between p-3 gap-2">
-                  <span className="flex items-center gap-2 text-muted-foreground shrink-0 pt-0.5">
-                    <Wrench className="size-3.5" /> Chuyên môn Kỹ thuật viên
-                    (Specialties)
-                  </span>
-                  <div className="flex flex-wrap gap-1 justify-end max-w-[280px]">
-                    {isLoadingSpecialties ? (
-                      <div className="flex items-center gap-1.5 text-muted-foreground py-0.5">
-                        <Loader2 className="size-3 animate-spin text-primary" />
-                        <span className="text-[11px]">Đang tải...</span>
-                      </div>
-                    ) : specialtiesError ? (
-                      <span role="alert" className="text-xs text-destructive">
-                        Không tải được chuyên môn
-                      </span>
-                    ) : specialtyItems.length > 0 ? (
-                      specialtyItems.map((item) => (
-                        <Badge
-                          key={item.id}
-                          variant="secondary"
-                          size="xs"
-                          className="bg-primary/10 text-primary hover:bg-primary/15 border-primary/20 font-medium inline-flex items-center gap-1"
-                        >
-                          {item.cat && (
-                            <CategoryIcon
-                              name={item.cat.icon || item.cat.type_icon}
-                              color={item.cat.color_icon}
-                              className="inline-flex size-3.5 shrink-0 items-center justify-center rounded"
-                              iconClassName="size-2"
-                            />
-                          )}
-                          <span>{item.name}</span>
-                        </Badge>
-                      ))
-                    ) : (
-                      <span className="text-muted-foreground/60 italic">
-                        {isTechnician ? 'Chưa thiết lập chuyên môn' : '—'}
-                      </span>
-                    )}
+                    </span>
                   </div>
-                </div>
 
-                <div className="flex items-center justify-between p-3">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Calendar className="size-3.5" /> Ngày vào làm
-                  </span>
-                  <span className="font-mono text-foreground">
-                    {formatDate(activeUser.hireDate)}
-                  </span>
-                </div>
+                  {/* Position / Chức vụ */}
+                  <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                    <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                      <Briefcase className="size-3.5" /> Chức vụ
+                    </span>
+                    <span className="font-medium text-foreground text-right">
+                      {detailedUser?.position?.name ||
+                        activeUser.position?.name || (
+                          <span className="text-muted-foreground/60 italic font-normal">
+                            Chưa phân
+                          </span>
+                        )}
+                      {(detailedUser?.position?.defaultSalary ||
+                        activeUser.position?.defaultSalary) && (
+                        <span className="ml-2 text-[11px] text-muted-foreground font-mono">
+                          (
+                          {formatSalaryVND(
+                            detailedUser?.position?.defaultSalary ||
+                              activeUser.position?.defaultSalary,
+                          )}
+                          )
+                        </span>
+                      )}
+                    </span>
+                  </div>
 
-                <div className="flex items-center justify-between p-3">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Clock className="size-3.5" /> Đăng nhập gần nhất
-                  </span>
-                  <span className="font-mono text-foreground">
-                    {formatDateTime(activeUser.lastLoginAt)}
-                  </span>
-                </div>
+                  <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                    <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                      <Calendar className="size-3.5" /> Ngày vào làm
+                    </span>
+                    <span className="font-mono text-foreground">
+                      {formatDate(activeUser.hireDate)}
+                    </span>
+                  </div>
 
-                <div className="flex items-center justify-between p-3">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <User className="size-3.5" /> Ngày tạo
-                  </span>
-                  <span className="font-mono text-foreground">
-                    {formatDateTime(activeUser.createdAt)}
-                  </span>
+                  <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                    <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                      <Clock className="size-3.5" /> Đăng nhập gần nhất
+                    </span>
+                    <span className="font-mono text-foreground">
+                      {formatDateTime(activeUser.lastLoginAt)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                    <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                      <User className="size-3.5" /> Ngày tạo tài khoản
+                    </span>
+                    <span className="font-mono text-foreground">
+                      {formatDateTime(activeUser.createdAt)}
+                    </span>
+                  </div>
                 </div>
               </div>
 
               {/* Thông tin cá nhân & Ngân hàng - Conditionally rendered only if 'profile' in detailedUser */}
               {hasProfilePermission && (
-                <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-card border border-border">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                    <CreditCard className="size-4 text-primary" />
-                    Hồ sơ cá nhân & Ngân hàng
-                  </span>
+                <div className="rounded-xl border border-border/80 bg-card overflow-hidden">
+                  <div className="px-4 py-2.5 bg-muted/30 border-b border-border/60 flex items-center gap-1.5">
+                    <CreditCard className="size-3.5 text-primary" />
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
+                      Hồ sơ cá nhân &amp; Ngân hàng
+                    </span>
+                  </div>
 
-                  <div className="flex flex-col divide-y divide-border border border-border rounded-lg bg-muted/10 overflow-hidden mt-1">
-                    <div className="flex items-center justify-between p-2.5">
-                      <span className="flex items-center gap-2 text-muted-foreground">
+                  <div className="flex flex-col divide-y divide-border/60">
+                    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                      <span className="flex items-center gap-2 text-muted-foreground shrink-0">
                         <Phone className="size-3.5" /> Số điện thoại
                       </span>
-                      <span className="font-mono text-foreground">
-                        {profile?.phone || '—'}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-foreground">
+                          {profile?.phone || '—'}
+                        </span>
+                        {profile?.phone && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopy('phone', profile.phone!)}
+                            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                            title="Sao chép số điện thoại"
+                          >
+                            {copiedField === 'phone' ? (
+                              <Check className="size-3 text-emerald-500" />
+                            ) : (
+                              <Copy className="size-3" />
+                            )}
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex items-center justify-between p-2.5">
-                      <span className="flex items-center gap-2 text-muted-foreground">
+                    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                      <span className="flex items-center gap-2 text-muted-foreground shrink-0">
                         <CreditCard className="size-3.5" /> CCCD / CMND
                       </span>
                       <span className="font-mono text-foreground">
@@ -367,8 +381,8 @@ export function UserDetailsDialog({
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between p-2.5">
-                      <span className="flex items-center gap-2 text-muted-foreground">
+                    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                      <span className="flex items-center gap-2 text-muted-foreground shrink-0">
                         <Calendar className="size-3.5" /> Ngày sinh
                       </span>
                       <span className="font-mono text-foreground">
@@ -376,26 +390,42 @@ export function UserDetailsDialog({
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between p-2.5">
-                      <span className="flex items-center gap-2 text-muted-foreground">
+                    <div className="flex items-start justify-between gap-3 px-4 py-2.5">
+                      <span className="flex items-center gap-2 text-muted-foreground shrink-0">
                         <MapPin className="size-3.5" /> Địa chỉ
                       </span>
-                      <span className="text-foreground text-right max-w-xs truncate">
+                      <span className="text-foreground text-right max-w-xs break-words">
                         {profile?.address || '—'}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between p-2.5">
-                      <span className="flex items-center gap-2 text-muted-foreground">
-                        <Landmark className="size-3.5" /> Số tài khoản ngân hàng
+                    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                      <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+                        <Landmark className="size-3.5" /> Số tài khoản
                       </span>
-                      <span className="font-mono font-medium text-foreground">
-                        {profile?.bankAccount || '—'}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-medium text-foreground">
+                          {profile?.bankAccount || '—'}
+                        </span>
+                        {profile?.bankAccount && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopy('bank', profile.bankAccount!)}
+                            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                            title="Sao chép số tài khoản"
+                          >
+                            {copiedField === 'bank' ? (
+                              <Check className="size-3 text-emerald-500" />
+                            ) : (
+                              <Copy className="size-3" />
+                            )}
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex items-center justify-between p-2.5">
-                      <span className="flex items-center gap-2 text-muted-foreground">
+                    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                      <span className="flex items-center gap-2 text-muted-foreground shrink-0">
                         <Building2 className="size-3.5" /> Ngân hàng
                       </span>
                       <span className="text-foreground font-medium">
@@ -530,60 +560,75 @@ export function UserDetailsDialog({
           )}
         </SheetBody>
 
-        <SheetFooter className="p-6 pt-3 flex flex-wrap gap-2 justify-start sm:justify-start border-t border-border mt-auto">
-          {canUpdate && onEdit && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                onOpenChange(false);
-                onEdit();
-              }}
-              className="gap-1.5 text-xs h-8"
-            >
-              <Edit3 className="size-3.5" /> Sửa thông tin
-            </Button>
-          )}
-          {canAssignRoles && onAssignRoles && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                onOpenChange(false);
-                onAssignRoles();
-              }}
-              className="gap-1.5 text-xs h-8"
-            >
-              <ShieldCheck className="size-3.5" /> Gán vai trò
-            </Button>
-          )}
-          {canUpdate && onToggleStatus && !isSelf && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                onOpenChange(false);
-                onToggleStatus();
-              }}
-              className="gap-1.5 text-xs h-8"
-            >
-              <Power className="size-3.5" />{' '}
-              {activeUser.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-            </Button>
-          )}
-          {canCreate && onResetPassword && !isSelf && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                onOpenChange(false);
-                onResetPassword();
-              }}
-              className="gap-1.5 text-xs h-8"
-            >
-              <KeyRound className="size-3.5" /> Đặt lại mật khẩu
-            </Button>
-          )}
+        <SheetFooter className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-muted/20 px-6 py-3.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {canUpdate && onEdit && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onOpenChange(false);
+                  onEdit();
+                }}
+                className="gap-1.5 text-xs h-8 bg-background"
+              >
+                <Edit3 className="size-3.5" /> Sửa thông tin
+              </Button>
+            )}
+            {canAssignRoles && onAssignRoles && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onOpenChange(false);
+                  onAssignRoles();
+                }}
+                className="gap-1.5 text-xs h-8 bg-background"
+              >
+                <ShieldCheck className="size-3.5" /> Gán vai trò
+              </Button>
+            )}
+            {canUpdate && onToggleStatus && !isSelf && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onOpenChange(false);
+                  onToggleStatus();
+                }}
+                className={`gap-1.5 text-xs h-8 bg-background ${
+                  activeUser.isActive
+                    ? 'text-destructive border-destructive/30 hover:bg-destructive/10'
+                    : 'text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10'
+                }`}
+              >
+                <Power className="size-3.5" />{' '}
+                {activeUser.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+              </Button>
+            )}
+            {canCreate && onResetPassword && !isSelf && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onOpenChange(false);
+                  onResetPassword();
+                }}
+                className="gap-1.5 text-xs h-8 bg-background"
+              >
+                <KeyRound className="size-3.5" /> Đặt lại mật khẩu
+              </Button>
+            )}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs bg-background"
+            onClick={() => onOpenChange(false)}
+          >
+            Đóng
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

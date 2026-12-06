@@ -4,8 +4,10 @@ import {
   Clock,
   Filter,
   RefreshCw,
+  RotateCcw,
   Search,
   Sparkles,
+  X,
   Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -130,6 +132,22 @@ export function DispatchToolbar({
 
   const updatedTimeStr = useMemo(() => formatVietnamTime(updatedAt), [updatedAt]);
 
+  const todayStr = useMemo(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }, []);
+
+  const hasActiveFilters =
+    selectedSpecialty !== 'Tất cả chuyên môn' ||
+    selectedDistrict !== 'Tất cả quận/huyện' ||
+    Boolean(searchQuery.trim());
+
+  const handleResetFilters = () => {
+    onSpecialtyChange('Tất cả chuyên môn');
+    onDistrictChange('Tất cả quận/huyện');
+    onSearchChange('');
+  };
+
   const renderSwitchContent = () => {
     return (
       <div
@@ -200,22 +218,35 @@ export function DispatchToolbar({
   };
 
   return (
-    <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-card p-3 rounded-xl border border-border/70 shadow-2xs">
+    <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-3.5 shadow-xs">
       {/* Left: Filters */}
-      <div className="flex flex-wrap items-center gap-2.5 flex-1">
-        {/* Date Selector */}
-        <div className="flex items-center gap-1.5 min-w-[170px]">
-          <Calendar className="size-4 text-primary shrink-0" />
-          <Input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => onDateChange(e.target.value)}
-            className="h-9 text-xs font-medium cursor-pointer"
-          />
+      <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+        {/* Date Selector + Quick Today */}
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex items-center">
+            <Calendar className="pointer-events-none size-3.5 absolute start-2.5 text-primary" />
+            <Input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => onDateChange(e.target.value)}
+              className="h-9 w-[150px] ps-8 font-mono text-xs font-medium cursor-pointer"
+            />
+          </div>
+          {selectedDate !== todayStr && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 px-2.5 text-xs text-primary hover:bg-primary/10"
+              onClick={() => onDateChange(todayStr)}
+            >
+              Hôm nay
+            </Button>
+          )}
         </div>
 
         {/* Specialty Filter */}
-        <div className="min-w-[190px]">
+        <div className="w-full sm:w-48">
           <Select value={selectedSpecialty} onValueChange={onSpecialtyChange}>
             <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="Chuyên môn kỹ thuật" />
@@ -246,7 +277,7 @@ export function DispatchToolbar({
         </div>
 
         {/* District Filter */}
-        <div className="min-w-[160px]">
+        <div className="w-full sm:w-44">
           <Select value={selectedDistrict} onValueChange={onDistrictChange}>
             <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="Khu vực quận huyện" />
@@ -262,20 +293,43 @@ export function DispatchToolbar({
         </div>
 
         {/* Search Input */}
-        <div className="relative flex-1 min-w-[180px]">
-          <Search className="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="pointer-events-none size-3.5 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="text"
-            placeholder="Tìm theo KTV, khách hàng, mã đơn..."
+            placeholder="Tìm KTV, khách hàng, mã đơn..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="h-9 text-xs pl-8"
+            className="h-9 text-xs ps-9 pe-8"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+              title="Xóa tìm kiếm"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
         </div>
+
+        {hasActiveFilters && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleResetFilters}
+            className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <RotateCcw className="size-3.5" />
+            Đặt lại
+          </Button>
+        )}
       </div>
 
       {/* Right: Actions & Auto Dispatch Switch */}
-      <div className="flex flex-wrap items-center gap-2.5 justify-end shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-border/50">
+      <div className="flex flex-wrap items-center gap-2.5 justify-end shrink-0 pt-2.5 xl:pt-0 border-t xl:border-t-0 border-border/60">
         {/* Nút bật tắt Auto bắn đơn */}
         {canSeeSwitch && (
           canManage ? (

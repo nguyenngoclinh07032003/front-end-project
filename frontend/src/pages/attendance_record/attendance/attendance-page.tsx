@@ -172,21 +172,27 @@ export function AttendancePage() {
           onValueChange={handleTabChange}
           className="w-full flex flex-col gap-4"
         >
-          <TabsList variant="line" size="md" className="border-b border-border">
-            {availableTabs.map((tab) => {
-              const IconComp = tab.icon;
-              return (
-                <TabsTrigger
-                  key={tab.id}
-                  value={tab.id}
-                  className="gap-2 text-xs font-semibold py-2.5"
-                >
-                  <IconComp className="size-4" />
-                  <span>{tab.label}</span>
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
+          <div className="w-full overflow-x-auto">
+            <TabsList
+              variant="line"
+              size="md"
+              className="w-max min-w-full justify-start border-b border-border"
+            >
+              {availableTabs.map((tab) => {
+                const IconComp = tab.icon;
+                return (
+                  <TabsTrigger
+                    key={tab.id}
+                    value={tab.id}
+                    className="gap-2 text-xs font-semibold py-2.5 whitespace-nowrap"
+                  >
+                    <IconComp className="size-4" />
+                    <span>{tab.label}</span>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </div>
 
           {canViewCompany && (
             <TabsContent

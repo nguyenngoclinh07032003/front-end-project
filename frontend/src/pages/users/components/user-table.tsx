@@ -248,7 +248,7 @@ export function UserTable() {
                   <span
                     onClick={() => setDetailsUser(user as unknown as UserListItem)}
                     className="font-semibold text-xs text-foreground hover:text-primary transition-colors cursor-pointer truncate"
-                    title="Click to view details"
+                    title="Nhấn để xem chi tiết"
                   >
                     {user.fullName}
                   </span>
@@ -526,7 +526,7 @@ export function UserTable() {
       recordCount={meta?.total || 0}
       isLoading={isTableLoading}
       onRowClick={(row) => setDetailsUser(row as unknown as UserListItem)}
-      emptyMessage="No employees found"
+      emptyMessage="Không tìm thấy nhân viên phù hợp."
       tableLayout={{
         cellBorder: true,
         rowBorder: true,
@@ -534,22 +534,22 @@ export function UserTable() {
         headerBackground: true,
       }}
       tableClassNames={{
-        headerRow: 'text-xs uppercase tracking-wider bg-muted',
-        bodyRow: '[&>td]:p-4',
+        headerRow: 'text-xs uppercase tracking-wider bg-muted/60',
+        bodyRow: '[&>td]:py-3 [&>td]:px-4 cursor-pointer',
       }}
     >
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
+      <Card className="overflow-hidden border border-border/80 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-border/70 p-4">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+            <div className="relative w-full sm:w-72">
               {isTableLoading || searchInputValue !== debouncedSearch ? (
-                <Loader2 className="size-4 text-primary animate-spin absolute start-3 top-1/2 -translate-y-1/2" />
+                <Loader2 className="pointer-events-none size-4 text-primary animate-spin absolute start-3 top-1/2 -translate-y-1/2" />
               ) : (
-                <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
+                <Search className="pointer-events-none size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
               )}
               <Input
-                placeholder="Tìm kiếm theo họ tên, tên đăng nhập, email, mã nhân viên..."
-                className="w-72 max-w-full ps-9"
+                placeholder="Tìm họ tên, tên đăng nhập, email, mã NV..."
+                className="h-9 w-full ps-9 pe-8 text-xs"
                 value={searchInputValue}
                 onChange={(e) => setSearchInputValue(e.target.value)}
                 onKeyDown={(e) => {
@@ -575,125 +575,129 @@ export function UserTable() {
                 </Button>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              {/* IsActive Login Filter */}
-              <div className="w-44">
-                <Select
-                  value={isActiveFilter}
-                  onValueChange={(val) => {
-                    setIsActiveFilter(val);
-                    setPagination((p) => ({ ...p, pageIndex: 0 }));
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Trạng thái tài khoản" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">
-                      Tất cả trạng thái tài khoản
-                    </SelectItem>
-                    <SelectItem value="active">Đang hoạt động</SelectItem>
-                    <SelectItem value="inactive">Đã khóa</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
 
-              {/* Role Filter */}
-              <div className="w-48">
-                <Select
-                  value={roleFilter}
-                  onValueChange={handleRoleChange}
-                  disabled={unassignedOnly}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Vai trò" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tất cả vai trò</SelectItem>
-                    {availableRoles.map((r) => (
-                      <SelectItem key={r.id} value={String(r.id)}>
-                        {formatRoleName(r.name)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Prominent Unassigned Toggle Button */}
-              <Button
-                type="button"
-                variant={unassignedOnly ? 'primary' : 'outline'}
-                size="sm"
-                onClick={handleToggleUnassigned}
-                className={`h-8.5 text-xs gap-1.5 transition-all ${
-                  unassignedOnly
-                    ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600 font-medium'
-                    : 'text-amber-700 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10'
-                }`}
-                title="Lọc tài khoản chưa được gán vai trò"
+            {/* IsActive Login Filter */}
+            <div className="w-full sm:w-44">
+              <Select
+                value={isActiveFilter}
+                onValueChange={(val) => {
+                  setIsActiveFilter(val);
+                  setPagination((p) => ({ ...p, pageIndex: 0 }));
+                }}
               >
-                <AlertTriangle className="size-3.5" />
-                Chưa gán vai trò
-              </Button>
-
-              {/* Reset Filters */}
-              {hasActiveFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleResetFilters}
-                  className="h-8.5 text-xs text-muted-foreground hover:text-foreground gap-1 px-2.5"
-                >
-                  <X className="size-3.5" />
-                  Xóa bộ lọc
-                </Button>
-              )}
+                <SelectTrigger className="h-9 w-full text-xs">
+                  <SelectValue placeholder="Trạng thái" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="active">Đang hoạt động</SelectItem>
+                  <SelectItem value="inactive">Đã khóa</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+
+            {/* Role Filter */}
+            <div className="w-full sm:w-44">
+              <Select
+                value={roleFilter}
+                onValueChange={handleRoleChange}
+                disabled={unassignedOnly}
+              >
+                <SelectTrigger className="h-9 w-full text-xs">
+                  <SelectValue placeholder="Vai trò" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả vai trò</SelectItem>
+                  {availableRoles.map((r) => (
+                    <SelectItem key={r.id} value={String(r.id)}>
+                      {formatRoleName(r.name)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Prominent Unassigned Toggle Button */}
+            <Button
+              type="button"
+              variant={unassignedOnly ? 'primary' : 'outline'}
+              size="sm"
+              onClick={handleToggleUnassigned}
+              className={`h-9 text-xs gap-1.5 transition-all ${
+                unassignedOnly
+                  ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600 font-medium'
+                  : 'text-amber-700 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10'
+              }`}
+              title="Lọc tài khoản chưa được gán vai trò"
+            >
+              <AlertTriangle className="size-3.5" />
+              Chưa gán vai trò
+            </Button>
+
+            {/* Reset Filters */}
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleResetFilters}
+                className="h-9 text-xs text-muted-foreground hover:text-foreground gap-1 px-2.5"
+              >
+                <X className="size-3.5" />
+                Xóa bộ lọc
+              </Button>
+            )}
           </div>
-          <div className="flex flex-wrap gap-2">
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {canUpdate && (
               <Button
+                size="sm"
                 variant={showSelection ? 'secondary' : 'outline'}
                 onClick={handleToggleSelectAll}
                 disabled={isTableLoading || items.length === 0}
+                className="h-9 gap-1.5 text-xs"
                 title={
                   showSelection
                     ? 'Bỏ chọn tất cả và ẩn cột tích'
-                    : 'Chọn tất cả nhân viên trên trang để hiện cột tích'
+                    : 'Chọn nhiều nhân viên để thao tác hàng loạt'
                 }
               >
                 {showSelection ? (
                   <>
-                    <X className="size-4" />
-                    Bỏ chọn tất cả
+                    <X className="size-3.5" />
+                    Bỏ chọn
                   </>
                 ) : (
                   <>
-                    <CheckSquare className="size-4" />
-                    Chọn tất cả
+                    <CheckSquare className="size-3.5" />
+                    Chọn nhiều
                   </>
                 )}
               </Button>
             )}
             <Button
+              size="sm"
               variant="outline"
               onClick={() => void refetch()}
               disabled={isTableLoading}
+              className="h-9 gap-1.5 text-xs"
               title="Làm mới"
             >
               <RefreshCw
-                className={`size-4 ${isTableLoading ? 'animate-spin' : ''}`}
+                className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`}
               />
               Làm mới
             </Button>
             {canCreate && (
               <Button
+                size="sm"
                 variant="primary"
                 onClick={() => setCreateOpen(true)}
-                title="Thêm tài khoản mới"
+                className="h-9 gap-1.5 text-xs font-medium shadow-xs"
+                title="Thêm nhân viên mới"
               >
-                <UserPlus className="size-4" />
-                Thêm tài khoản mới
+                <UserPlus className="size-3.5" />
+                Thêm nhân viên
               </Button>
             )}
           </div>

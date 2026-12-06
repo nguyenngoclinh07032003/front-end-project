@@ -3,26 +3,32 @@ import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   Calendar,
+  Check,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   Clock,
+  Copy,
   ExternalLink,
-  Loader2,
   Lock,
+  Mail,
   MapPin,
   PackageOpen,
+  Phone,
+  ShieldCheck,
   Trash2,
   Unlock,
   User,
   Wrench,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { queryKeys } from '@/lib/query-keys';
 import { usePermission } from '@/hooks/use-permission';
 import { useAuth } from '@/auth/context/auth-context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Sheet,
   SheetBody,
@@ -130,7 +136,7 @@ function getOrderStatusBadge(status: string) {
     case 'WARRANTY_PENDING':
       return {
         label: 'Chờ bảo hành',
-        className: 'bg-amber-500/10 text-amber-600 border-amber-500/30',
+        className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30',
       };
     default:
       return {
@@ -168,6 +174,14 @@ export function CustomerDetailsDialog({
   const [activeTab, setActiveTab] = useState<'info' | 'orders'>(initialTab);
   const [orderPage, setOrderPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<OfficeRequestItem | null>(null);
+  const [copiedKey, setCopiedKey] = useState<'phone' | 'email' | null>(null);
+
+  const handleCopy = (key: 'phone' | 'email', value: string) => {
+    void navigator.clipboard.writeText(value);
+    setCopiedKey(key);
+    toast.success(key === 'phone' ? 'Đã sao chép số điện thoại' : 'Đã sao chép email');
+    setTimeout(() => setCopiedKey(null), 1800);
+  };
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -228,11 +242,20 @@ export function CustomerDetailsDialog({
           side="right"
           className="w-full sm:w-[640px] md:w-[720px] lg:w-[780px] sm:max-w-none p-0 flex flex-col gap-0 overflow-hidden"
         >
-          <SheetHeader className="p-6 pb-2 border-b border-border">
-            <SheetTitle>Chi tiết khách hàng</SheetTitle>
-            <SheetDescription>
-              Xem thông tin hồ sơ tài khoản và lịch sử đặt dịch vụ của khách hàng.
-            </SheetDescription>
+          <SheetHeader className="px-6 pt-5 pb-4 border-b border-border/70 shrink-0">
+            <div className="flex items-start gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <User className="size-5" />
+              </div>
+              <div className="min-w-0">
+                <SheetTitle className="text-base font-semibold text-foreground">
+                  Chi tiết khách hàng
+                </SheetTitle>
+                <SheetDescription className="mt-0.5 text-xs text-muted-foreground">
+                  Xem thông tin hồ sơ tài khoản và lịch sử đặt dịch vụ của khách hàng.
+                </SheetDescription>
+              </div>
+            </div>
           </SheetHeader>
 
           <Tabs
@@ -240,21 +263,21 @@ export function CustomerDetailsDialog({
             onValueChange={(val) => setActiveTab(val as 'info' | 'orders')}
             className="w-full flex-1 flex flex-col overflow-hidden"
           >
-            <div className="border-b border-border px-6 bg-muted/20">
+            <div className="border-b border-border/70 px-6 bg-muted/20 shrink-0">
               <TabsList variant="line" className="w-full justify-start gap-4">
-                <TabsTrigger value="info" className="gap-1.5 pb-2.5">
+                <TabsTrigger value="info" className="gap-1.5 pb-2.5 text-xs">
                   <User className="size-4" />
                   Thông tin tài khoản
                 </TabsTrigger>
                 {canViewOrderHistory && (
-                  <TabsTrigger value="orders" className="gap-1.5 pb-2.5">
+                  <TabsTrigger value="orders" className="gap-1.5 pb-2.5 text-xs">
                     <ClipboardList className="size-4" />
                     Lịch sử dịch vụ
                     {ordersPagination?.total != null && (
                       <Badge
                         variant="secondary"
                         size="xs"
-                        className="ml-1 text-[10px] px-1.5 py-0"
+                        className="ml-1 font-mono text-[10px] px-1.5 py-0"
                       >
                         {ordersPagination.total}
                       </Badge>
@@ -264,15 +287,16 @@ export function CustomerDetailsDialog({
               </TabsList>
             </div>
 
-            <SheetBody className="flex-1 overflow-y-auto p-6 space-y-4">
+            <SheetBody className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
               {!canReadCustomers ? (
                 <p role="alert" className="text-sm text-destructive">
                   Bạn chưa có quyền xem thông tin khách hàng.
                 </p>
               ) : detail.isPending ? (
-                <div className="py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                  <Loader2 className="size-6 animate-spin text-primary" />
-                  <p className="text-sm">Đang tải thông tin…</p>
+                <div className="space-y-4">
+                  <Skeleton className="h-24 w-full rounded-xl" />
+                  <Skeleton className="h-36 w-full rounded-xl" />
+                  <Skeleton className="h-24 w-full rounded-xl" />
                 </div>
               ) : detail.error ? (
                 <div className="space-y-3 py-6 text-center">
@@ -290,69 +314,168 @@ export function CustomerDetailsDialog({
                 </div>
               ) : (
                 <>
-                  <TabsContent value="info" className="mt-0 space-y-6">
+                  <TabsContent value="info" className="mt-0 space-y-4">
                     {account && (
-                      <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-                        {[
-                          ['Mã tài khoản', account.user_id],
-                          ['Họ và tên', profile?.full_name || account.username],
-                          ['Tên đăng nhập', account.username],
-                          ['Email', account.email || '—'],
-                          ['Số điện thoại', profile?.phone || '—'],
-                          ['Vai trò', account.role.role_name],
-                          [
-                            'Đăng nhập gần nhất',
-                            account.last_login_at
-                              ? formatTime(account.last_login_at)
-                              : 'Chưa đăng nhập',
-                          ],
-                          ['Ngày tạo', formatTime(account.created_at)],
-                          ['Cập nhật gần nhất', formatTime(account.updated_at)],
-                        ].map(([label, value]) => (
-                          <div key={label} className="space-y-1">
-                            <dt className="text-xs text-muted-foreground font-medium">
-                              {label}
-                            </dt>
-                            <dd className="break-words font-medium text-foreground">
-                              {value}
-                            </dd>
+                      <>
+                        {/* Hero Profile Card */}
+                        <div className="rounded-xl border border-border/80 bg-muted/20 p-4 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-base">
+                              {(profile?.full_name || account.username || '?')
+                                .trim()
+                                .charAt(0)
+                                .toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <h3 className="truncate text-base font-semibold text-foreground">
+                                  {profile?.full_name || account.username}
+                                </h3>
+                                <span className="rounded-md border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                                  #{account.user_id}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                <span className="font-mono">@{account.username}</span>
+                                <span>·</span>
+                                <span className="inline-flex items-center gap-1 text-primary font-medium">
+                                  <ShieldCheck className="size-3.5" />
+                                  {account.role.role_name === 'CUSTOMER'
+                                    ? 'Khách hàng'
+                                    : account.role.role_name}
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                        ))}
-                        <div className="space-y-1">
-                          <dt className="text-xs text-muted-foreground font-medium">
-                            Trạng thái
-                          </dt>
-                          <dd className="mt-1">
-                            <Badge
-                              variant={
-                                account.account_status === 'ACTIVE'
-                                  ? 'success'
-                                  : 'secondary'
-                              }
-                              appearance="light"
-                            >
-                              {labels[account.account_status]}
-                            </Badge>
-                          </dd>
+
+                          <Badge
+                            variant={
+                              account.account_status === 'ACTIVE'
+                                ? 'success'
+                                : 'secondary'
+                            }
+                            appearance="light"
+                            className="shrink-0"
+                          >
+                            {labels[account.account_status]}
+                          </Badge>
                         </div>
-                        <div className="sm:col-span-2 space-y-1">
-                          <dt className="text-xs text-muted-foreground font-medium">
-                            Địa chỉ
-                          </dt>
-                          <dd className="whitespace-pre-wrap break-words font-medium text-foreground">
-                            {profile?.address || '—'}
-                          </dd>
+
+                        {/* Contact Card */}
+                        <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
+                          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground border-b border-border/60 pb-2">
+                            Thông tin liên hệ
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                            <div className="space-y-1">
+                              <span className="flex items-center gap-1.5 text-muted-foreground">
+                                <Phone className="size-3.5" />
+                                Số điện thoại
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono font-semibold text-foreground">
+                                  {profile?.phone || '—'}
+                                </span>
+                                {profile?.phone && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy('phone', profile.phone!)}
+                                    className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                                    title="Sao chép số điện thoại"
+                                  >
+                                    {copiedKey === 'phone' ? (
+                                      <Check className="size-3 text-emerald-500" />
+                                    ) : (
+                                      <Copy className="size-3" />
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <span className="flex items-center gap-1.5 text-muted-foreground">
+                                <Mail className="size-3.5" />
+                                Email
+                              </span>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="truncate font-medium text-foreground">
+                                  {account.email || '—'}
+                                </span>
+                                {account.email && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy('email', account.email!)}
+                                    className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 cursor-pointer"
+                                    title="Sao chép email"
+                                  >
+                                    {copiedKey === 'email' ? (
+                                      <Check className="size-3 text-emerald-500" />
+                                    ) : (
+                                      <Copy className="size-3" />
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="sm:col-span-2 space-y-1 pt-2 border-t border-border/50">
+                              <span className="flex items-center gap-1.5 text-muted-foreground">
+                                <MapPin className="size-3.5" />
+                                Địa chỉ mặc định
+                              </span>
+                              <p className="whitespace-pre-wrap break-words font-medium text-foreground leading-relaxed">
+                                {profile?.address || 'Chưa cập nhật địa chỉ'}
+                              </p>
+                            </div>
+                          </div>
                         </div>
-                      </dl>
+
+                        {/* Activity Timestamps Card */}
+                        <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
+                          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground border-b border-border/60 pb-2">
+                            Hoạt động tài khoản
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                            <div className="rounded-lg bg-muted/30 p-2.5 space-y-1">
+                              <span className="text-[11px] text-muted-foreground block">
+                                Đăng nhập gần nhất
+                              </span>
+                              <span className="font-mono font-medium text-foreground">
+                                {account.last_login_at
+                                  ? formatTime(account.last_login_at)
+                                  : 'Chưa đăng nhập'}
+                              </span>
+                            </div>
+                            <div className="rounded-lg bg-muted/30 p-2.5 space-y-1">
+                              <span className="text-[11px] text-muted-foreground block">
+                                Ngày tạo tài khoản
+                              </span>
+                              <span className="font-mono font-medium text-foreground">
+                                {formatTime(account.created_at)}
+                              </span>
+                            </div>
+                            <div className="rounded-lg bg-muted/30 p-2.5 space-y-1">
+                              <span className="text-[11px] text-muted-foreground block">
+                                Cập nhật gần nhất
+                              </span>
+                              <span className="font-mono font-medium text-foreground">
+                                {formatTime(account.updated_at)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </>
                     )}
                   </TabsContent>
 
                   {canViewOrderHistory && (
                     <TabsContent value="orders" className="mt-0 space-y-3">
                       {ordersQuery.isLoading ? (
-                        <div className="py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                          <Loader2 className="size-6 animate-spin text-primary" />
-                          <p className="text-xs">Đang tải lịch sử dịch vụ…</p>
+                        <div className="space-y-3">
+                          {Array.from({ length: 3 }).map((_, i) => (
+                            <Skeleton key={i} className="h-32 w-full rounded-xl" />
+                          ))}
                         </div>
                       ) : ordersQuery.isError ? (
                         <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-center space-y-2">
@@ -401,7 +524,8 @@ export function CustomerDetailsDialog({
                             return (
                               <div
                                 key={order.request_id}
-                                className="rounded-lg border border-border/80 bg-card p-4 transition-colors hover:border-primary/40 space-y-2.5"
+                                onClick={() => setSelectedOrder(order)}
+                                className="rounded-xl border border-border/80 bg-card p-4 transition-colors hover:border-primary/40 hover:bg-muted/20 cursor-pointer space-y-2.5"
                               >
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                   <div className="flex items-center gap-2">
@@ -417,7 +541,7 @@ export function CustomerDetailsDialog({
                                     {order.request_type === 'WARRANTY' && (
                                       <Badge
                                         variant="outline"
-                                        className="bg-amber-500/10 text-amber-600 border-amber-500/20 text-[10px]"
+                                        className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[10px]"
                                       >
                                         Bảo hành
                                       </Badge>
@@ -600,6 +724,16 @@ export function CustomerDetailsDialog({
                     <Trash2 className="size-3.5 mr-1.5" /> Xóa vĩnh viễn
                   </Button>
                 )}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="text-xs h-8"
+                  onClick={onClose}
+                >
+                  Đóng
+                </Button>
               </div>
             </SheetFooter>
           </Tabs>

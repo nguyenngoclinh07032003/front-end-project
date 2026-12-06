@@ -93,74 +93,99 @@ export function OperationsCard({ operations }: OperationsCardProps) {
   const last7Completed = operations.last_7_days?.completed ?? 0;
   const last7Cancelled = operations.last_7_days?.cancelled ?? 0;
   const openTotal = operations.open_now?.total ?? 0;
+  const completionRate7d =
+    last7Created > 0
+      ? Math.min(100, Math.round((last7Completed / last7Created) * 100))
+      : 100;
 
   return (
-    <Card className="border border-border/80 shadow-sm">
-      <CardHeader className="p-4 pb-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <Card className="border border-border/80 shadow-xs">
+      <CardHeader className="px-5 py-4 border-b border-border/60">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
           <div>
-            <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
               <TrendingUp className="size-4 text-primary" />
               Chỉ số Vận hành Dịch vụ
             </CardTitle>
-            <CardDescription className="text-xs">
+            <CardDescription className="text-xs mt-0.5">
               Thống kê sản lượng đơn hàng hôm nay và diễn biến theo ngày
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Đang xử lý lúc này:</span>
-            <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs text-muted-foreground">Đang xử lý:</span>
+            <span className="text-xs font-bold font-mono px-2.5 py-1 rounded-full bg-primary/10 text-primary tabular-nums">
               {openTotal} đơn
             </span>
           </div>
         </div>
       </CardHeader>
 
-      <CardContent className="p-4 space-y-4">
+      <CardContent className="p-5 space-y-4">
         {/* KPI Mini Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-              <PlusCircle className="size-3.5 text-sky-500" />
-              Đơn tạo hôm nay
-            </span>
-            <div className="text-xl font-bold font-mono text-foreground">
+          <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                Đơn tạo hôm nay
+              </span>
+              <div className="size-6 rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                <PlusCircle className="size-3.5" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold font-mono text-foreground tabular-nums">
               {todayCreated}
             </div>
           </div>
 
-          <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-              <CheckCircle className="size-3.5 text-emerald-500" />
-              Hoàn thành hôm nay
-            </span>
-            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+          <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                Hoàn thành hôm nay
+              </span>
+              <div className="size-6 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircle className="size-3.5" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
               {todayCompleted}
             </div>
           </div>
 
-          <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-              <ShoppingBag className="size-3.5 text-indigo-500" />
-              Tổng 7 ngày qua
-            </span>
-            <div className="text-xl font-bold font-mono text-foreground">
+          <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                Tổng 7 ngày qua
+              </span>
+              <div className="size-6 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <ShoppingBag className="size-3.5" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold font-mono text-foreground tabular-nums">
               {last7Created}
             </div>
-            <span className="text-[10px] text-muted-foreground block">
-              Xong: {last7Completed} • Hủy: {last7Cancelled}
+            <span className="text-[10px] text-muted-foreground block tabular-nums">
+              Xong: <strong className="text-emerald-600 dark:text-emerald-400">{last7Completed}</strong> • Hủy:{' '}
+              <strong className="text-rose-600 dark:text-rose-400">{last7Cancelled}</strong>
             </span>
           </div>
 
-          <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-              <AlertCircle className="size-3.5 text-amber-500" />
-              Tỷ lệ hoàn thành (7d)
-            </span>
-            <div className="text-xl font-bold font-mono text-foreground">
-              {last7Created > 0
-                ? `${Math.round((last7Completed / last7Created) * 100)}%`
-                : '100%'}
+          <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                Tỷ lệ hoàn thành (7 ngày)
+              </span>
+              <div className="size-6 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <AlertCircle className="size-3.5" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold font-mono text-foreground tabular-nums">
+              {completionRate7d}%
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                style={{ width: `${completionRate7d}%` }}
+              />
             </div>
           </div>
         </div>
