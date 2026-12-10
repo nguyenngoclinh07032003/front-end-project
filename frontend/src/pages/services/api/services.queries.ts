@@ -88,7 +88,7 @@ export function useServiceDetailQuery(
 }
 
 /**
- * Xem quy trình thực hiện chuẩn của dịch vụ (GET /customer/services/:id/procedure)
+ * Xem quy trình thực hiện chuẩn của dịch vụ cho quản trị (GET /services/:id/procedure)
  */
 export function useServiceProcedureQuery(
   id: string | number | undefined,
@@ -342,9 +342,9 @@ export function useUpdateServiceProcedureMutation(serviceId: string | number) {
     meta: { handleErrorLocally: true },
     mutationFn: (payload: UpdateServiceProcedurePayload) =>
       servicesApi.updateProcedure(serviceId, payload),
-    onSuccess: (data) => {
-      // Giữ trực tiếp dữ liệu từ kết quả PUT (quan trọng cho dịch vụ đang ẩn nơi GET trả 404)
+    onSuccess: async (data) => {
       qc.setQueryData(procKey, data);
+      await qc.invalidateQueries({ queryKey: procKey });
     },
   });
 }

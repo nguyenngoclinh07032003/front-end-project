@@ -136,16 +136,16 @@ export const servicesApi = {
   },
 
   /**
-   * Xem quy trình thực hiện chuẩn của dịch vụ (GET /customer/services/:id/procedure)
+   * Xem quy trình thực hiện chuẩn của dịch vụ cho quản trị (GET /services/:id/procedure)
+   * Quyền service.read / service.manage — đọc được cả dịch vụ đang ẩn & danh mục đã tắt.
    */
   procedure: async (
     id: string | number,
     signal?: AbortSignal,
   ): Promise<ServiceProcedure> => {
-    const raw = await hrmss.get<unknown>(
-      `/customer/services/${id}/procedure`,
-      { signal },
-    );
+    const raw = await hrmss.get<unknown>(`/services/${id}/procedure`, {
+      signal,
+    });
     return ServiceProcedureSchema.parse(raw);
   },
 

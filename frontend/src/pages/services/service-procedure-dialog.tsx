@@ -18,7 +18,6 @@ import type { ProcedureStep } from '@/schemas/service.schemas';
 import { UpdateServiceProcedurePayloadSchema } from '@/schemas/service.schemas';
 import {
   AlertCircle,
-  AlertTriangle,
   Camera,
   CheckCircle2,
   GripVertical,
@@ -248,9 +247,7 @@ interface ServiceProcedureDialogProps {
   onOpenChange: (open: boolean) => void;
   serviceId: string | number;
   serviceName: string;
-  isServiceActive: boolean;
   initialSteps?: ProcedureStep[];
-  isHiddenLoadUnavailable?: boolean;
 }
 
 export function ServiceProcedureDialog({
@@ -258,13 +255,10 @@ export function ServiceProcedureDialog({
   onOpenChange,
   serviceId,
   serviceName,
-  isServiceActive,
   initialSteps,
-  isHiddenLoadUnavailable = false,
 }: ServiceProcedureDialogProps) {
   const [steps, setSteps] = useState<EditableStep[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
-  const [confirmClearHidden, setConfirmClearHidden] = useState(false);
 
   const updateMutation = useUpdateServiceProcedureMutation(serviceId);
   const isSaving = updateMutation.isPending;
@@ -279,7 +273,6 @@ export function ServiceProcedureDialog({
     if (open) {
       setSteps(toEditableSteps(initialSteps));
       setErrorMsg('');
-      setConfirmClearHidden(false);
     }
   }, [open, initialSteps]);
 
@@ -309,7 +302,6 @@ export function ServiceProcedureDialog({
         is_required: true,
       },
     ]);
-    setConfirmClearHidden(false);
   };
 
   const handleClearAll = () => {
@@ -319,17 +311,6 @@ export function ServiceProcedureDialog({
 
   const handleSave = async () => {
     setErrorMsg('');
-
-    // Chống lỡ tay xóa trắng quy trình của dịch vụ đang ẩn khi GET trả 404
-    if (
-      !isServiceActive &&
-      isHiddenLoadUnavailable &&
-      steps.length === 0 &&
-      !confirmClearHidden
-    ) {
-      setConfirmClearHidden(true);
-      return;
-    }
 
     const cleanedSteps = steps.map((s) => ({
       title: s.title.trim(),
@@ -402,29 +383,6 @@ export function ServiceProcedureDialog({
               Các đơn hàng cũ vẫn giữ nguyên danh sách bước đã chụp tại thời điểm đặt.
             </span>
           </div>
-
-          {/* Notice for hidden services (GET 404) */}
-          {!isServiceActive && isHiddenLoadUnavailable && (
-            <div className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 leading-relaxed">
-              <AlertTriangle className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-              <span>
-                Dịch vụ này đang ở trạng thái <strong>Ngừng cung cấp (ẩn)</strong> nên
-                không thể đọc quy trình hiện có từ API công khai. Bạn có thể soạn mới
-                danh sách bước và bấm <strong>Lưu quy trình</strong>.
-              </span>
-            </div>
-          )}
-
-          {confirmClearHidden && (
-            <div className="flex items-start gap-2.5 p-3 rounded-xl border border-destructive/30 bg-destructive/10 text-destructive leading-relaxed">
-              <AlertCircle className="size-4 shrink-0 mt-0.5" />
-              <span>
-                Bạn đang lưu <strong>0 bước</strong> cho một dịch vụ đang ẩn — thao tác
-                này sẽ xóa trắng quy trình hiện có (nếu có). Bấm{' '}
-                <strong>Lưu quy trình</strong> thêm lần nữa để xác nhận.
-              </span>
-            </div>
-          )}
 
           {errorMsg && (
             <div className="flex items-start gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive">
@@ -616,7 +574,7 @@ export function ServiceProcedureDialog({
             ) : (
               <Save className="size-3.5" />
             )}
-            {confirmClearHidden ? 'Xác nhận xóa quy trình' : 'Lưu quy trình'}
+            Lưu quy trình
           </Button>
         </DialogFooter>
       </DialogContent>

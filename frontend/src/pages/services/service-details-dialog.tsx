@@ -715,11 +715,7 @@ export function ServiceDetailsDialog({
           onOpenChange={setProcedureDialogOpen}
           serviceId={item.service_id}
           serviceName={item.service_name}
-          isServiceActive={Boolean(item.is_active)}
           initialSteps={procedureQuery.data?.steps}
-          isHiddenLoadUnavailable={
-            !item.is_active && procedureQuery.isError && !procedureQuery.data
-          }
         />
       )}
     </>
