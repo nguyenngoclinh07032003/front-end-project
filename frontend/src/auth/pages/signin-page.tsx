@@ -15,7 +15,7 @@ import {
   User,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -57,6 +57,7 @@ export function SignInPage() {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isRateLimited, setIsRateLimited] = useState(false);
 
   // 2FA Challenge state (Stored strictly in React state - NEVER in localStorage)
   const [twoFactorChallenge, setTwoFactorChallenge] = useState<{
@@ -108,6 +109,7 @@ export function SignInPage() {
     try {
       setIsProcessing(true);
       setErrorMessage(null);
+      setIsRateLimited(false);
 
       const normalizedIdentifier = values.identifier.trim();
 
@@ -160,9 +162,10 @@ export function SignInPage() {
         } else {
           setErrorMessage(parsed.message || 'Từ chối truy cập vào tài khoản này.');
         }
-      } else if (status === 429) {
+      } else if (status === 429 || data?.code === 'LOGIN_RATE_LIMIT') {
+        setIsRateLimited(true);
         setErrorMessage(
-          'Quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau vài phút.',
+          'Quá nhiều yêu cầu đăng nhập sai. Vui lòng thử lại sau vài phút hoặc đặt lại mật khẩu để đăng nhập ngay.',
         );
       } else if (status >= 500) {
         setErrorMessage('Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.');
@@ -182,6 +185,7 @@ export function SignInPage() {
     try {
       setIsProcessing(true);
       setErrorMessage(null);
+      setIsRateLimited(false);
 
       // Submit 2FA code (TOTP 6 digits or 10-character recovery code)
       await login2fa(twoFactorChallenge.challengeToken, twoFactorCode.trim());
@@ -247,12 +251,25 @@ export function SignInPage() {
           <Alert
             variant="destructive"
             appearance="light"
-            onClose={() => setErrorMessage(null)}
+            onClose={() => {
+              setErrorMessage(null);
+              setIsRateLimited(false);
+            }}
           >
             <AlertIcon>
               <AlertCircle />
             </AlertIcon>
-            <AlertTitle>{errorMessage}</AlertTitle>
+            <AlertTitle className="flex flex-col gap-1.5">
+              <span>{errorMessage}</span>
+              {isRateLimited && (
+                <Link
+                  to="/auth/reset-password"
+                  className="text-xs font-semibold underline underline-offset-2 text-destructive hover:opacity-80 w-fit"
+                >
+                  Quên mật khẩu? Đặt lại để đăng nhập ngay →
+                </Link>
+              )}
+            </AlertTitle>
           </Alert>
         )}
 
@@ -334,12 +351,25 @@ export function SignInPage() {
           <Alert
             variant="destructive"
             appearance="light"
-            onClose={() => setErrorMessage(null)}
+            onClose={() => {
+              setErrorMessage(null);
+              setIsRateLimited(false);
+            }}
           >
             <AlertIcon>
               <AlertCircle />
             </AlertIcon>
-            <AlertTitle>{errorMessage}</AlertTitle>
+            <AlertTitle className="flex flex-col gap-1.5">
+              <span>{errorMessage}</span>
+              {isRateLimited && (
+                <Link
+                  to="/auth/reset-password"
+                  className="text-xs font-semibold underline underline-offset-2 text-destructive hover:opacity-80 w-fit"
+                >
+                  Quên mật khẩu? Đặt lại để đăng nhập ngay →
+                </Link>
+              )}
+            </AlertTitle>
           </Alert>
         )}
 

@@ -16,6 +16,11 @@ export interface DashboardOperationsBlock {
     total?: number;
     by_group?: Record<string, number>;
   };
+  revenue?: {
+    today?: number;
+    last_7_days?: number;
+    orders_missing_amount?: number;
+  } | null;
   daily?: Array<{
     date: string;
     created: number;

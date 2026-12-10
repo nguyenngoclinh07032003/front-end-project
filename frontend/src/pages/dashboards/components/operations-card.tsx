@@ -28,6 +28,8 @@ import {
   PlusCircle,
   AlertCircle,
   ShoppingBag,
+  Banknote,
+  Info,
 } from 'lucide-react';
 import type { DashboardOperationsBlock } from '../types/dashboard.types';
 
@@ -51,6 +53,14 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 type MetricFilter = 'all' | 'created' | 'completed' | 'cancelled';
+
+function formatVnd(amount: number): string {
+  return new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 0,
+  }).format(amount || 0);
+}
 
 function formatShortDate(dateStr: string): string {
   const parts = dateStr.split('-');
@@ -189,6 +199,56 @@ export function OperationsCard({ operations }: OperationsCardProps) {
             </div>
           </div>
         </div>
+
+        {/* Revenue Mini Strip (chỉ hiển thị khi operations.revenue != null) */}
+        {operations.revenue != null && (
+          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="size-6 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Banknote className="size-3.5" />
+                </div>
+                <span className="text-xs font-semibold text-foreground">
+                  Doanh thu hóa đơn hoàn tất
+                </span>
+              </div>
+              <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                <Info className="size-3 shrink-0" />
+                Tính theo giá trị hóa đơn đơn hoàn tất (công nợ xem ở trang Công nợ)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-lg border border-border/60 bg-background px-3.5 py-2.5 flex items-baseline justify-between gap-2">
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  Hôm nay
+                </span>
+                <span className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  {formatVnd(operations.revenue.today ?? 0)}
+                </span>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-background px-3.5 py-2.5 flex items-baseline justify-between gap-2">
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  7 ngày qua
+                </span>
+                <span className="text-lg font-bold font-mono text-foreground tabular-nums">
+                  {formatVnd(operations.revenue.last_7_days ?? 0)}
+                </span>
+              </div>
+            </div>
+
+            {(operations.revenue.orders_missing_amount ?? 0) > 0 && (
+              <p className="text-[11px] text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                <AlertCircle className="size-3.5 shrink-0" />
+                <span>
+                  Doanh thu chưa gồm{' '}
+                  <strong>{operations.revenue.orders_missing_amount}</strong> đơn
+                  cũ chưa được điền số tiền.
+                </span>
+              </p>
+            )}
+          </div>
+        )}
 
         {/* shadcn Area Chart - Interactive */}
         {dailyData.length > 0 && (

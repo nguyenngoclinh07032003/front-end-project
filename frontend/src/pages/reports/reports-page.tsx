@@ -37,6 +37,7 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart';
 import {
+  Banknote,
   BarChart3,
   Calendar,
   TrendingUp,
@@ -50,6 +51,7 @@ import {
   ChevronRight,
   MapPin,
   Star,
+  Info,
 } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import {
@@ -79,6 +81,21 @@ function formatFullDate(dateStr: string): string {
   return parts.length === 3 ? `Ngày ${parts[2]}/${parts[1]}/${parts[0]}` : dateStr;
 }
 
+function formatVnd(amount: number): string {
+  return new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 0,
+  }).format(amount || 0);
+}
+
+function formatCompactVnd(value: number): string {
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}tỷ`;
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}tr`;
+  if (value >= 1_000) return `${Math.round(value / 1_000)}k`;
+  return String(value);
+}
+
 const reportChartConfig = {
   created: {
     label: 'Tạo mới',
@@ -94,12 +111,20 @@ const reportChartConfig = {
   },
 } satisfies ChartConfig;
 
+const revenueChartConfig = {
+  amount: {
+    label: 'Doanh thu (VND)',
+    color: 'hsl(160 84% 39%)',
+  },
+} satisfies ChartConfig;
+
 type ReportMetricFilter = 'all' | 'created' | 'completed' | 'cancelled';
 
 export function ReportsPage() {
   const [receiptId, setReceiptId] = useState<number | null>(null);
   const [chartTimeRange, setChartTimeRange] = useState<'all' | '30d' | '14d' | '7d'>('all');
   const [chartMetric, setChartMetric] = useState<ReportMetricFilter>('all');
+  const [chartMode, setChartMode] = useState<'orders' | 'revenue'>('orders');
   // Default: 30 days ago to today
   const defaultTo = useMemo(() => formatDateInput(new Date()), []);
   const defaultFrom = useMemo(() => {
@@ -188,6 +213,23 @@ export function ReportsPage() {
     if (chartTimeRange === '30d') return chartData.slice(-30);
     return chartData;
   }, [chartData, chartTimeRange]);
+
+  const revenueSummary = summaryQuery.data?.revenue ?? null;
+  const revenueDailyData = useMemo(
+    () =>
+      (revenueSummary?.daily || []).map((d) => ({
+        date: d.date,
+        amount: d.amount ?? 0,
+      })),
+    [revenueSummary?.daily],
+  );
+  const filteredRevenueData = useMemo(() => {
+    if (revenueDailyData.length === 0) return [];
+    if (chartTimeRange === '7d') return revenueDailyData.slice(-7);
+    if (chartTimeRange === '14d') return revenueDailyData.slice(-14);
+    if (chartTimeRange === '30d') return revenueDailyData.slice(-30);
+    return revenueDailyData;
+  }, [revenueDailyData, chartTimeRange]);
 
   // Calculate metrics defensively
   const totalCreated = summaryQuery.data?.requests?.created ?? 0;
@@ -407,6 +449,52 @@ export function ReportsPage() {
                   </Card>
                 </div>
 
+                {/* Revenue Summary Banner Card */}
+                {revenueSummary && (
+                  <Card className="border border-emerald-500/25 bg-emerald-500/5 shadow-xs">
+                    <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="size-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                          <Banknote className="size-5" />
+                        </div>
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-semibold text-foreground">
+                              Doanh thu hóa đơn trong kỳ
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] font-mono bg-background/80 tabular-nums"
+                            >
+                              {revenueSummary.orders_counted} đơn hoàn tất
+                            </Badge>
+                          </div>
+                          <div className="text-2xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                            {formatVnd(revenueSummary.total)}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                            <Info className="size-3 shrink-0" />
+                            Tính theo tổng số tiền cuối hóa đơn của các đơn hoàn tất theo ngày hoàn tất (không phải tiền đã thu).
+                          </p>
+                        </div>
+                      </div>
+
+                      {revenueSummary.orders_missing_amount > 0 && (
+                        <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-300 shrink-0">
+                          <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                          <span>
+                            Doanh thu chưa gồm{' '}
+                            <strong className="font-semibold">
+                              {revenueSummary.orders_missing_amount}
+                            </strong>{' '}
+                            đơn cũ
+                          </span>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
                 {/* Chart & Breakdowns */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                   <Card className="lg:col-span-8 border border-border/80">
@@ -414,37 +502,70 @@ export function ReportsPage() {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div>
                           <CardTitle className="text-sm font-semibold">
-                            Diễn biến sản lượng hàng ngày ({summaryQuery.data.period?.from} → {summaryQuery.data.period?.to})
+                            {chartMode === 'revenue'
+                              ? `Diễn biến doanh thu hàng ngày (${summaryQuery.data.period?.from} → ${summaryQuery.data.period?.to})`
+                              : `Diễn biến sản lượng hàng ngày (${summaryQuery.data.period?.from} → ${summaryQuery.data.period?.to})`}
                           </CardTitle>
                           <CardDescription className="text-[11px]">
-                            Di chuột vào biểu đồ để xem chi tiết số lượng đơn từng ngày
+                            {chartMode === 'revenue'
+                              ? 'Tổng giá trị hóa đơn của các đơn hoàn tất theo từng ngày (VND)'
+                              : 'Di chuột vào biểu đồ để xem chi tiết số lượng đơn từng ngày'}
                           </CardDescription>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <div className="inline-flex items-center rounded-lg border border-border/70 bg-muted/30 p-0.5 text-[11px]">
-                            {(
-                              [
-                                { key: 'all', label: 'Tất cả' },
-                                { key: 'created', label: 'Tạo mới' },
-                                { key: 'completed', label: 'Hoàn thành' },
-                                { key: 'cancelled', label: 'Hủy' },
-                              ] as const
-                            ).map((item) => (
+                          {revenueSummary && (
+                            <div className="inline-flex items-center rounded-lg border border-border/70 bg-muted/30 p-0.5 text-[11px]">
                               <button
-                                key={item.key}
                                 type="button"
-                                onClick={() => setChartMetric(item.key)}
+                                onClick={() => setChartMode('orders')}
                                 className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer ${
-                                  chartMetric === item.key
+                                  chartMode === 'orders'
                                     ? 'bg-background text-foreground shadow-2xs'
                                     : 'text-muted-foreground hover:text-foreground'
                                 }`}
                               >
-                                {item.label}
+                                Sản lượng
                               </button>
-                            ))}
-                          </div>
+                              <button
+                                type="button"
+                                onClick={() => setChartMode('revenue')}
+                                className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                                  chartMode === 'revenue'
+                                    ? 'bg-background text-emerald-600 dark:text-emerald-400 shadow-2xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                              >
+                                Doanh thu
+                              </button>
+                            </div>
+                          )}
+
+                          {chartMode === 'orders' && (
+                            <div className="inline-flex items-center rounded-lg border border-border/70 bg-muted/30 p-0.5 text-[11px]">
+                              {(
+                                [
+                                  { key: 'all', label: 'Tất cả' },
+                                  { key: 'created', label: 'Tạo mới' },
+                                  { key: 'completed', label: 'Hoàn thành' },
+                                  { key: 'cancelled', label: 'Hủy' },
+                                ] as const
+                              ).map((item) => (
+                                <button
+                                  key={item.key}
+                                  type="button"
+                                  onClick={() => setChartMetric(item.key)}
+                                  className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                                    chartMetric === item.key
+                                      ? 'bg-background text-foreground shadow-2xs'
+                                      : 'text-muted-foreground hover:text-foreground'
+                                  }`}
+                                >
+                                  {item.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
 
                           {chartData.length > 7 && (
                             <Select
@@ -483,10 +604,69 @@ export function ReportsPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="p-4 pt-3">
-                      <ChartContainer
-                        config={reportChartConfig}
-                        className="aspect-auto h-72 w-full"
-                      >
+                      {chartMode === 'revenue' && revenueSummary ? (
+                        <ChartContainer
+                          config={revenueChartConfig}
+                          className="aspect-auto h-72 w-full"
+                        >
+                          <AreaChart
+                            data={filteredRevenueData}
+                            margin={{ top: 10, right: 10, left: 4, bottom: 0 }}
+                          >
+                            <defs>
+                              <linearGradient id="reportFillRevenue" x1="0" y1="0" x2="0" y2="1">
+                                <stop
+                                  offset="5%"
+                                  stopColor="var(--color-amount)"
+                                  stopOpacity={0.7}
+                                />
+                                <stop
+                                  offset="95%"
+                                  stopColor="var(--color-amount)"
+                                  stopOpacity={0.05}
+                                />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid vertical={false} />
+                            <XAxis
+                              dataKey="date"
+                              tickLine={false}
+                              axisLine={false}
+                              tickMargin={8}
+                              minTickGap={24}
+                              tickFormatter={(value) => formatShortDate(String(value))}
+                            />
+                            <YAxis
+                              tickLine={false}
+                              axisLine={false}
+                              tickMargin={8}
+                              tickFormatter={(value) => formatCompactVnd(Number(value))}
+                            />
+                            <ChartTooltip
+                              cursor={false}
+                              content={
+                                <ChartTooltipContent
+                                  labelFormatter={(value) => formatFullDate(String(value))}
+                                  formatter={(value) => formatVnd(Number(value))}
+                                  indicator="dot"
+                                />
+                              }
+                            />
+                            <Area
+                              dataKey="amount"
+                              type="monotone"
+                              fill="url(#reportFillRevenue)"
+                              stroke="var(--color-amount)"
+                              strokeWidth={2}
+                            />
+                            <ChartLegend content={<ChartLegendContent />} />
+                          </AreaChart>
+                        </ChartContainer>
+                      ) : (
+                        <ChartContainer
+                          config={reportChartConfig}
+                          className="aspect-auto h-72 w-full"
+                        >
                         <AreaChart
                           data={filteredChartData}
                           margin={{ top: 10, right: 10, left: -16, bottom: 0 }}
@@ -583,6 +763,7 @@ export function ReportsPage() {
                           <ChartLegend content={<ChartLegendContent />} />
                         </AreaChart>
                       </ChartContainer>
+                      )}
                     </CardContent>
                   </Card>
 

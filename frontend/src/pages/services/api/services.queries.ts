@@ -1,6 +1,7 @@
 import type {
   AdminServiceDetail,
   ServiceImage,
+  UpdateServiceProcedurePayload,
 } from '@/schemas/service.schemas';
 import {
   keepPreviousData,
@@ -327,6 +328,23 @@ export function useCategoryStatusMutation() {
         qc.invalidateQueries({ queryKey: queryKeys.serviceCategories.all }),
         qc.invalidateQueries({ queryKey: queryKeys.services.all }),
       ]);
+    },
+  });
+}
+
+/**
+ * Cập nhật quy trình (checklist) cho dịch vụ (PUT /services/:id/procedure)
+ */
+export function useUpdateServiceProcedureMutation(serviceId: string | number) {
+  const qc = useQueryClient();
+  const procKey = ['service-procedure', String(serviceId)];
+  return useMutation({
+    meta: { handleErrorLocally: true },
+    mutationFn: (payload: UpdateServiceProcedurePayload) =>
+      servicesApi.updateProcedure(serviceId, payload),
+    onSuccess: (data) => {
+      // Giữ trực tiếp dữ liệu từ kết quả PUT (quan trọng cho dịch vụ đang ẩn nơi GET trả 404)
+      qc.setQueryData(procKey, data);
     },
   });
 }

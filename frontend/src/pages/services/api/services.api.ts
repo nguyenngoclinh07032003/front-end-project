@@ -13,6 +13,8 @@ import {
   ServiceProcedure,
   ServiceProcedureSchema,
   ServiceWriteResultSchema,
+  UpdateServiceProcedurePayload,
+  UpdateServiceProcedurePayloadSchema,
 } from '@/schemas/service.schemas';
 import {
   Category,
@@ -166,6 +168,18 @@ export const servicesApi = {
       is_active,
     });
     return ServiceWriteResultSchema.parse(raw).service;
+  },
+
+  /**
+   * Cập nhật toàn bộ quy trình (checklist) của dịch vụ (PUT /services/:id/procedure)
+   */
+  updateProcedure: async (
+    id: string | number,
+    payload: UpdateServiceProcedurePayload,
+  ): Promise<ServiceProcedure> => {
+    const validated = UpdateServiceProcedurePayloadSchema.parse(payload);
+    const raw = await hrmss.put<unknown>(`/services/${id}/procedure`, validated);
+    return ServiceProcedureSchema.parse(raw);
   },
 
   /**

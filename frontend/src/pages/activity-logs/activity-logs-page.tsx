@@ -24,8 +24,11 @@ import {
 } from '@/components/ui/dialog';
 import {
   Activity,
+  AlertCircle,
+  Calendar,
   Search,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   ChevronLeft,
   ChevronRight,
@@ -36,11 +39,20 @@ import {
 import { useActivityLogs } from './api/activity-logs.api';
 import type { ActivityLogItem } from './types/activity-logs.types';
 
+function formatLocalYmd(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function ActivityLogsPage() {
   const [type, setType] = useState('ALL');
   const [action, setAction] = useState('');
   const [entity, setEntity] = useState('');
   const [actorId, setActorId] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
 
@@ -48,14 +60,43 @@ export function ActivityLogsPage() {
   const [selectedMeta, setSelectedMeta] = useState<ActivityLogItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const query = useActivityLogs({
-    type,
-    action: action || undefined,
-    entity: entity || undefined,
-    actor_id: actorId || undefined,
-    page,
-    limit,
-  });
+  const isDateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
+  const hasActiveFilters = Boolean(
+    type !== 'ALL' || action || entity || actorId || fromDate || toDate,
+  );
+
+  const applyDatePreset = (days: number) => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - days);
+    setFromDate(formatLocalYmd(start));
+    setToDate(formatLocalYmd(end));
+    setPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setType('ALL');
+    setAction('');
+    setEntity('');
+    setActorId('');
+    setFromDate('');
+    setToDate('');
+    setPage(1);
+  };
+
+  const query = useActivityLogs(
+    {
+      type,
+      action: action || undefined,
+      entity: entity || undefined,
+      actor_id: actorId || undefined,
+      from: fromDate || undefined,
+      to: toDate || undefined,
+      page,
+      limit,
+    },
+    !isDateRangeInvalid,
+  );
 
   const logs = query.data?.items || [];
   const pagination = query.data?.pagination || {
@@ -201,6 +242,63 @@ export function ActivityLogsPage() {
               />
             </div>
 
+            {/* Date Range Filter (from / to - YYYY-MM-DD) */}
+            <div className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-2 h-8 text-xs">
+              <Calendar className="size-3.5 text-primary shrink-0" />
+              <Input
+                type="date"
+                aria-label="Từ ngày"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setPage(1);
+                }}
+                className="h-7 w-[118px] border-0 bg-transparent p-0.5 font-mono text-xs focus-visible:ring-0"
+              />
+              <span className="font-mono text-muted-foreground">→</span>
+              <Input
+                type="date"
+                aria-label="Đến ngày"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setPage(1);
+                }}
+                className="h-7 w-[118px] border-0 bg-transparent p-0.5 font-mono text-xs focus-visible:ring-0"
+              />
+            </div>
+
+            {/* Quick Date Presets */}
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => applyDatePreset(0)}
+                className="h-8 px-2 text-[11px]"
+              >
+                Hôm nay
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => applyDatePreset(6)}
+                className="h-8 px-2 text-[11px]"
+              >
+                7 ngày
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => applyDatePreset(29)}
+                className="h-8 px-2 text-[11px]"
+              >
+                30 ngày
+              </Button>
+            </div>
+
             {/* Limit Selector */}
             <select
               value={limit}
@@ -214,7 +312,30 @@ export function ActivityLogsPage() {
               <option value={50}>50 dòng / trang</option>
               <option value={100}>100 dòng / trang</option>
             </select>
+
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleResetFilters}
+                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1"
+              >
+                <RotateCcw className="size-3.5" />
+                Đặt lại
+              </Button>
+            )}
           </div>
+
+          {isDateRangeInvalid && (
+            <div className="flex items-center gap-2 text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2">
+              <AlertCircle className="size-3.5 shrink-0" />
+              <span>
+                Khoảng ngày không hợp lệ: <strong>Từ ngày</strong> không được lớn
+                hơn <strong>Đến ngày</strong>.
+              </span>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -230,7 +351,16 @@ export function ActivityLogsPage() {
           ) : logs.length === 0 ? (
             <div className="p-12 text-center space-y-2 text-muted-foreground">
               <Activity className="size-8 mx-auto text-muted-foreground/40" />
-              <p className="text-xs font-medium">Không tìm thấy bản ghi nhật ký nào thỏa mãn điều kiện.</p>
+              <p className="text-xs font-medium text-foreground">
+                Không tìm thấy bản ghi nhật ký nào thỏa mãn điều kiện.
+              </p>
+              {(fromDate || toDate) && (
+                <p className="text-[11px] text-muted-foreground max-w-md mx-auto">
+                  Lưu ý: Hệ thống chỉ lưu tối đa{' '}
+                  {retention?.max_entries?.toLocaleString('vi-VN') || '5.000'}{' '}
+                  thao tác gần nhất, nên khoảng ngày quá xa có thể không còn dữ liệu.
+                </p>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">

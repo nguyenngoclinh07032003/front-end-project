@@ -154,6 +154,44 @@ export const ServiceProcedureSchema = z.object({
 });
 export type ServiceProcedure = z.infer<typeof ServiceProcedureSchema>;
 
+// --- Update Service Procedure Payload (PUT /services/:id/procedure) ---
+export const UpdateProcedureStepSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, 'Tiêu đề bước không được để trống')
+      .max(200, 'Tiêu đề bước tối đa 200 ký tự'),
+    items: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, 'Mục con không được để trống')
+          .max(200, 'Mục con tối đa 200 ký tự'),
+      )
+      .max(30, 'Mỗi bước tối đa 30 mục con')
+      .default([]),
+    require_photo: z.boolean().default(false),
+    is_required: z.boolean().default(true),
+  })
+  .strict();
+
+export const UpdateServiceProcedurePayloadSchema = z
+  .object({
+    steps: z
+      .array(UpdateProcedureStepSchema)
+      .max(30, 'Quy trình tối đa 30 bước'),
+  })
+  .strict();
+
+export type UpdateProcedureStepInput = z.infer<
+  typeof UpdateProcedureStepSchema
+>;
+export type UpdateServiceProcedurePayload = z.infer<
+  typeof UpdateServiceProcedurePayloadSchema
+>;
+
 // --- Import Excel Result ---
 export const ImportResultSchema = z.object({
   created: z.number().int(),

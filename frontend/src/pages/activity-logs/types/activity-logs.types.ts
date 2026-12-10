@@ -35,6 +35,8 @@ export interface ActivityLogsFilterParams {
   action?: string;
   entity?: string;
   actor_id?: string;
+  from?: string;
+  to?: string;
   page?: number;
   limit?: number;
 }

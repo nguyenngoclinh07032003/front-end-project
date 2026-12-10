@@ -97,6 +97,8 @@ export interface MaterialWarrantyItem {
   quotation_item_id?: number;
   material_name?: string;
   serial_number?: string | null;
+  warranty_code?: string | null;
+  external_warranty_code?: string | null;
   warranty_status?: MaterialWarrantyStatus;
   status?: MaterialWarrantyStatus;
   warranty_months?: number;

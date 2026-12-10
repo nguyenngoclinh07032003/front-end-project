@@ -1,3 +1,13 @@
+export interface ReportsRevenueSummary {
+  total: number;
+  orders_counted: number;
+  orders_missing_amount: number;
+  daily: Array<{
+    date: string;
+    amount: number;
+  }>;
+}
+
 export interface ReportsSummary {
   period: {
     from: string;
@@ -11,6 +21,7 @@ export interface ReportsSummary {
     by_type?: Record<string, number>;
     by_source?: Record<string, number>;
   };
+  revenue?: ReportsRevenueSummary | null;
   status_breakdown?: Array<{
     status: string;
     count: number;

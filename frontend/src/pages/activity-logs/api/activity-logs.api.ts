@@ -12,6 +12,8 @@ export const activityLogsApi = {
     if (params.action?.trim()) cleanParams.action = params.action.trim();
     if (params.entity?.trim()) cleanParams.entity = params.entity.trim();
     if (params.actor_id?.trim()) cleanParams.actor_id = params.actor_id.trim();
+    if (params.from?.trim()) cleanParams.from = params.from.trim();
+    if (params.to?.trim()) cleanParams.to = params.to.trim();
     if (params.page) cleanParams.page = params.page;
     if (params.limit) cleanParams.limit = Math.min(params.limit, 100);
 
@@ -22,11 +24,15 @@ export const activityLogsApi = {
   },
 };
 
-export function useActivityLogs(params: ActivityLogsFilterParams) {
+export function useActivityLogs(
+  params: ActivityLogsFilterParams,
+  enabled = true,
+) {
   return useQuery({
     queryKey: ['activity-logs', params],
     queryFn: ({ signal }) => activityLogsApi.list(params, signal),
+    enabled,
     staleTime: 3_000,
-    refetchInterval: 5_000,
+    refetchInterval: enabled ? 5_000 : false,
   });
 }

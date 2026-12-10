@@ -836,19 +836,61 @@ export function OrderDetailDialog({
                                     <span className="text-foreground text-xs font-semibold">
                                       {item.description_snapshot}
                                     </span>
-                                    {item.is_external_purchase && (
+                                    {item.is_external_purchase ? (
                                       <Badge
                                         variant="outline"
-                                        className="text-[9px] py-0 px-1 font-normal bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                        className="text-[9px] py-0 px-1 font-normal bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
                                       >
                                         Mua ngoài
                                       </Badge>
-                                    )}
+                                    ) : item.item_type === 'MATERIAL' ? (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[9px] py-0 px-1 font-normal bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20"
+                                      >
+                                        Vật tư kho
+                                      </Badge>
+                                    ) : null}
                                   </div>
 
                                   {/* Khối quản lý Thẻ bảo hành linh kiện */}
                                   {itemWarranty ? (
                                     <div className="flex items-center gap-1.5 mt-1.5 flex-wrap text-xs">
+                                      {/* 0. Mã bảo hành linh kiện BHLK-... (cả vật tư kho & mua ngoài; ẩn nếu dữ liệu cũ null) */}
+                                      {itemWarranty.warranty_code && (
+                                        <div className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/15 border border-primary/25 rounded px-1.5 py-0.5 font-mono text-[10px] text-primary transition-colors">
+                                          <ShieldCheck className="size-2.5 shrink-0" />
+                                          <span className="font-semibold select-all">
+                                            {itemWarranty.warranty_code}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleCopySerial(itemWarranty.warranty_code!);
+                                            }}
+                                            className="text-primary/70 hover:text-primary inline-flex ml-0.5"
+                                            title="Sao chép mã bảo hành linh kiện"
+                                          >
+                                            {copiedSerial === itemWarranty.warranty_code ? (
+                                              <Check className="size-2.5 text-emerald-500" />
+                                            ) : (
+                                              <Copy className="size-2.5" />
+                                            )}
+                                          </button>
+                                        </div>
+                                      )}
+
+                                      {/* Mã bảo hành hãng (chỉ hàng mua ngoài có) */}
+                                      {itemWarranty.external_warranty_code && (
+                                        <div className="inline-flex items-center gap-1 bg-muted/60 border border-border/80 rounded px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                                          <span>Hãng:</span>
+                                          <span className="font-semibold text-foreground select-all">
+                                            {itemWarranty.external_warranty_code}
+                                          </span>
+                                        </div>
+                                      )}
+
                                       {/* 1. Chip Số Seri có nút copy 1-click */}
                                       {itemWarranty.serial_number ? (
                                         <div className="inline-flex items-center gap-1 bg-muted/70 hover:bg-muted border border-border/80 rounded px-1.5 py-0.5 font-mono text-[10px] text-foreground transition-colors">

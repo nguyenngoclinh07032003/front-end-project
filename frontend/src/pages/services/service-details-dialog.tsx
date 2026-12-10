@@ -47,6 +47,7 @@ import {
   useServiceImageMutation,
   useServiceProcedureQuery,
 } from './api/services.queries';
+import { ServiceProcedureDialog } from './service-procedure-dialog';
 
 const currency = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
@@ -72,6 +73,7 @@ export function ServiceDetailsDialog({
   const [deleteTargetId, setDeleteTargetId] = useState<string | number | null>(
     null,
   );
+  const [procedureDialogOpen, setProcedureDialogOpen] = useState(false);
 
   const detail = useServiceDetailQuery(id, canReadServices);
   const item = detail.data;
@@ -502,11 +504,27 @@ export function ServiceDetailsDialog({
 
                 {/* Quy trình thực hiện chuẩn tại nhà */}
                 <div className="space-y-3 border-t pt-4">
-                  <div className="flex items-center gap-2">
-                    <ListChecks className="size-4 text-primary" />
-                    <h4 className="font-medium text-sm">
-                      Quy trình thực hiện chuẩn tại nhà ({procedureQuery.data?.steps.length ?? 0} bước)
-                    </h4>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <ListChecks className="size-4 text-primary" />
+                      <h4 className="font-medium text-sm">
+                        Quy trình thực hiện chuẩn tại nhà ({procedureQuery.data?.steps.length ?? 0} bước)
+                      </h4>
+                    </div>
+                    {canManageServices && item && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setProcedureDialogOpen(true)}
+                        className="h-8 text-xs gap-1.5"
+                      >
+                        <ListChecks className="size-3.5 text-primary" />
+                        {(procedureQuery.data?.steps.length ?? 0) > 0
+                          ? 'Chỉnh sửa quy trình'
+                          : 'Soạn quy trình'}
+                      </Button>
+                    )}
                   </div>
 
                   {procedureQuery.isLoading ? (
@@ -690,6 +708,19 @@ export function ServiceDetailsDialog({
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      )}
+      {item && canManageServices && (
+        <ServiceProcedureDialog
+          open={procedureDialogOpen}
+          onOpenChange={setProcedureDialogOpen}
+          serviceId={item.service_id}
+          serviceName={item.service_name}
+          isServiceActive={Boolean(item.is_active)}
+          initialSteps={procedureQuery.data?.steps}
+          isHiddenLoadUnavailable={
+            !item.is_active && procedureQuery.isError && !procedureQuery.data
+          }
+        />
       )}
     </>
   );
